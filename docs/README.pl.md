@@ -25,7 +25,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 
 ### Użytkownicy
 
-Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `WhisperSubTranslate.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,9 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
+Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `WhisperSubTranslate.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
 
 #### Nazwy plików wynikowych
 
