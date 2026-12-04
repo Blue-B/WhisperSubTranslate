@@ -48,6 +48,8 @@
       "!node_modules/**/{*.md,*.markdown,LICENSE*,test,tests,__tests__,*.map}",
       "!node_modules/@node-llama-cpp/linux-*/**",
       "!node_modules/@node-llama-cpp/win-arm64/**",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/@node-llama-cpp/**/*.{lib,exp}",
       "!node_modules/@node-llama-cpp/mac-*/**",
       "!node_modules/ffprobe-static/bin/linux/**",
       "!node_modules/ffprobe-static/bin/darwin/**",
@@ -83,6 +85,13 @@
         "dir"
       ],
       "icon": "build/icon.png",
+      "electronLanguages": [
+        "en-US",
+        "ko",
+        "ja",
+        "zh-CN",
+        "pl"
+      ],
       "extraResources": [
         {
           "from": "whisper-cpp",
@@ -95,7 +104,8 @@
             "!{bench,command,main,stream,wchess}.exe",
             "!test-*.exe",
             "!parakeet-*.exe",
-            "!whisper-{bench,command,lsp,quantize,server,stream,talk-llama}.exe"
+            "!whisper-{bench,command,lsp,quantize,server,stream,talk-llama}.exe",
+            "!{nvrtc64_120_0,nvrtc-builtins64_124,nvblas64_12}.dll"
           ]
         }
       ]

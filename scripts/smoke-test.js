@@ -1000,6 +1000,8 @@ function runWindowsWhisperPackageLayout() {
       '!parakeet-*.exe',
       // whisper-vad-speech-segments.exe ships: the missed-speech check runs it with the second VAD model.
       '!whisper-{bench,command,lsp,quantize,server,stream,talk-llama}.exe',
+      // NVRTC and NVBLAS are loaded by nothing the app runs (checked against real CUDA runs of every engine).
+      '!{nvrtc64_120_0,nvrtc-builtins64_124,nvblas64_12}.dll',
     ],
     'Windows whisper-cpp resources must exclude Linux shared libraries and only the unused upstream tools'
   );
@@ -1047,6 +1049,70 @@ function runWindowsWhisperPackageLayout() {
   console.log(
     `[WindowsPackageLayout] Linux .so payloads excluded; Windows targets retained${buildDir ? ' in built tree' : ''} (ok)`
   );
+}
+
+const WINDOWS_ELECTRON_LOCALES = ['en-US', 'ja', 'ko', 'pl', 'zh-CN'];
+
+// Package-size cuts: llama.cpp source bundle and unused Chromium locale paks stay out of the Windows package.
+function runWindowsPackageSizeLayout() {
+  const pkg = readPackageConfig();
+  assert.ok(
+    pkg.build.files.includes('!node_modules/node-llama-cpp/llama/gitRelease.bundle') &&
+      pkg.build.files.includes('!node_modules/@node-llama-cpp/**/*.{lib,exp}'),
+    'the llama.cpp source bundle is only used to build from source and must not be packaged'
+  );
+  assert.deepStrictEqual(
+    [...pkg.build.win.electronLanguages].sort(),
+    WINDOWS_ELECTRON_LOCALES,
+    'Windows package keeps only the Chromium locales of the supported UI languages (+ en-US fallback)'
+  );
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'services', 'local-translator.js'), 'utf8');
+  const calls = [...source.matchAll(/getLlama\(\{[^}]*\}\)/g)].map((match) => match[0]);
+  assert.ok(calls.length >= 3, 'local translator must create its llama runtime through getLlama');
+  for (const call of calls) {
+    assert.match(call, /build: 'never'/, `getLlama must never build from source (the bundle is not shipped): ${call}`);
+  }
+  const release = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(release, /7za\.exe/, 'release zip must use the bundled 7za');
+  assert.match(
+    release,
+    /-tzip -mm=Deflate -mx=9/,
+    'release zip must use maximum Deflate (plain zip the updater can extract)'
+  );
+  assert.ok(
+    !release.includes('Compress-Archive'),
+    'release zip must not fall back to the larger Compress-Archive output'
+  );
+  const buildDir = process.env.WST_WINDOWS_BUILD_DIR;
+  if (buildDir) {
+    const locales = fs
+      .readdirSync(path.join(buildDir, 'locales'))
+      .filter((name) => name.endsWith('.pak'))
+      .map((name) => name.slice(0, -'.pak'.length))
+      .sort();
+    assert.deepStrictEqual(locales, WINDOWS_ELECTRON_LOCALES, 'built Windows package locale paks');
+    for (const unused of ['nvrtc64_120_0.dll', 'nvrtc-builtins64_124.dll', 'nvblas64_12.dll']) {
+      assert.ok(
+        !fs.existsSync(path.join(buildDir, 'resources', 'whisper-cpp', unused)),
+        `built Windows package must not contain ${unused}`
+      );
+    }
+    assert.ok(
+      !fs.existsSync(
+        path.join(
+          buildDir,
+          'resources',
+          'app.asar.unpacked',
+          'node_modules',
+          'node-llama-cpp',
+          'llama',
+          'gitRelease.bundle'
+        )
+      ),
+      'built Windows package must not contain the llama.cpp source bundle'
+    );
+  }
+  console.log(`[WindowsPackageSize] source bundle and extra locales excluded${buildDir ? ' in built tree' : ''} (ok)`);
 }
 
 function runReleaseVulkanGate() {
@@ -4622,6 +4688,7 @@ async function run() {
   await runQuotaMessagePrecision();
   runPackageNoticesConfig();
   runWindowsWhisperPackageLayout();
+  runWindowsPackageSizeLayout();
   runReleaseVulkanGate();
   runWhisperFallbackEligibility();
   runSegmentLoopStopCleansWav();
@@ -4633,6 +4700,7 @@ async function run() {
 
 if (process.env.WST_WINDOWS_BUILD_DIR) {
   runWindowsWhisperPackageLayout();
+  runWindowsPackageSizeLayout();
 } else {
   run().catch((error) => {
     console.error(error);

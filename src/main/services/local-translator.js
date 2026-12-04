@@ -935,7 +935,7 @@ async function loadModelUnlocked(device = 'auto', modelId = DEFAULT_MODEL_ID, si
     const { getLlama } = await import('node-llama-cpp');
     let mode = desiredMode;
     try {
-      _llama = await getLlama({ gpu: mode === 'cpu' ? false : 'auto' });
+      _llama = await getLlama({ gpu: mode === 'cpu' ? false : 'auto', build: 'never' });
       await capVramToMeasuredFree(_llama);
       // Budget layers for the fixed 2048 context; plain 'auto' leaves a 7B on 6 GB cards needlessly on CPU.
       // node-llama-cpp 3.22 defaults flash attention to "auto"; keep the 3.18 behaviour.
@@ -959,7 +959,7 @@ async function loadModelUnlocked(device = 'auto', modelId = DEFAULT_MODEL_ID, si
       _gpuUnusableModels.add(modelId);
       mode = 'cpu';
       try {
-        _llama = await getLlama({ gpu: false });
+        _llama = await getLlama({ gpu: false, build: 'never' });
         _model = await _llama.loadModel({
           modelPath: getModelPath(modelId),
           loadSignal: signal,

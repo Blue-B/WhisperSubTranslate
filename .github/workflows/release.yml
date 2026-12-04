@@ -209,7 +209,16 @@ jobs:
         run: |
           $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path "dist2/win-unpacked")) { throw "dist2/win-unpacked not found - build failed?" }
-          Compress-Archive -Path "dist2/win-unpacked/*" -DestinationPath $zip -Force
+          # Maximum deflate via the 7za that electron-builder already ships: ~2.7% smaller than the
+          # default PowerShell zip, and the in-app updater (tar.exe) extracts it identically.
+          $sevenZip = (Resolve-Path "node_modules/7zip-bin/win/x64/7za.exe").Path
+          $zipPath = Join-Path (Get-Location).Path $zip
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Push-Location "dist2/win-unpacked"
+          & $sevenZip a -tzip -mm=Deflate -mx=9 -mmt=on $zipPath "*"
+          $sevenZipExit = $LASTEXITCODE
+          Pop-Location
+          if ($sevenZipExit -ne 0) { throw "7za failed with exit code $sevenZipExit" }
           Write-Host "Created $zip ($((Get-Item $zip).Length) bytes)"
 
       # Verify shared CUDA runtime and both backends in the release archive.
@@ -249,6 +258,23 @@ jobs:
           if ($missing) {
             Write-Error "Packaged zip is missing required entries ($($missing -join ', ')); aborting release"
             exit 1
+          }
+          # Size cuts: source bundle, unused NVRTC/NVBLAS, extra locales.
+          $res = "resources/app.asar.unpacked/node_modules"
+          $unwanted = @(
+            "$res/node-llama-cpp/llama/gitRelease.bundle",
+            "resources/whisper-cpp/nvrtc64_120_0.dll",
+            "resources/whisper-cpp/nvrtc-builtins64_124.dll",
+            "resources/whisper-cpp/nvblas64_12.dll"
+          ) | Where-Object { Test-Path (Join-Path $checkDir $_) }
+          if ($unwanted) {
+            throw "Zip contains files that must not ship: $($unwanted -join ', ')"
+          }
+          $localeDir = Join-Path $checkDir "locales"
+          $locales = @(Get-ChildItem -LiteralPath $localeDir -Filter *.pak |
+            ForEach-Object { $_.BaseName } | Sort-Object)
+          if (($locales -join ",") -ne "en-US,ja,ko,pl,zh-CN") {
+            throw "Unexpected Chromium locales: $($locales -join ',')"
           }
           foreach ($dll in @("cublas64_12.dll", "cublasLt64_12.dll")) {
             $copies = @(Get-ChildItem -LiteralPath $checkDir `
