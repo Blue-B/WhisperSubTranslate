@@ -130,6 +130,10 @@ Tencent Hy-MT3 모델을 한 번 다운로드해 자막을 오프라인으로 �
 
 로컬 엔진은 Tencent Hy-MT3입니다(기본 1.8B, 선택 7B·30B-A3B). Tencent의 [Hy-MT3 보고서](https://arxiv.org/abs/2611.27673)에 표준 기계번역 벤치마크 결과가 있으며, 이는 모델 자체의 결과이고 WhisperSubTranslate 앱을 측정한 것은 아닙니다.
 
+![Tencent Hy-MT3 공식 벤치마크 결과](../assets/hy-mt3-benchmark.ko.png)
+
+출처: [Tencent 공식 Hy-MT3 보고서 표 2·3](https://arxiv.org/html/2611.27673v2#S3.T2). 모델 자체의 점수이며 앱을 재측정한 결과가 아닙니다.
+
 MyMemory에는 일일 한도가 있습니다. 긴 작업에는 다른 엔진도 고려하세요.
 
 ## 음성 인식 모델

@@ -117,6 +117,10 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 WhisperSubTranslate 应用的测量。
 
+![Tencent Hy-MT3 官方基准结果](../assets/hy-mt3-benchmark.zh.png)
+
+来源：[Tencent 官方 Hy-MT3 报告表2和表3](https://arxiv.org/html/2611.27673v2#S3.T2)。数值衡量模型本身，并非应用的重新测试结果。
+
 MyMemory 有每日限额，较长任务可考虑其他引擎。
 
 ## 语音识别模型

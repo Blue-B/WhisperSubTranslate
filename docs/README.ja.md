@@ -117,6 +117,10 @@ Tencent Hy-MT3 モデルを一度ダウンロードして字幕をオフライ�
 
 ローカルエンジンは Tencent Hy-MT3 です(既定 1.8B、オプション 7B・30B-A3B)。Tencent の [Hy-MT3 レポート](https://arxiv.org/abs/2611.27673) に標準的な機械翻訳ベンチマークの結果があります。これはモデル自体の結果で、WhisperSubTranslate アプリを測定したものではありません。
 
+![Tencent Hy-MT3 公式ベンチマーク結果](../assets/hy-mt3-benchmark.ja.png)
+
+出典: [Tencent 公式 Hy-MT3 レポートの表2・3](https://arxiv.org/html/2611.27673v2#S3.T2)。モデル自体のスコアであり、アプリの再測定ではありません。
+
 MyMemory には日ごとの上限があります。長い処理には別のエンジンも検討してください。
 
 ## 音声認識モデル

@@ -117,6 +117,10 @@ Domyślny tryb **Tłumacz pojedynczo** również może korzystać z GPU. **Autom
 
 Silnikiem lokalnym jest Tencent Hy-MT3 (domyślnie 1.8B, opcjonalnie 7B i 30B-A3B). [Raport Hy-MT3](https://arxiv.org/abs/2611.27673) Tencent podaje wyniki na standardowych benchmarkach tłumaczenia maszynowego; mierzą one sam model, nie aplikację WhisperSubTranslate.
 
+![Oficjalne wyniki benchmarków Tencent Hy-MT3](../assets/hy-mt3-benchmark.pl.png)
+
+Źródło: [oficjalny raport Tencent Hy-MT3, tabele 2 i 3](https://arxiv.org/html/2611.27673v2#S3.T2); wyniki modelu, nie ponownego testu aplikacji.
+
 MyMemory ma dzienne limity; przy dłuższych zadaniach rozważ inny silnik.
 
 ## Modele rozpoznawania mowy

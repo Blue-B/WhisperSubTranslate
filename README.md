@@ -130,6 +130,10 @@ Local translation selects CUDA, Vulkan, Metal or CPU according to availability, 
 
 The local engine is Tencent's Hy-MT3 (1.8B default; 7B and 30B-A3B optional). Tencent's [Hy-MT3 report](https://arxiv.org/abs/2611.27673) gives its results on standard machine translation benchmarks; those measure the model itself, not WhisperSubTranslate.
 
+![Tencent Hy-MT3 official benchmark figures](assets/hy-mt3-benchmark.png)
+
+Source: [Tencent’s official Hy-MT3 report, Tables 2 and 3](https://arxiv.org/html/2611.27673v2#S3.T2); underlying model scores, not an app re-benchmark.
+
 MyMemory has daily limits; for longer jobs, consider another engine.
 
 ## Speech recognition models
