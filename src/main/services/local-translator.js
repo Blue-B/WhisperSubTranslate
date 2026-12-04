@@ -908,9 +908,12 @@ function prepareBundledCudaRuntime() {
   const directory = path.join(process.resourcesPath, 'whisper-cpp');
   const dlls = ['cudart64_12.dll', 'cublas64_12.dll', 'cublasLt64_12.dll'];
   if (!dlls.every((name) => fs.existsSync(path.join(directory, name)))) return;
-  // node-llama-cpp's auto detector searches PATH, not its bundled backend directory.
+  // Both CUDA backends share these cuBLAS DLLs in packaged builds. PATH also
+  // reaches node-llama-cpp's probe child; prefer our pinned DLLs over system CUDA.
   const entries = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  if (!entries.includes(directory)) process.env.PATH = [...entries, directory].join(path.delimiter);
+  process.env.PATH = [directory, ...entries.filter((entry) => entry.toLowerCase() !== directory.toLowerCase())].join(
+    path.delimiter
+  );
 }
 
 /**

@@ -72,8 +72,8 @@ function runBundledCudaDetectionPath() {
       prepare();
       assert.strictEqual(
         runtime.env.PATH,
-        platform === 'win32' && !missing ? `C:\\Windows\\System32;${directory}` : 'C:\\Windows\\System32',
-        'Only complete bundled Windows CUDA runtimes should be appended once, preserving existing PATH'
+        platform === 'win32' && !missing ? `${directory};C:\\Windows\\System32` : 'C:\\Windows\\System32',
+        'Only complete bundled Windows CUDA runtimes should be preferred once, preserving existing PATH'
       );
     }
   }
@@ -137,27 +137,22 @@ function runCpuFallbackIsVisible() {
   console.log('[CpuFallbackNotice] source wiring and locale entries present (ok)');
 }
 
-async function runAfterPackCudaRuntimeCopy() {
+async function runAfterPackSharedCudaRuntime() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-after-pack-cuda-'));
   const dlls = ['cudart64_12.dll', 'cublas64_12.dll', 'cublasLt64_12.dll'];
-  const logs = [];
-  const originalConsoleLog = console.log;
-  console.log = (...args) => {
-    logs.push(args.join(' '));
-    originalConsoleLog(...args);
-  };
   const destinations = {
     core: ['win-x64-cuda', 'bins', 'win-x64-cuda'],
     fallback: ['win-x64-cuda-ext', 'bins', 'win-x64-cuda', 'fallback'],
   };
-
   try {
-    for (const [name, presentDestinations, missingSource] of [
-      ['both', ['core', 'fallback'], null],
-      ['core-only', ['core'], null],
-      ['fallback-only', ['fallback'], null],
-      ['neither', [], null],
-      ['missing-source', ['core', 'fallback'], 'cublas64_12.dll'],
+    for (const [name, presentDestinations, missingSource, differentCopy] of [
+      ['both', ['core', 'fallback'], null, false],
+      ['core-only', ['core'], null, false],
+      ['fallback-only', ['fallback'], null, false],
+      ['neither', [], null, false],
+      ['missing-cublas', ['core', 'fallback'], 'cublas64_12.dll', false],
+      ['missing-cudart', ['core', 'fallback'], 'cudart64_12.dll', false],
+      ['different-copy', ['core', 'fallback'], null, true],
     ]) {
       const appOutDir = path.join(root, name);
       const resourcesDir = path.join(appOutDir, 'resources');
@@ -166,41 +161,39 @@ async function runAfterPackCudaRuntimeCopy() {
       for (const dll of dlls) {
         if (dll !== missingSource) fs.writeFileSync(path.join(sourceDir, dll), `fixture:${dll}`);
       }
-      for (const destination of presentDestinations) {
-        fs.mkdirSync(
-          path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@node-llama-cpp', ...destinations[destination]),
-          { recursive: true }
-        );
-      }
-
-      await runAfterPack({ electronPlatformName: 'win32', appOutDir });
-
-      for (const destination of presentDestinations) {
-        const destinationDir = path.join(
-          resourcesDir,
-          'app.asar.unpacked',
-          'node_modules',
-          '@node-llama-cpp',
-          ...destinations[destination]
-        );
-        for (const dll of dlls) {
-          const copied = path.join(destinationDir, dll);
-          if (dll === missingSource) assert.strictEqual(fs.existsSync(copied), false);
-          else assert.strictEqual(fs.readFileSync(copied, 'utf8'), `fixture:${dll}`);
+      const destinationDirs = presentDestinations.map((destination) =>
+        path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@node-llama-cpp', ...destinations[destination])
+      );
+      for (const directory of destinationDirs) {
+        fs.mkdirSync(directory, { recursive: true });
+        for (const dll of dlls.slice(1)) {
+          fs.writeFileSync(path.join(directory, dll), differentCopy ? 'different' : `fixture:${dll}`);
         }
+        fs.writeFileSync(path.join(directory, 'ggml-cuda.dll'), 'keep backend');
       }
+      // Non-Windows packaging must leave files alone.
+      await runAfterPack({ electronPlatformName: 'linux', appOutDir });
+      const context = { electronPlatformName: 'win32', appOutDir };
+      if (missingSource || differentCopy) {
+        await assert.rejects(runAfterPack(context), /Missing shared CUDA runtime|cannot deduplicate/);
+        for (const directory of destinationDirs) {
+          assert.ok(fs.existsSync(path.join(directory, 'cublas64_12.dll')), 'failure must not delete files');
+        }
+        continue;
+      }
+      await runAfterPack(context);
+      await runAfterPack(context); // idempotent, also covers absent duplicate files
+      for (const directory of destinationDirs) {
+        assert.strictEqual(fs.readFileSync(path.join(directory, 'cudart64_12.dll'), 'utf8'), 'fixture:cudart64_12.dll');
+        assert.strictEqual(fs.readFileSync(path.join(directory, 'ggml-cuda.dll'), 'utf8'), 'keep backend');
+        for (const dll of dlls.slice(1)) assert.ok(!fs.existsSync(path.join(directory, dll)));
+      }
+      for (const dll of dlls) assert.strictEqual(fs.readFileSync(path.join(sourceDir, dll), 'utf8'), `fixture:${dll}`);
     }
-    assert.ok(
-      logs.some((line) => line.includes('runtime GPU selection is not implied')),
-      'afterPack must describe copied files without claiming successful GPU selection'
-    );
-    assert.doesNotMatch(logs.join('\n'), /GPU translation enabled/i);
   } finally {
-    console.log = originalConsoleLog;
     fs.rmSync(root, { recursive: true, force: true });
   }
-
-  console.log('[AfterPackCUDA] core/fallback destination matrix and truthful runtime claim (ok)');
+  console.log('[AfterPackCUDA] shared cuBLAS, retained core/fallback, idempotency and fail-closed validation (ok)');
 }
 
 function readSources(paths) {
@@ -4632,7 +4625,7 @@ async function run() {
   runReleaseVulkanGate();
   runWhisperFallbackEligibility();
   runSegmentLoopStopCleansWav();
-  await runAfterPackCudaRuntimeCopy();
+  await runAfterPackSharedCudaRuntime();
   await runPostinstallDigestGuards();
 
   console.log('Smoke tests passed.');
