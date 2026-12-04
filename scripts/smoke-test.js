@@ -64,18 +64,24 @@ function runBundledCudaDetectionPath() {
   for (const platform of ['win32', 'linux']) {
     for (const missing of [null, 'cudart64_12.dll', 'cublas64_12.dll', 'cublasLt64_12.dll']) {
       const runtime = { platform, resourcesPath: 'C:\\portable\\resources', env: { PATH: 'C:\\Windows\\System32' } };
-      const prepare = vm.runInNewContext(`(${source.slice(start, end)})`, {
-        process: runtime,
-        path: path.win32,
-        fs: { existsSync: (file) => path.win32.dirname(file) === directory && path.win32.basename(file) !== missing },
-      });
-      prepare();
-      prepare();
-      assert.strictEqual(
-        runtime.env.PATH,
-        platform === 'win32' && !missing ? `${directory};C:\\Windows\\System32` : 'C:\\Windows\\System32',
-        'Only complete bundled Windows CUDA runtimes should be preferred once, preserving existing PATH'
-      );
+      for (const packActive of [true, false]) {
+        runtime.env.PATH = 'C:\\Windows\\System32';
+        const prepare = vm.runInNewContext(`(${source.slice(start, end)})`, {
+          process: runtime,
+          path: path.win32,
+          cudaPack: { isActive: () => packActive },
+          fs: { existsSync: (file) => path.win32.dirname(file) === directory && path.win32.basename(file) !== missing },
+        });
+        prepare();
+        prepare();
+        assert.strictEqual(
+          runtime.env.PATH,
+          platform === 'win32' && !missing && packActive
+            ? `${directory};C:\\Windows\\System32`
+            : 'C:\\Windows\\System32',
+          'Only complete bundled Windows CUDA runtimes of an ACTIVE pack should be preferred once, preserving PATH'
+        );
+      }
     }
   }
   assert.match(source, /prepareBundledCudaRuntime\(\);\s*const \{ getLlama \} = await import/);
@@ -259,7 +265,7 @@ async function runLocalLlamaAutoAfterPack() {
       { warn() {} }
     );
     const getLlama = async (options) => {
-      calls.push(options.gpu);
+      calls.push(typeof options.gpu === 'object' ? `${options.gpu.type}-without-${options.gpu.exclude}` : options.gpu);
       if (cudaFails && options.gpu === 'cuda') throw new Error('no cuda');
       return { gpu: options.gpu };
     };
@@ -274,13 +280,68 @@ async function runLocalLlamaAutoAfterPack() {
   await late.call();
   await late.call();
   await late.call();
-  assert.deepStrictEqual(late.calls, ['auto', 'auto', 'cuda', 'cuda'], 'pack activated later: CUDA is requested');
+  assert.deepStrictEqual(
+    late.calls,
+    ['auto-without-cuda', 'auto-without-cuda', 'cuda', 'cuda'],
+    'CUDA is excluded until the pack is active, then requested'
+  );
   const broken = make([false, true], true);
   await broken.call();
   assert.strictEqual((await broken.call()).gpu, 'auto');
-  assert.deepStrictEqual(broken.calls, ['auto', 'cuda', 'auto'], 'a failing CUDA request falls back to auto');
+  assert.deepStrictEqual(
+    broken.calls,
+    ['auto-without-cuda', 'cuda', 'auto'],
+    'a failing CUDA request falls back to auto'
+  );
+  // A model loaded before the pack was active is reloaded for the next job (reuse needs the same pack state).
+  assert.match(source, /_loadedWithPack === cudaPack\.isActive\(\)/);
+  assert.match(source, /_loadedWithPack = packActiveAtLoad/);
+  assert.match(source, /!cudaPack\.isActive\(\)\) return;/, 'bundled CUDA runtime is only prepared for an active pack');
   assert.match(source, /getLlamaAuto\(getLlama\)/);
   console.log('[LocalLlamaAuto] CUDA requested after a late CUDA pack, plain auto otherwise (ok)');
+}
+
+function runCudaPackReleaseCheck() {
+  const { checkOwnerRelease } = require('./check-cuda-pack-release');
+  const { PACK_RELEASES, packAssetName } = require('../src/main/services/cuda-pack-layout');
+  const packVersion = Object.keys(PACK_RELEASES)[0];
+  const ownerTag = PACK_RELEASES[packVersion];
+  const zipName = packAssetName(packVersion);
+  const sha = 'a'.repeat(64);
+  const good = {
+    packVersion,
+    ownerTag,
+    assets: [
+      { name: zipName, size: 968956491, digest: `sha256:${sha}` },
+      { name: `${zipName}.sha256`, size: 128 },
+    ],
+    shaText: `${sha}  ${zipName}\n`,
+  };
+  assert.deepStrictEqual(checkOwnerRelease(good), []);
+  const failing = (change) => checkOwnerRelease({ ...good, ...change });
+  assert.ok(
+    failing({ assets: good.assets.slice(1) }).some((p) => /no asset .*\.zip$/.test(p)),
+    'missing zip'
+  );
+  assert.ok(
+    failing({ assets: good.assets.slice(0, 1) }).some((p) => /\.sha256$/.test(p)),
+    'missing checksum'
+  );
+  assert.ok(failing({ shaText: '' }).length, 'empty checksum file');
+  assert.ok(
+    failing({ shaText: `${'b'.repeat(64)}  ${zipName}` }).some((p) => /differs/.test(p)),
+    'digest mismatch'
+  );
+  assert.ok(
+    failing({ shaText: `${sha}  other.zip` }).some((p) => /names other/.test(p)),
+    'wrong name'
+  );
+  assert.ok(
+    failing({ ownerTag: 'v9.9.9' }).some((p) => /owned by/.test(p)),
+    'wrong owner'
+  );
+  assert.ok(failing({ assets: [{ ...good.assets[0], size: 0 }, good.assets[1]] }).length, 'empty zip');
+  console.log('[CudaPackRelease] a non-owner release publishes only when the owner release carries the pack (ok)');
 }
 
 async function runCudaPackManifest() {
@@ -307,6 +368,8 @@ async function runCudaPackManifest() {
   const release = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
   assert.match(release, /build-cuda-pack\.js dist2\/cuda-pack/);
   assert.match(release, /belongs to the CUDA pack but is in the app zip/);
+  assert.match(release, /check-cuda-pack-release\.js \$owner/, 'non-owner tags must find the owner pack');
+  assert.match(release, /build-cuda-pack\.js dist2\/cuda-pack\r?\n/, 'the tree is verified on every tag');
   assert.match(release, /WhisperSubTranslate-cuda-pack-\*\.zip/);
   assert.match(release, /limit 2 GiB|2147483648/);
   // A built pack folder (Windows build) must match the manifest exactly.
@@ -4832,6 +4895,7 @@ async function run() {
   runSegmentLoopStopCleansWav();
   await runAfterPackSharedCudaRuntime();
   await runCudaPackManifest();
+  runCudaPackReleaseCheck();
   await runLocalLlamaAutoAfterPack();
   await require('./test-cuda-pack')();
   await runPostinstallDigestGuards();

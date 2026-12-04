@@ -473,6 +473,7 @@ const LOCAL_MEMORY_RESERVE = 512 * 1024 ** 2;
 const _parallelUnavailableModels = new Set();
 let _currentGpuMode = null; // 'auto' | 'cpu'
 let _currentModelId = null; // a MODELS key
+let _loadedWithPack = null; // whether the CUDA pack was active when the loaded model was created
 // GPU 시도가 실패한 모델을 기억해 같은 실패를 줄마다 반복하지 않는다.
 // 자막은 줄 단위로 번역되고, 모델 로드는 모델당 수십 초가 걸린다.
 const _gpuUnusableModels = new Set();
@@ -904,15 +905,18 @@ function isPartialOffloadStall(error) {
   );
 }
 
-// node-llama-cpp detects the available compute layers once per process. When it first ran before the CUDA pack was
-// active (first start, pack still downloading) it never lists CUDA again, so after the pack becomes active CUDA is
-// requested explicitly; if that fails it falls back to what 'auto' finds (Vulkan/CPU), as the same failure would.
-// A start with the pack already active (or a build that needs no pack) takes the plain 'auto' call as before.
+// CUDA may only be loaded from an activated, verified pack. While the pack is not active (still downloading,
+// failed, rejected) CUDA is excluded from node-llama-cpp's automatic choice, so nothing a stale or unverified file
+// could offer is ever picked; Vulkan/CPU are used. node-llama-cpp also detects the available compute layers only
+// once per process, so when it first ran before the pack was active it never lists CUDA again: after activation
+// CUDA is requested explicitly (falling back to 'auto' if that fails). A start with the pack already active, or a
+// build that needs no pack, takes the plain 'auto' call as before.
 let _llamaFirstUsePackActive = null;
 async function getLlamaAuto(getLlama) {
   const packActive = cudaPack.isActive();
   if (_llamaFirstUsePackActive === null) _llamaFirstUsePackActive = packActive;
-  if (packActive && !_llamaFirstUsePackActive) {
+  if (!packActive) return getLlama({ gpu: { type: 'auto', exclude: ['cuda'] }, build: 'never' });
+  if (!_llamaFirstUsePackActive) {
     try {
       return await getLlama({ gpu: 'cuda', build: 'never' });
     } catch (error) {
@@ -925,7 +929,7 @@ async function getLlamaAuto(getLlama) {
 }
 
 function prepareBundledCudaRuntime() {
-  if (process.platform !== 'win32' || !process.resourcesPath) return;
+  if (process.platform !== 'win32' || !process.resourcesPath || !cudaPack.isActive()) return;
   const directory = path.join(process.resourcesPath, 'whisper-cpp');
   const dlls = ['cudart64_12.dll', 'cublas64_12.dll', 'cublasLt64_12.dll'];
   if (!dlls.every((name) => fs.existsSync(path.join(directory, name)))) return;
@@ -946,12 +950,20 @@ async function loadModelUnlocked(device = 'auto', modelId = DEFAULT_MODEL_ID, si
   // 이 모델로 GPU 시도가 이미 실패했다면 같은 실패를 다시 반복하지 않는다.
   // (자막은 줄 단위로 번역되므로 매 실패가 줄마다 누적된다)
   const desiredMode = device === 'cpu' || _gpuUnusableModels.has(modelId) ? 'cpu' : 'auto';
-  if (_model && _currentGpuMode === desiredMode && _currentModelId === modelId) return;
+  // A model loaded before the CUDA pack became active is on Vulkan/CPU for good: reload it for the next job.
+  if (
+    _model &&
+    _currentGpuMode === desiredMode &&
+    _currentModelId === modelId &&
+    _loadedWithPack === cudaPack.isActive()
+  )
+    return;
   await ensureModelIntegrity(modelId, signal);
   if (_loadPromise) return _loadPromise;
   _loadPromise = (async () => {
     // translateLocal이 잡은 mutex 안에서 다시 unloadModel의 mutex를 기다리면 교착된다.
     if (_model || _llama) await disposeModel();
+    const packActiveAtLoad = cudaPack.isActive();
     prepareBundledCudaRuntime();
     const { getLlama } = await import('node-llama-cpp');
     let mode = desiredMode;
@@ -995,6 +1007,7 @@ async function loadModelUnlocked(device = 'auto', modelId = DEFAULT_MODEL_ID, si
     }
     _currentGpuMode = mode;
     _currentModelId = modelId;
+    _loadedWithPack = packActiveAtLoad;
     console.log(`[Local] 모델 로드 완료 (id=${modelId}, device=${mode}, gpuLayers=${_model?.gpuLayers ?? 'n/a'})`);
   })().finally(() => {
     _loadPromise = null;
@@ -1688,6 +1701,7 @@ async function disposeModel() {
   _llama = null;
   _currentGpuMode = null;
   _currentModelId = null;
+  _loadedWithPack = null;
 }
 
 async function unloadModel() {

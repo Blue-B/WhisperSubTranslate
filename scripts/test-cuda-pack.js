@@ -9,7 +9,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { createHash } = require('crypto');
-const { createCudaPack } = require('../src/main/services/cuda-pack');
+const { acquireLock, createCudaPack } = require('../src/main/services/cuda-pack');
 const {
   PACK_WHISPER_FILES,
   PACK_LLAMA_PACKAGES,
@@ -310,7 +310,7 @@ async function runCudaPackTests() {
       server.close();
     }
 
-    // An existing real folder/file where a link belongs (older full install merged over the app) is replaced.
+    // An existing real file/folder where a pack file belongs (older full install merged over the app) is replaced.
     {
       const server = await startServer(serveAsset(payload));
       const userData = path.join(root, 'ud-stale');
@@ -320,22 +320,11 @@ async function runCudaPackTests() {
       fs.mkdirSync(stale, { recursive: true });
       fs.writeFileSync(path.join(stale, 'package.json'), 'unverified old package');
       fs.writeFileSync(path.join(stale, 'old-extra.dll'), 'a stray file the manifest does not know');
-      // A junction left at the other package folder must be unlinked, not written through into the pack.
-      const strayTarget = path.join(root, 'junction-target');
-      fs.mkdirSync(strayTarget, { recursive: true });
-      fs.writeFileSync(path.join(strayTarget, 'keep.txt'), 'must survive');
-      fs.symlinkSync(
-        strayTarget,
-        path.join(app, 'app.asar.unpacked', 'node_modules', '@node-llama-cpp', 'win-x64-cuda-ext'),
-        'junction'
-      );
       const pack = createCudaPack(options(userData, app, server.origin));
       pack.start();
       await wait(() => pack.isActive());
       expectLinked(app);
       assert.ok(!fs.existsSync(path.join(stale, 'old-extra.dll')), 'stray files in a package folder are removed');
-      assert.strictEqual(fs.readFileSync(path.join(strayTarget, 'keep.txt'), 'utf8'), 'must survive');
-      assert.deepStrictEqual(fs.readdirSync(strayTarget), ['keep.txt'], 'nothing written through the old junction');
       // Deleting the whole app folder (what an update does) leaves the pack untouched.
       fs.rmSync(path.join(root, 'app-stale'), { recursive: true, force: true });
       assert.ok(fs.existsSync(path.join(userData, '_cuda', PACK_VERSION, ...PACK_WHISPER_FILES[0].split('/'))));
@@ -345,12 +334,262 @@ async function runCudaPackTests() {
       server.close();
     }
 
+    // (P0) A link (junction/symlink) anywhere below the known pack paths aborts activation: nothing outside is written
+    // or deleted, nothing is linked, and the app stays on Vulkan/CPU.
+    for (const [name, where] of [
+      ['package folder', ['app.asar.unpacked', 'node_modules', '@node-llama-cpp', 'win-x64-cuda-ext']],
+      ['nested folder', ['app.asar.unpacked', 'node_modules', '@node-llama-cpp', 'win-x64-cuda', 'bins']],
+      ['whisper-cpp folder', ['whisper-cpp']],
+    ]) {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, `ud-link-${name.replace(/ /g, '-')}`);
+      const app = makeApp(`app-link-${name.replace(/ /g, '-')}`);
+      const outside = path.join(root, `outside-${name.replace(/ /g, '-')}`);
+      fs.mkdirSync(path.join(outside, 'bins'), { recursive: true });
+      for (const keep of ['keep.txt', 'ggml-cuda.dll', 'backend.dll', 'package.json']) {
+        fs.writeFileSync(path.join(outside, keep), 'must survive');
+        fs.writeFileSync(path.join(outside, 'bins', keep), 'must survive');
+      }
+      const linkPath = path.join(app, ...where);
+      fs.rmSync(linkPath, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+      fs.symlinkSync(outside, linkPath, 'junction');
+      const pack = createCudaPack(options(userData, app, server.origin));
+      pack.start();
+      await wait(() => pack.getStatus().state === 'failed');
+      assert.strictEqual(pack.getStatus().reason, 'unsafe', name);
+      assert.strictEqual(pack.isActive(), false, name);
+      const surviving = [];
+      const walk = (directory) => {
+        for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+          const full = path.join(directory, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else surviving.push(full);
+        }
+      };
+      walk(outside);
+      assert.strictEqual(surviving.length, 8, `${name}: nothing created or removed through the link`);
+      for (const file of surviving) assert.strictEqual(fs.readFileSync(file, 'utf8'), 'must survive', name);
+      assert.ok(fs.lstatSync(linkPath).isSymbolicLink(), `${name}: the link itself is left alone`);
+      server.close();
+    }
+
+    // (P0) Bytes are what counts. A corrupted app-folder file (same length, same timestamp) is replaced from the
+    // verified pack when a new app version first activates it; bytes that do not match after linking fail the
+    // activation and take every file out of the app folder again.
+    {
+      const server = await startServer(serveAsset(payload));
+      const exdev = () => {
+        throw Object.assign(new Error('cross-device'), { code: 'EXDEV' });
+      };
+      const userData = path.join(root, 'ud-bytes');
+      const app1 = makeApp('app-bytes1');
+      const first = createCudaPack(options(userData, app1, server.origin, { appVersion: '1.0.0', linkSync: exdev }));
+      first.start();
+      await wait(() => first.isActive());
+      const victim = path.join(app1, ...PACK_WHISPER_FILES[2].split('/'));
+      const before = fs.statSync(victim);
+      fs.writeFileSync(victim, Buffer.alloc(before.size, 0x58));
+      fs.utimesSync(victim, before.atime, before.mtime);
+      const next = createCudaPack(options(userData, app1, server.origin, { appVersion: '1.0.1', linkSync: exdev }));
+      next.start();
+      assert.strictEqual(next.isActive(), false, 'a corrupted file is never trusted');
+      assert.ok(!fs.existsSync(victim), 'and is taken away at start');
+      await wait(() => next.isActive());
+      assert.strictEqual(
+        fs.readFileSync(victim, 'utf8'),
+        files[PACK_WHISPER_FILES[2]],
+        'replaced by the verified bytes'
+      );
+      // A link step that produces other bytes (a scanner or a bad disk) never activates.
+      const userData2 = path.join(root, 'ud-bytes2');
+      const app2 = makeApp('app-bytes2');
+      const wrongBytes = (_source, destination) => fs.writeFileSync(destination, 'not the manifest bytes');
+      const bad = createCudaPack(options(userData2, app2, server.origin, { linkSync: wrongBytes }));
+      bad.start();
+      await wait(() => bad.getStatus().state === 'failed');
+      assert.strictEqual(bad.getStatus().reason, 'bytes');
+      assert.strictEqual(bad.isActive(), false);
+      expectUnlinked(app2);
+      server.close();
+    }
+
+    // (P0) Files left in the app folder with no activation record (pack deleted, stale links) are removed at start.
+    {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-leftover');
+      const app = makeApp('app-leftover');
+      fs.writeFileSync(path.join(app, 'whisper-cpp', 'ggml-cuda.dll'), 'old backend');
+      fs.mkdirSync(path.join(app, ...PACK_LLAMA_PACKAGES[0].split('/')), { recursive: true });
+      fs.writeFileSync(path.join(app, ...PACK_LLAMA_PACKAGES[0].split('/'), 'package.json'), 'old');
+      const pack = createCudaPack(options(userData, app, server.origin, { hasNvidia: () => false }));
+      pack.start();
+      assert.ok(!fs.existsSync(path.join(app, 'whisper-cpp', 'ggml-cuda.dll')), 'unverified leftovers are removed');
+      assert.ok(!fs.existsSync(path.join(app, ...PACK_LLAMA_PACKAGES[0].split('/'), 'package.json')));
+      assert.strictEqual(pack.isActive(), false);
+      server.close();
+    }
+
+    // (P1) Two app instances share the user data: only the lock holder installs; a dead holder's lock is taken over.
+    {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-lock');
+      const appA = makeApp('app-lock-a');
+      const appB = makeApp('app-lock-b');
+      const a = createCudaPack(options(userData, appA, server.origin, { startDelayMs: 0 }));
+      const b = createCudaPack(options(userData, appB, server.origin, { startDelayMs: 0 }));
+      a.start();
+      b.start();
+      await wait(() => a.isActive() && b.isActive(), 15000);
+      expectLinked(appA);
+      expectLinked(appB);
+      assert.strictEqual(
+        server.requests.filter((line) => line.endsWith('.zip')).length,
+        2,
+        'one size probe and one download, not two downloads'
+      );
+      const lockRoot = path.join(userData, '_cuda');
+      assert.ok(!fs.existsSync(path.join(lockRoot, '.lock')), 'the lock is released');
+      // A lock held by a live process blocks; one left by a dead process (or an unreadable one) is taken over.
+      fs.writeFileSync(path.join(lockRoot, '.lock'), JSON.stringify({ pid: process.ppid, startedAt: Date.now() }));
+      assert.strictEqual(acquireLock(lockRoot), null, 'live holder');
+      fs.writeFileSync(path.join(lockRoot, '.lock'), JSON.stringify({ pid: 2 ** 22 + 12345, startedAt: 1 }));
+      const release = acquireLock(lockRoot);
+      assert.ok(release, 'dead holder is taken over');
+      assert.strictEqual(acquireLock(lockRoot), null, 'we hold it now');
+      release();
+      assert.ok(!fs.existsSync(path.join(lockRoot, '.lock')));
+      fs.writeFileSync(path.join(lockRoot, '.lock'), '{half written');
+      const again = acquireLock(lockRoot);
+      assert.ok(again, 'unreadable lock is taken over');
+      again();
+      server.close();
+    }
+
+    // (P1) A job waits until the installer has stopped and rolled back; nothing is linked while the job runs.
+    {
+      let releaseExtract;
+      const gate = new Promise((resolve) => (releaseExtract = resolve));
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-quiesce');
+      const app = makeApp('app-quiesce');
+      let extracting = false;
+      const pack = createCudaPack(
+        options(userData, app, server.origin, {
+          extractZip: async (_zip, destination, signal) => {
+            extracting = true;
+            await new Promise((resolve, reject) => {
+              signal.addEventListener('abort', () => reject(new Error('aborted')));
+              gate.then(resolve);
+            });
+            fs.cpSync(goodTree, destination, { recursive: true });
+          },
+        })
+      );
+      pack.start();
+      await wait(() => extracting);
+      const order = [];
+      const job = pack.runJob(async () => {
+        order.push(`job-start:${pack.getStatus().state}`);
+        expectUnlinked(app);
+      });
+      await job;
+      releaseExtract();
+      assert.deepStrictEqual(order, ['job-start:paused'], 'the installer was cancelled before the job started');
+      assert.ok(!fs.existsSync(path.join(userData, '_cuda', PACK_VERSION)), 'cancelled install leaves no pack');
+      // Idle again: the installer resumes (resumable zip) and activates.
+      await wait(() => pack.isActive(), 15000);
+      expectLinked(app);
+      server.close();
+    }
+
+    // (P1) A job also waits for a running activation: a copy in progress is cancelled and rolled back.
+    {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-activating');
+      const app = makeApp('app-activating');
+      const first = createCudaPack(options(userData, app, server.origin));
+      first.start();
+      await wait(() => first.isActive());
+      fs.rmSync(path.join(root, 'app-activating'), { recursive: true, force: true });
+      const appNew = makeApp('app-activating-new');
+      const pack = createCudaPack(options(userData, appNew, server.origin, { appVersion: '9.9.9' }));
+      pack.start();
+      await wait(() => ['verifying', 'activating'].includes(pack.getStatus().state), 5000).catch(() => {});
+      const seen = [];
+      await pack.runJob(async () => {
+        seen.push(pack.getStatus().state);
+        // Settled either way: a cancelled activation left nothing behind; a finished one is fully linked.
+        if (pack.getStatus().state === 'paused') expectUnlinked(appNew);
+        else expectLinked(appNew);
+      });
+      assert.ok(['paused', 'active'].includes(seen[0]), `job started on a settled installer (${seen[0]})`);
+      server.close();
+    }
+
+    // (P1) Read-only app folder: clear diagnostic before anything is downloaded, Vulkan/CPU stay in use.
+    if (process.getuid && process.getuid() !== 0) {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-readonly');
+      const app = makeApp('app-readonly');
+      fs.chmodSync(path.join(app, 'whisper-cpp'), 0o555);
+      const pack = createCudaPack(options(userData, app, server.origin));
+      pack.start();
+      await wait(() => pack.getStatus().state === 'failed');
+      assert.strictEqual(pack.getStatus().reason, 'readonly');
+      assert.strictEqual(pack.isActive(), false);
+      assert.deepStrictEqual(server.requests, [], 'nothing is downloaded for a folder that cannot take it');
+      fs.chmodSync(path.join(app, 'whisper-cpp'), 0o755);
+      server.close();
+    }
+
+    // (P1) App on another volume (hard links impossible): copy needs space on the app drive; not enough -> diagnostic.
+    for (const [name, space] of [
+      ['enough space copies and verifies', () => {}],
+      [
+        'not enough space',
+        () => {
+          throw new Error('Not enough disk space');
+        },
+      ],
+    ]) {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, `ud-xvol-${name.replace(/ /g, '-')}`);
+      const app = makeApp(`app-xvol-${name.replace(/ /g, '-')}`);
+      const exdev = () => {
+        throw Object.assign(new Error('cross-device'), { code: 'EXDEV' });
+      };
+      const pack = createCudaPack(options(userData, app, server.origin, { linkSync: exdev, assertSpace: space }));
+      pack.start();
+      if (name === 'not enough space') {
+        // The probe says "other volume" only when device ids differ; the copy decision itself is at link time.
+        await wait(() => ['disk-space', 'failed', 'active'].includes(pack.getStatus().state));
+        assert.ok(['disk-space', 'active'].includes(pack.getStatus().state));
+        if (pack.getStatus().state === 'disk-space') {
+          assert.strictEqual(pack.getStatus().reason, 'app-drive');
+          expectUnlinked(app);
+        }
+      } else {
+        await wait(() => pack.isActive());
+        expectLinked(app);
+        // Copies are separate files (not the pack's inode).
+        const copy = fs.statSync(path.join(app, ...PACK_WHISPER_FILES[0].split('/')));
+        const source = fs.statSync(path.join(userData, '_cuda', PACK_VERSION, ...PACK_WHISPER_FILES[0].split('/')));
+        assert.notStrictEqual(copy.ino, source.ino);
+        // A later start accepts them from the recorded identity without hashing again.
+        const next = createCudaPack(options(userData, app, server.origin, { linkSync: exdev }));
+        next.start();
+        assert.strictEqual(next.isActive(), true);
+      }
+      server.close();
+    }
+
     // Activation failure rolls back every link it created.
     {
       const server = await startServer(serveAsset(payload));
       const userData = path.join(root, 'ud-rollback');
       const app = makeApp('app-rollback');
-      // A file where the junction's parent folder must be makes the last link fail.
+      // A file where the package scope folder must be makes the last link fail.
       fs.rmSync(path.join(app, 'app.asar.unpacked', 'node_modules', '@node-llama-cpp'), {
         recursive: true,
         force: true,

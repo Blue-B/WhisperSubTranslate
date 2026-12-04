@@ -8,7 +8,13 @@
 // folder is on another volume. Never a junction: recursive deletes of the old app folder (Node's fs.rm in
 // cleanupLeftovers, the update script) follow junctions on Windows and would wipe the pack; a deleted hard link only
 // removes a name.
-// Until the pack is active, whisper.cpp uses Vulkan/CPU and node-llama-cpp falls back to Vulkan/CPU by itself.
+//
+// CUDA may only load from an ACTIVATED pack: isActive() turns true after every linked file has been hashed against
+// the manifest (once per pack activation per app version, cached by file identity), and callers must keep CUDA out of
+// whisper.cpp and node-llama-cpp until then. A failed verification removes the linked files again. Nothing is ever
+// written or deleted through a symlink/junction: any reparse point below the known pack paths aborts activation.
+// Installation runs under an exclusive lock file in the user data folder, so two app instances cannot clobber each
+// other, and a job never starts while the installer is still working (it is cancelled and rolled back first).
 // Dev/source runs, Linux and macOS never use the pack (isActive() is always true there).
 
 const fs = require('fs');
@@ -26,13 +32,24 @@ const ASSET_HOSTS = new Set(['github.com', 'release-assets.githubusercontent.com
 const START_DELAY_MS = 5000;
 const IDLE_DELAY_MS = 30000;
 const GIB = 1024 ** 3;
-const STAMP_NAME = '.verified.json';
-const COPIES_NAME = '.copies.json';
+const STAMP_NAME = '.verified.json'; // pack folder: sizes + mtimes after the full SHA-256 check of the extracted files
+const ACTIVATED_NAME = '.activated.json'; // pack folder: identities of the app-folder files after their SHA-256 check
+const LOCK_NAME = '.lock';
+const LOCK_STALE_MS = 5 * 60 * 1000;
+const LOCK_HEARTBEAT_MS = 30 * 1000;
+const WRITE_DENIED = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 const log = (...args) => console.log('[CUDA pack]', ...args);
 const warn = (...args) => console.warn('[CUDA pack]', ...args);
 const fromRelative = (root, relative) => path.join(root, ...relative.split('/'));
 const sameFile = (a, b) => a.ino === b.ino && a.dev === b.dev;
+// ctime is left out on purpose: removing another hard link of the same file (the old app folder) changes it.
+const identityOf = (stat) => `${stat.ino}:${stat.dev}:${stat.size}:${stat.mtimeMs}`;
+
+// An error that carries why the pack cannot be used, shown on the device card.
+function reasoned(reason, message, extra = {}) {
+  return Object.assign(new Error(message), { reason, ...extra });
+}
 
 function listFiles(dir) {
   const files = [];
@@ -75,17 +92,48 @@ async function verifyTree(dir, manifest, signal = null, ignoredNames = []) {
   return problems;
 }
 
-// Removes a file, a link or a (stale) real folder at target; a junction/symlink is unlinked, never followed.
-function removeEntry(target) {
+// Deletes a tree without ever following a link: a symlink/junction is unlinked itself, never entered.
+// (Node's own recursive fs.rm follows junctions on Windows.)
+function removeTree(target) {
   const stat = fs.lstatSync(target, { throwIfNoEntry: false });
   if (!stat) return;
   if (stat.isSymbolicLink()) {
     try {
-      fs.rmdirSync(target);
-    } catch (_error) {
       fs.unlinkSync(target);
+    } catch (_error) {
+      fs.rmdirSync(target);
     }
-  } else fs.rmSync(target, { recursive: true, force: true });
+  } else if (stat.isDirectory()) {
+    for (const name of fs.readdirSync(target)) removeTree(path.join(target, name));
+    fs.rmdirSync(target);
+  } else fs.rmSync(target, { force: true });
+}
+
+const isLink = (target) => !!fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink();
+
+// Throws when `relative` below `root` passes through a symlink/junction (the entry itself included), or when
+// anything under the given sub-folders is one. Nothing may be written or deleted before this passes.
+function assertNoLinks(root, relatives, treeRoots = []) {
+  for (const relative of relatives) {
+    let current = root;
+    for (const part of relative.split('/')) {
+      current = path.join(current, part);
+      if (isLink(current)) throw reasoned('unsafe', `refusing to touch ${current}: it is a link`);
+    }
+  }
+  const visit = (directory) => {
+    for (const name of fs.readdirSync(directory)) {
+      const full = path.join(directory, name);
+      const stat = fs.lstatSync(full);
+      if (stat.isSymbolicLink()) throw reasoned('unsafe', `refusing to touch ${full}: it is a link`);
+      if (stat.isDirectory()) visit(full);
+    }
+  };
+  for (const treeRoot of treeRoots) {
+    const full = fromRelative(root, treeRoot);
+    const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+    if (stat?.isDirectory()) visit(full);
+  }
 }
 
 // Files (relative to resourcesDir) under the two llama package folders that the manifest does not know.
@@ -104,10 +152,59 @@ function strayPackageFiles(resourcesDir, known) {
     const full = fromRelative(resourcesDir, packageDir);
     const stat = fs.lstatSync(full, { throwIfNoEntry: false });
     if (!stat) continue;
-    if (stat.isSymbolicLink() || !stat.isDirectory()) stray.push(packageDir);
+    if (!stat.isDirectory()) stray.push(packageDir);
     else visit(full, packageDir);
   }
   return stray;
+}
+
+const isProcessAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+};
+
+// Exclusive lock file in the pack root shared by every app instance of this user. Returns a release function, or
+// null while a live instance holds it. A lock whose process is gone or that stopped beating is taken over.
+function acquireLock(root, { pid = process.pid, now = Date.now, token = String(Math.random()) } = {}) {
+  fs.mkdirSync(root, { recursive: true });
+  const lockPath = path.join(root, LOCK_NAME);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx');
+      fs.writeSync(fd, JSON.stringify({ pid, token, startedAt: now() }));
+      fs.closeSync(fd);
+      const beat = setInterval(() => {
+        try {
+          const time = new Date();
+          fs.utimesSync(lockPath, time, time);
+        } catch (_error) {}
+      }, LOCK_HEARTBEAT_MS);
+      beat.unref?.();
+      return () => {
+        clearInterval(beat);
+        try {
+          if (JSON.parse(fs.readFileSync(lockPath, 'utf8')).token === token) fs.rmSync(lockPath, { force: true });
+        } catch (_error) {}
+      };
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      let holder = {};
+      let age = 0;
+      try {
+        holder = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+        age = now() - fs.statSync(lockPath).mtimeMs;
+      } catch (_error) {
+        age = Infinity; // unreadable/half-written lock
+      }
+      if (holder.pid && isProcessAlive(holder.pid) && age < LOCK_STALE_MS) return null;
+      fs.rmSync(lockPath, { force: true });
+    }
+  }
+  return null;
 }
 
 function createCudaPack(options) {
@@ -116,6 +213,7 @@ function createCudaPack(options) {
     manifest,
     resourcesDir,
     userDataDir,
+    appVersion = require('../../../package.json').version,
     releaseBase = RELEASE_DOWNLOAD_BASE,
     // Tests serve the pack from a local server; a release build never sets it.
     testOrigin = '',
@@ -123,16 +221,25 @@ function createCudaPack(options) {
     startDelayMs = START_DELAY_MS,
     idleDelayMs = IDLE_DELAY_MS,
     extractZip = defaultExtractZip,
+    // Test seams for the volume/space behaviour of the app folder.
+    linkSync = fs.linkSync,
+    assertSpace = assertDownloadDiskSpace,
   } = options;
   const packVersion = manifest?.packVersion;
   const release = PACK_RELEASES[packVersion];
   const rawBytes = (manifest?.files || []).reduce((sum, entry) => sum + entry.size, 0);
   const root = path.join(userDataDir || '', '_cuda');
   const packDir = path.join(root, packVersion || '');
-  const paths = { zip: `${packDir}.zip`, staging: `${packDir}.partial` };
+  // The partial zip is shared (resumable) because only the lock holder touches it; staging is per process.
+  const paths = {
+    zip: `${packDir}.zip`,
+    staging: `${packDir}.partial-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
+  };
   const knownFiles = new Set((manifest?.files || []).map((entry) => entry.path));
+  const manifestPaths = [...knownFiles];
   const fileLinks = (manifest?.files || []).map((entry) => ({
     path: entry.path,
+    size: entry.size,
     sha256: entry.sha256,
     link: fromRelative(resourcesDir || '', entry.path),
     source: fromRelative(packDir, entry.path),
@@ -140,6 +247,7 @@ function createCudaPack(options) {
 
   const pack = {
     state: enabled ? 'missing' : 'inactive',
+    reason: null,
     percent: 0,
     needGB: 0,
     listener: () => {},
@@ -147,20 +255,27 @@ function createCudaPack(options) {
     timer: null,
     controller: null,
     trackers: new Set(),
-    running: false,
+    runPromise: null,
   };
 
   function status() {
-    return { enabled, state: pack.state, percent: pack.percent, needGB: pack.needGB, packVersion };
+    return {
+      enabled,
+      state: pack.state,
+      reason: pack.reason,
+      percent: pack.percent,
+      needGB: pack.needGB,
+      packVersion,
+    };
   }
   function setState(state, fields = {}) {
-    Object.assign(pack, { state, percent: 0, needGB: 0 }, fields);
+    Object.assign(pack, { state, reason: null, percent: 0, needGB: 0 }, fields);
     try {
       pack.listener(status());
     } catch (_error) {}
   }
 
-  // The stamp is written after the full SHA-256 check; later starts only compare sizes and modification times.
+  // The stamp is written after the full SHA-256 check of the extracted files; it only compares sizes and mtimes.
   function stampMatches() {
     try {
       const stamp = JSON.parse(fs.readFileSync(path.join(packDir, STAMP_NAME), 'utf8'));
@@ -175,110 +290,228 @@ function createCudaPack(options) {
     }
   }
 
-  function readCopies() {
+  function readActivated() {
     try {
-      return JSON.parse(fs.readFileSync(path.join(packDir, COPIES_NAME), 'utf8'));
+      const record = JSON.parse(fs.readFileSync(path.join(packDir, ACTIVATED_NAME), 'utf8'));
+      return record.packVersion === packVersion && record.appVersion === appVersion ? record.files || {} : null;
     } catch (_error) {
-      return {};
+      return null;
     }
   }
 
-  function linkOk(entry, copies) {
+  // True when every app-folder file is the same file (identity) that was hashed against the manifest for this
+  // pack version and app version, nothing else sits in the package folders, and no link is involved anywhere.
+  function activationIntact() {
+    const recorded = readActivated();
+    if (!recorded) return false;
     try {
-      const link = fs.statSync(entry.link, { bigint: true });
-      if (sameFile(link, fs.statSync(entry.source, { bigint: true }))) return true;
-      const saved = copies[entry.link.toLowerCase()];
-      const plain = fs.statSync(entry.link);
-      return !!saved && saved[0] === plain.size && saved[1] === plain.mtimeMs;
-    } catch (_error) {
-      return false;
-    }
-  }
-
-  function linksOk() {
-    const copies = readCopies();
-    try {
-      return fileLinks.every((entry) => linkOk(entry, copies)) && !strayPackageFiles(resourcesDir, knownFiles).length;
-    } catch (_error) {
-      return false;
-    }
-  }
-
-  let copyNoticeShown = false;
-  async function linkFile(entry, copies, created) {
-    if (linkOk(entry, copies)) return;
-    removeEntry(entry.link);
-    const firstNew = fs.mkdirSync(path.dirname(entry.link), { recursive: true });
-    if (firstNew) created.push({ dir: firstNew });
-    created.push({ file: entry.link });
-    try {
-      fs.linkSync(entry.source, entry.link);
-      return;
-    } catch (error) {
-      if (!copyNoticeShown) log(`hard links are not possible (${error.code || error.message}); copying the files`);
-      copyNoticeShown = true;
-    }
-    const temporary = `${entry.link}.copying`;
-    created.push({ file: temporary });
-    fs.copyFileSync(entry.source, temporary);
-    if ((await sha256File(temporary)) !== entry.sha256)
-      throw new Error(`copy of ${entry.path} does not match the manifest`);
-    fs.renameSync(temporary, entry.link);
-    const stat = fs.statSync(entry.link);
-    copies[entry.link.toLowerCase()] = [stat.size, stat.mtimeMs];
-  }
-
-  // Everything or nothing: a failure removes what this call created, so the app never runs on half a pack.
-  async function activate() {
-    const created = [];
-    const copies = readCopies();
-    try {
-      // A link (e.g. a junction put there by hand) at a package folder would redirect the writes below into the pack.
-      for (const packageDir of PACK_LLAMA_PACKAGES) {
-        const full = fromRelative(resourcesDir, packageDir);
-        if (fs.lstatSync(full, { throwIfNoEntry: false })?.isSymbolicLink()) removeEntry(full);
+      assertNoLinks(resourcesDir, manifestPaths, PACK_LLAMA_PACKAGES);
+      for (const entry of fileLinks) {
+        const stat = fs.statSync(entry.link, { bigint: true });
+        if (recorded[entry.path] !== identityOf(stat)) return false;
       }
-      for (const entry of fileLinks) await linkFile(entry, copies, created);
-      for (const stray of strayPackageFiles(resourcesDir, knownFiles)) removeEntry(fromRelative(resourcesDir, stray));
-      fs.writeFileSync(path.join(packDir, COPIES_NAME), JSON.stringify(copies));
-      if (!linksOk()) throw new Error('links were not created as expected');
+      return !strayPackageFiles(resourcesDir, knownFiles).length;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  // Removes the pack's files from the app folder (known manifest paths only) so that nothing unverified is left for
+  // a loader to find. Never touches anything when a link is involved.
+  function unlinkAppFiles() {
+    try {
+      assertNoLinks(resourcesDir, manifestPaths, PACK_LLAMA_PACKAGES);
+    } catch (error) {
+      warn('left the app folder alone:', error.message);
+      return;
+    }
+    for (const entry of fileLinks) {
+      try {
+        fs.rmSync(entry.link, { force: true });
+      } catch (_error) {}
+    }
+    for (const packageDir of PACK_LLAMA_PACKAGES) {
+      const full = fromRelative(resourcesDir, packageDir);
+      const remove = (directory) => {
+        for (const name of fs.readdirSync(directory)) {
+          const child = path.join(directory, name);
+          if (fs.lstatSync(child).isDirectory()) remove(child);
+        }
+        try {
+          fs.rmdirSync(directory);
+        } catch (_error) {}
+      };
+      try {
+        if (fs.lstatSync(full, { throwIfNoEntry: false })?.isDirectory()) remove(full);
+      } catch (_error) {}
+    }
+    try {
+      fs.rmSync(path.join(packDir, ACTIVATED_NAME), { force: true });
+    } catch (_error) {}
+  }
+
+  // Can the app folder take the files at all? A read-only folder (Program Files, a locked share) cannot be fixed by
+  // the app: it says so and keeps Vulkan/CPU. Returns the probe path used for the free-space check.
+  function assertAppFolderWritable() {
+    const directory = path.join(resourcesDir, 'whisper-cpp');
+    const probe = path.join(directory, `.wst-probe-${process.pid}`);
+    try {
+      fs.writeFileSync(probe, '');
+      fs.rmSync(probe, { force: true });
+    } catch (error) {
+      if (WRITE_DENIED.has(error.code)) {
+        throw reasoned('readonly', `the app folder is not writable (${error.code})`);
+      }
+      throw error;
+    }
+    return probe;
+  }
+
+  // Copies (another volume) need room for the whole pack on the app's drive.
+  function assertAppDriveSpace(probe) {
+    try {
+      assertSpace(probe, rawBytes);
+    } catch (error) {
+      throw reasoned('app-drive', error.message, { needGB: Math.ceil(rawBytes / GIB) });
+    }
+  }
+
+  // Before anything is downloaded: do not fetch 1 GB that cannot be installed.
+  function preflightBeforeDownload() {
+    const probe = assertAppFolderWritable();
+    let otherVolume = false;
+    try {
+      otherVolume = fs.statSync(resourcesDir).dev !== fs.statSync(root).dev;
+    } catch (_error) {}
+    if (otherVolume) assertAppDriveSpace(probe);
+  }
+
+  // Hard link or copy? (Needs the pack on disk.)
+  function preflightAppFolder() {
+    const probe = assertAppFolderWritable();
+    const smallest = fileLinks.reduce((best, entry) => (!best || entry.size < best.size ? entry : best), null);
+    const linkProbe = path.join(path.dirname(probe), `.wst-link-${process.pid}`);
+    let canLink = true;
+    try {
+      linkSync(smallest.source, linkProbe);
+    } catch (_error) {
+      canLink = false;
+    } finally {
+      fs.rmSync(linkProbe, { force: true });
+    }
+    if (canLink) return 'link';
+    assertAppDriveSpace(probe);
+    return 'copy';
+  }
+
+  // Everything or nothing: link (or copy) every file, hash every resulting file against the manifest, then record
+  // the identities. A failure or a cancel removes what this call created, so the app never runs on a half pack.
+  async function activate(signal) {
+    assertNoLinks(resourcesDir, manifestPaths, PACK_LLAMA_PACKAGES);
+    const mode = preflightAppFolder();
+    if (mode === 'copy') log('hard links are not possible (another volume); copying the files');
+    const created = [];
+    try {
+      for (const entry of fileLinks) {
+        signal.throwIfAborted();
+        const current = fs.lstatSync(entry.link, { throwIfNoEntry: false });
+        if (
+          current &&
+          sameFile(fs.statSync(entry.link, { bigint: true }), fs.statSync(entry.source, { bigint: true }))
+        ) {
+          continue;
+        }
+        if (current) fs.rmSync(entry.link, { force: true });
+        const firstNew = fs.mkdirSync(path.dirname(entry.link), { recursive: true });
+        if (firstNew) created.push({ dir: firstNew });
+        created.push({ file: entry.link });
+        if (mode === 'link') {
+          linkSync(entry.source, entry.link);
+        } else {
+          const temporary = `${entry.link}.copying`;
+          created.push({ file: temporary });
+          await fs.promises.copyFile(entry.source, temporary);
+          fs.renameSync(temporary, entry.link);
+        }
+      }
+      for (const stray of strayPackageFiles(resourcesDir, knownFiles)) {
+        signal.throwIfAborted();
+        fs.rmSync(fromRelative(resourcesDir, stray), { force: true });
+      }
+      const identities = {};
+      for (const entry of fileLinks) {
+        signal.throwIfAborted();
+        const digest = await sha256File(entry.link, signal);
+        if (digest !== entry.sha256) {
+          // A hard link IS the pack's own file, so the stored pack is damaged; a copy leaves the pack untouched.
+          const sourceDamaged = sameFile(
+            fs.statSync(entry.link, { bigint: true }),
+            fs.statSync(entry.source, { bigint: true })
+          );
+          throw reasoned('bytes', `${entry.path} does not match the manifest after linking`, { sourceDamaged });
+        }
+        identities[entry.path] = identityOf(fs.statSync(entry.link, { bigint: true }));
+      }
+      fs.writeFileSync(
+        path.join(packDir, ACTIVATED_NAME),
+        JSON.stringify({ packVersion, appVersion, files: identities })
+      );
     } catch (error) {
       for (const item of created.reverse()) {
         try {
           if (item.file) fs.rmSync(item.file, { force: true });
-          else fs.rmSync(item.dir, { recursive: true, force: true });
+          else removeTree(item.dir);
         } catch (_error) {}
       }
       throw error;
     }
   }
 
-  function removeOtherVersions() {
+  function removeOtherEntries() {
     try {
       for (const name of fs.readdirSync(root)) {
-        if (name === packVersion || name === `${packVersion}.zip`) continue;
-        fs.rmSync(path.join(root, name), { recursive: true, force: true });
+        if (name === packVersion || name === `${packVersion}.zip` || name === LOCK_NAME) continue;
+        if (name === path.basename(paths.staging)) continue;
+        removeTree(path.join(root, name));
       }
     } catch (_error) {}
   }
 
-  async function writeStamp(dir) {
+  function writeStamp(dir) {
     const files = {};
     for (const entry of manifest.files)
       files[entry.path] = [entry.size, fs.statSync(fromRelative(dir, entry.path)).mtimeMs];
     fs.writeFileSync(path.join(dir, STAMP_NAME), JSON.stringify({ packVersion, files }));
   }
 
-  async function activateInstalled() {
+  // Shows why the pack cannot be used and leaves nothing unverified in the app folder.
+  function reportFailure(error) {
+    const reason = error.reason || 'failed';
+    warn(`not usable (${reason}), continuing on Vulkan/CPU:`, error.message);
+    if (reason !== 'unsafe') unlinkAppFiles();
+    if (reason === 'bytes' && error.sourceDamaged) removeTree(packDir); // the stored pack is damaged: fetch it again
+    if (reason === 'readonly') {
+      warn('move the app folder to a place that is writable (for example a folder in Documents) to use NVIDIA CUDA');
+    }
+    if (reason === 'app-drive') setState('disk-space', { reason, needGB: error.needGB });
+    else setState('failed', { reason });
+  }
+
+  async function activateInstalled(controller) {
     setState('activating');
     try {
-      await activate();
-      removeOtherVersions();
+      await activate(controller.signal);
+      removeOtherEntries();
       log(`active (${packVersion})`);
       setState('active');
     } catch (error) {
-      warn('activation failed, continuing on Vulkan/CPU:', error.message);
-      setState('failed');
+      if (controller.signal.aborted) {
+        // Cleanly cancelled (a job wants to start): leave nothing unverified in the app folder.
+        unlinkAppFiles();
+        setState('paused');
+        return;
+      }
+      reportFailure(error);
     }
   }
 
@@ -335,15 +568,14 @@ function createCudaPack(options) {
     return total;
   }
 
-  async function install() {
-    const controller = new AbortController();
-    pack.controller = controller;
+  async function install(controller) {
+    const { signal } = controller;
     try {
       const assetUrl = `${testOrigin || releaseBase}/${release}/${packAssetName(packVersion)}`;
-      fs.mkdirSync(root, { recursive: true });
+      preflightBeforeDownload();
       setState('downloading');
-      const sha256 = await fetchSha256(`${assetUrl}.sha256`, controller.signal);
-      const zipSize = await fetchSize(assetUrl, controller.signal);
+      const sha256 = await fetchSha256(`${assetUrl}.sha256`, signal);
+      const zipSize = await fetchSize(assetUrl, signal);
       let downloaded = 0;
       try {
         downloaded = fs.statSync(paths.zip).size;
@@ -367,53 +599,53 @@ function createCudaPack(options) {
         sha256,
         onProgress: (percent) => setState('downloading', { percent }),
         activeDownloads: pack.trackers,
-        isCancelled: () => controller.signal.aborted,
+        isCancelled: () => signal.aborted,
         retryLimit: 3,
       });
       setState('extracting');
-      fs.rmSync(paths.staging, { recursive: true, force: true });
+      removeTree(paths.staging);
       fs.mkdirSync(paths.staging);
-      await extractZip(paths.zip, paths.staging, controller.signal);
+      await extractZip(paths.zip, paths.staging, signal);
       setState('verifying');
-      const problems = await verifyTree(paths.staging, manifest, controller.signal);
+      const problems = await verifyTree(paths.staging, manifest, signal);
       if (problems.length) {
         // A zip that extracts to something else is not worth resuming: drop it and download again next time.
         fs.rmSync(paths.zip, { force: true });
         throw new Error(`downloaded pack does not match the manifest: ${problems.slice(0, 3).join('; ')}`);
       }
-      await writeStamp(paths.staging);
-      fs.rmSync(packDir, { recursive: true, force: true });
+      writeStamp(paths.staging);
+      removeTree(packDir);
       fs.renameSync(paths.staging, packDir);
       fs.rmSync(paths.zip, { force: true });
-      await activateInstalled();
     } catch (error) {
-      fs.rmSync(paths.staging, { recursive: true, force: true });
-      if (controller.signal.aborted) {
+      removeTree(paths.staging);
+      if (signal.aborted) {
         // The partial zip stays for a resumed download.
         setState('paused');
       } else {
-        warn('install failed, continuing on Vulkan/CPU (retried at the next start):', error.message);
-        setState('failed');
+        if (error.reason) reportFailure(error);
+        else {
+          warn('install failed, continuing on Vulkan/CPU (retried at the next start):', error.message);
+          setState('failed');
+        }
       }
-    } finally {
-      pack.controller = null;
+      return;
     }
+    await activateInstalled(controller);
   }
 
   // 'ok' | 'invalid' | 'aborted'. The folder exists without a valid stamp (copied by hand, interrupted, or changed
   // files), so every file is checked.
-  async function verifyExisting() {
-    const controller = new AbortController();
-    pack.controller = controller;
+  async function verifyExisting(controller) {
     setState('verifying');
     try {
-      const problems = await verifyTree(packDir, manifest, controller.signal, [STAMP_NAME, COPIES_NAME]);
+      const problems = await verifyTree(packDir, manifest, controller.signal, [STAMP_NAME, ACTIVATED_NAME]);
       if (problems.length) {
         warn('installed pack is not valid, downloading it again:', problems.slice(0, 3).join('; '));
-        fs.rmSync(packDir, { recursive: true, force: true });
+        removeTree(packDir);
         return 'invalid';
       }
-      await writeStamp(packDir);
+      writeStamp(packDir);
       return 'ok';
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -422,26 +654,55 @@ function createCudaPack(options) {
       }
       setState('paused');
       return 'aborted';
-    } finally {
-      pack.controller = null;
     }
   }
 
-  async function run() {
-    if (pack.running || !enabled || pack.busyJobs > 0) return;
-    pack.running = true;
-    try {
-      if (fs.existsSync(packDir)) {
-        const checked = stampMatches() ? 'ok' : await verifyExisting();
-        if (checked === 'aborted') return;
-        if (checked === 'ok') return await activateInstalled();
-      }
-      if (!hasNvidia()) return setState('inactive');
-      await install();
-    } finally {
-      pack.running = false;
-      if (pack.state === 'paused') schedule(idleDelayMs);
+  async function runLocked(controller) {
+    if (fs.existsSync(packDir)) {
+      const checked = stampMatches() ? 'ok' : await verifyExisting(controller);
+      if (checked === 'aborted') return;
+      if (checked === 'ok') return activateInstalled(controller);
     }
+    // No usable pack: nothing of it may stay in the app folder.
+    unlinkAppFiles();
+    if (!hasNvidia()) return setState('inactive');
+    return install(controller);
+  }
+
+  async function run() {
+    if (pack.runPromise || !enabled || pack.busyJobs > 0) return;
+    const controller = new AbortController();
+    pack.controller = controller;
+    const task = (async () => {
+      let unlock = null;
+      try {
+        if (!fs.existsSync(packDir) && !hasNvidia()) {
+          // Nothing to install and nobody to install it for: leave no trace (not even the lock folder).
+          unlinkAppFiles();
+          return setState('inactive');
+        }
+        unlock = acquireLock(root);
+        if (!unlock) {
+          // Another app instance is installing or activating: look again later instead of racing it.
+          log('another instance is installing the pack; waiting');
+          setState('missing');
+          return;
+        }
+        await runLocked(controller);
+      } catch (error) {
+        warn('unexpected error:', error.message);
+        if (controller.signal.aborted) setState('paused');
+        else setState('failed');
+      } finally {
+        unlock?.();
+        pack.controller = null;
+        if (['paused', 'missing'].includes(pack.state)) schedule(idleDelayMs);
+      }
+    })();
+    // The task may already be finished when it is stored (nothing to wait for), so clear it here, not inside.
+    pack.runPromise = task;
+    await task;
+    if (pack.runPromise === task) pack.runPromise = null;
   }
 
   function schedule(delay) {
@@ -472,15 +733,17 @@ function createCudaPack(options) {
     onStatus: (listener) => {
       pack.listener = listener;
     },
-    // Installed and linked packs activate at once (an app update only needs the links again); a missing pack is
-    // downloaded in the background shortly after start, but only when an NVIDIA GPU is present.
+    // A pack that is already activated for this app version is active at once; otherwise it is installed, verified
+    // and linked in the background shortly after start (only downloaded when an NVIDIA GPU is present).
     start() {
       if (!enabled) return;
-      if (fs.existsSync(packDir) && stampMatches() && linksOk()) {
-        log(`active (${packVersion}, already linked)`);
+      if (activationIntact()) {
+        log(`active (${packVersion}, already activated)`);
         setState('active');
         return;
       }
+      // Whatever the app folder holds of the pack is unverified until activation has run: take it away first.
+      unlinkAppFiles();
       schedule(fs.existsSync(packDir) ? 0 : startDelayMs);
     },
     // Manual "retry" from the device card.
@@ -490,11 +753,13 @@ function createCudaPack(options) {
         schedule(0);
       }
     },
-    // A transcription, translation or model download pauses the pack download until the app is idle again.
+    // A transcription, translation or model download cancels a running installation (rolled back cleanly) and waits
+    // until it has stopped before the job may start; the installer resumes when the app is idle again.
     async runJob(job) {
       pack.busyJobs++;
       abort();
       try {
+        if (pack.runPromise) await pack.runPromise.catch(() => {});
         return await job();
       } finally {
         pack.busyJobs--;
@@ -524,11 +789,14 @@ function configure(options) {
 
 module.exports = {
   ASSET_HOSTS,
+  acquireLock,
   configure,
   createCudaPack,
   isActive: () => (current ? current.isActive() : true),
   retry: () => current?.retry(),
-  getStatus: () => (current ? current.getStatus() : { enabled: false, state: 'inactive', percent: 0, needGB: 0 }),
+  getStatus: () =>
+    current ? current.getStatus() : { enabled: false, state: 'inactive', reason: null, percent: 0, needGB: 0 },
   listFiles,
+  removeTree,
   verifyTree,
 };
