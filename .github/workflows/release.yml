@@ -303,26 +303,37 @@ jobs:
           [IO.File]::WriteAllText($sumsPath, "$hash  $(Split-Path $zip -Leaf)`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Wrote $zip.sha256 -> $(Get-Content "$zip.sha256")"
 
-      # The NVIDIA CUDA pack: exactly the files afterPack moved out of the app folder. The app downloads it
-      # once (src/main/services/cuda-pack.js) and verifies every file against the committed manifest, so the
-      # build fails here if the tree differs from that manifest. Only the release that owns this packVersion
-      # (PACK_RELEASES in cuda-pack-layout.js) publishes it; later releases reuse the installed pack.
+      # The NVIDIA CUDA pack: exactly the files afterPack moved out of the
+      # app folder. The app downloads it once (src/main/services/cuda-pack.js)
+      # and verifies every file against the committed manifest, so the tree is
+      # checked against that manifest on every tag. Only the release that owns
+      # this packVersion (PACK_RELEASES in cuda-pack-layout.js) builds and
+      # publishes the zip; any other release must find the owner's pack zip and
+      # .sha256 already published, otherwise publication fails.
       - name: Build and verify the CUDA pack
         shell: pwsh
         env:
           TAG_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           $packVersion = node -p "require('./src/main/services/cuda-pack-manifest.json').packVersion"
           $owner = node -p "require('./src/main/services/cuda-pack-layout').PACK_RELEASES[require('./src/main/services/cuda-pack-manifest.json').packVersion] || ''"
           if (-not $owner) { throw "No release registered for CUDA pack $packVersion" }
-          $zip = "dist2/WhisperSubTranslate-cuda-pack-$packVersion.zip"
-          node scripts/build-cuda-pack.js dist2/cuda-pack $zip
-          if ($LASTEXITCODE -ne 0) { throw "CUDA pack check/build failed" }
           if ($owner -eq $env:TAG_NAME) {
+            $zip = "dist2/WhisperSubTranslate-cuda-pack-$packVersion.zip"
+            node scripts/build-cuda-pack.js dist2/cuda-pack $zip
+            if ($LASTEXITCODE -ne 0) { throw "CUDA pack check/build failed" }
             Write-Host "Publishing the CUDA pack with $env:TAG_NAME"
           } else {
-            Remove-Item $zip, "$zip.sha256" -Force
-            Write-Host "CUDA pack $packVersion belongs to $owner; not republished with $env:TAG_NAME"
+            node scripts/build-cuda-pack.js dist2/cuda-pack
+            if ($LASTEXITCODE -ne 0) {
+              throw "CUDA pack does not match its manifest"
+            }
+            node scripts/check-cuda-pack-release.js $owner
+            if ($LASTEXITCODE -ne 0) {
+              throw "CUDA pack $packVersion is not published with $owner"
+            }
           }
 
       - name: Build release notes
