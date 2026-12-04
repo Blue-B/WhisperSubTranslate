@@ -727,19 +727,21 @@ async function run() {
       { enabled: true, state: 'paused', percent: 0, needGB: 0 },
       { enabled: true, state: 'failed', percent: 0, needGB: 0 },
       { enabled: true, state: 'disk-space', percent: 0, needGB: 3 },
+      { enabled: true, state: 'failed', reason: 'readonly', percent: 0, needGB: 0 },
+      { enabled: true, state: 'disk-space', reason: 'app-drive', percent: 0, needGB: 2 },
     ]) {
       await app.evaluate(({ BrowserWindow }, payload) => {
         BrowserWindow.getAllWindows()[0].webContents.send('cuda-pack-status', payload);
       }, status);
       const expected = await w.evaluate(
-        ({ lang, status }) => I18N[lang].cudaPackStatus(status.state, status.percent, status.needGB),
+        ({ lang, status }) => I18N[lang].cudaPackStatus(status.state, status.percent, status.needGB, status.reason),
         { lang, status }
       );
       await w.waitForFunction((text) => document.getElementById('cudaPackText').textContent === text, expected);
       if (!(await w.locator('#cudaPackStatus').isVisible())) fail(`CUDA pack status hidden: ${lang} ${status.state}`);
       const retryVisible = await w.locator('#cudaPackRetryBtn').isVisible();
-      if (retryVisible !== ['failed', 'disk-space'].includes(status.state))
-        fail(`Retry button: ${lang} ${status.state}`);
+      if (retryVisible !== (['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly'))
+        fail(`Retry button: ${lang} ${status.state} ${status.reason || ''}`);
       if (status.state === 'failed') {
         const label = (await w.locator('#cudaPackRetryBtn').textContent()).trim();
         if (label !== require(path.join(ROOT, 'locales', `${lang}.json`)).cudaPackRetry) fail(`Retry label: ${lang}`);

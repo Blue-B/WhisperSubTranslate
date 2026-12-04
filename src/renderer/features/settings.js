@@ -59,10 +59,15 @@ function renderCudaPackStatus(lang = currentUiLang) {
   box.style.display = shown ? '' : 'none';
   if (!shown) return;
   const l = I18N[lang] || I18N.ko;
-  document.getElementById('cudaPackText').textContent = l.cudaPackStatus(status.state, status.percent, status.needGB);
+  document.getElementById('cudaPackText').textContent = l.cudaPackStatus(
+    status.state,
+    status.percent,
+    status.needGB,
+    status.reason
+  );
   const retry = document.getElementById('cudaPackRetryBtn');
   retry.textContent = l.cudaPackRetry;
-  retry.style.display = ['failed', 'disk-space'].includes(status.state) ? '' : 'none';
+  retry.style.display = ['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly' ? '' : 'none';
 }
 
 // 상태가 바뀔 때마다 호출. 가속 팩이 활성화되면 장치 안내(CUDA/Vulkan)를 다시 읽는다.

@@ -41,8 +41,12 @@ module.exports = {
     updatePaused: (version) => `v${version} 내려받기를 작업이 끝날 때까지 멈췄어요`,
     updateReady: (version) => `v${version} 업데이트가 준비됐어요`,
     updateNoSpace: (version, gb) => `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
-    cudaPackStatus: (state, percent, gb) =>
-      state === 'downloading'
+    cudaPackStatus: (state, percent, gb, reason) =>
+      reason === 'readonly'
+        ? `앱 폴더에 쓸 수 없어 NVIDIA GPU 가속(CUDA)을 설치할 수 없어요. 앱 폴더를 쓸 수 있는 위치(예: 문서 폴더)로 옮긴 뒤 다시 실행하세요. 그동안은 Vulkan/CPU로 실행됩니다`
+        : reason === 'app-drive'
+          ? `앱이 있는 드라이브에 NVIDIA GPU 가속(CUDA)을 둘 공간이 부족해요 (${gb}GB 필요). 공간을 확보하거나 앱 폴더를 여유 있는 드라이브로 옮기세요. 그동안은 Vulkan/CPU로 실행됩니다`
+          : state === 'downloading'
         ? `NVIDIA GPU 가속(CUDA)을 내려받는 중… ${percent}% · 그동안은 Vulkan/CPU로 실행됩니다`
         : state === 'disk-space'
           ? `NVIDIA GPU 가속(CUDA)을 받을 디스크 공간이 부족해요 (${gb}GB 필요). Vulkan/CPU로 실행됩니다`
@@ -92,8 +96,12 @@ module.exports = {
     updatePaused: (version) => `v${version} download paused until the current job finishes`,
     updateReady: (version) => `v${version} is ready to install`,
     updateNoSpace: (version, gb) => `Not enough disk space to download v${version} automatically (${gb} GB needed on the app folder's drive)`,
-    cudaPackStatus: (state, percent, gb) =>
-      state === 'downloading'
+    cudaPackStatus: (state, percent, gb, reason) =>
+      reason === 'readonly'
+        ? `The app folder is read-only, so NVIDIA GPU acceleration (CUDA) cannot be installed. Move the app folder to a writable place (for example a folder in Documents) and start it again. Running on Vulkan/CPU meanwhile`
+        : reason === 'app-drive'
+          ? `Not enough free space on the app's drive for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Free some space or move the app folder to a drive with room. Running on Vulkan/CPU meanwhile`
+          : state === 'downloading'
         ? `Downloading NVIDIA GPU acceleration (CUDA)… ${percent}% · running on Vulkan/CPU meanwhile`
         : state === 'disk-space'
           ? `Not enough disk space for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Running on Vulkan/CPU`
@@ -143,8 +151,12 @@ module.exports = {
     updatePaused: (version) => `作業が終わるまで v${version} のダウンロードを一時停止しています`,
     updateReady: (version) => `v${version} をインストールする準備ができました`,
     updateNoSpace: (version, gb) => `v${version} を自動でダウンロードするディスク容量が足りません (アプリのフォルダーがあるドライブに ${gb}GB 必要)`,
-    cudaPackStatus: (state, percent, gb) =>
-      state === 'downloading'
+    cudaPackStatus: (state, percent, gb, reason) =>
+      reason === 'readonly'
+        ? `アプリのフォルダーが書き込み不可のため、NVIDIA GPU アクセラレーション (CUDA) をインストールできません。アプリのフォルダーを書き込み可能な場所(例: ドキュメント内)に移動して再起動してください。それまでは Vulkan/CPU で実行します`
+        : reason === 'app-drive'
+          ? `アプリのあるドライブに NVIDIA GPU アクセラレーション (CUDA) の空き容量が足りません (${gb}GB 必要)。空きを作るか、余裕のあるドライブにアプリのフォルダーを移動してください。それまでは Vulkan/CPU で実行します`
+          : state === 'downloading'
         ? `NVIDIA GPU アクセラレーション (CUDA) をダウンロード中… ${percent}% · それまでは Vulkan/CPU で実行します`
         : state === 'disk-space'
           ? `NVIDIA GPU アクセラレーション (CUDA) 用のディスク容量が足りません (${gb}GB 必要)。Vulkan/CPU で実行します`
@@ -194,8 +206,12 @@ module.exports = {
     updatePaused: (version) => `v${version} 的下载已暂停，当前任务结束后继续`,
     updateReady: (version) => `v${version} 已准备好安装`,
     updateNoSpace: (version, gb) => `磁盘空间不足，无法自动下载 v${version}（应用文件夹所在的驱动器需要 ${gb}GB）`,
-    cudaPackStatus: (state, percent, gb) =>
-      state === 'downloading'
+    cudaPackStatus: (state, percent, gb, reason) =>
+      reason === 'readonly'
+        ? `应用文件夹不可写，无法安装 NVIDIA GPU 加速（CUDA）。请把应用文件夹移到可写的位置（例如“文档”中的文件夹）后重新启动。期间使用 Vulkan/CPU 运行`
+        : reason === 'app-drive'
+          ? `应用所在驱动器空间不足，无法安装 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。请释放空间，或把应用文件夹移到空间充足的驱动器。期间使用 Vulkan/CPU 运行`
+          : state === 'downloading'
         ? `正在下载 NVIDIA GPU 加速（CUDA）… ${percent}% · 期间使用 Vulkan/CPU 运行`
         : state === 'disk-space'
           ? `磁盘空间不足，无法下载 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。将使用 Vulkan/CPU 运行`
@@ -245,8 +261,12 @@ module.exports = {
     updatePaused: (version) => `Pobieranie v${version} wstrzymane do końca bieżącego zadania`,
     updateReady: (version) => `v${version} jest gotowa do instalacji`,
     updateNoSpace: (version, gb) => `Za mało miejsca na dysku, aby automatycznie pobrać v${version} (potrzeba ${gb} GB na dysku z folderem aplikacji)`,
-    cudaPackStatus: (state, percent, gb) =>
-      state === 'downloading'
+    cudaPackStatus: (state, percent, gb, reason) =>
+      reason === 'readonly'
+        ? `Folder aplikacji jest tylko do odczytu, więc nie można zainstalować przyspieszenia GPU NVIDIA (CUDA). Przenieś folder aplikacji w miejsce z możliwością zapisu (np. folder w Dokumentach) i uruchom ją ponownie. W międzyczasie działa Vulkan/CPU`
+        : reason === 'app-drive'
+          ? `Za mało wolnego miejsca na dysku z aplikacją na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Zwolnij miejsce lub przenieś folder aplikacji na dysk z miejscem. W międzyczasie działa Vulkan/CPU`
+          : state === 'downloading'
         ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA)… ${percent}% · w międzyczasie działa Vulkan/CPU`
         : state === 'disk-space'
           ? `Za mało miejsca na dysku na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Działa Vulkan/CPU`
