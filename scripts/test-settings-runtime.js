@@ -137,6 +137,8 @@ async function testCleanup() {
     for (const gpu of [false, true]) {
       const args = context.buildFasterWhisperArgs('fixture.wav', '/out', 'en', gpu);
       assert.strictEqual(args[args.indexOf('--vad_filter') + 1], enabled ? 'True' : 'False');
+      const formats = args.indexOf('--output_format');
+      assert.strictEqual(args.slice(formats + 1, formats + 3).join(' '), 'srt json', 'JSON has the detected language');
     }
   }
   context.configureExtraction({});
@@ -291,7 +293,7 @@ async function testAutosaveOwnership() {
   const source = fs.readFileSync(path.join(__dirname, '../src/renderer/features/settings.js'), 'utf8');
   const start = source.indexOf('async function autoSaveSettings()');
   assert.ok(start >= 0);
-  let config = { localProcessingMode: 'sequential', openaiModel: 'older-custom-model' };
+  let config = { localProcessingMode: 'sequential', openaiModel: 'older-custom-model', localModelId: 'mt3-7b-q4' };
   let finishLoad;
   let saved;
   const selected = {
@@ -302,7 +304,7 @@ async function testAutosaveOwnership() {
     uiLanguageSelect: 'ko',
   };
   const autoSave = vm.runInNewContext(`(${source.slice(start, source.indexOf('\n}', start) + 2)})`, {
-    console: { log() {}, error() {} },
+    console: { log() {}, error: console.error },
     document: { getElementById: (id) => (id in selected ? { value: selected[id] } : null) },
     window: {
       electronAPI: {
@@ -327,6 +329,7 @@ async function testAutosaveOwnership() {
   await pending;
   assert.strictEqual(config.localProcessingMode, 'auto', 'an older UI autosave must not overwrite a newer mode');
   assert.strictEqual(config.openaiModel, 'newer-custom-model', 'unrelated provider settings must be preserved');
+  assert.strictEqual(config.localModelId, 'mt3-7b-q4', 'autosave of the main selects must not reset the local model');
   assert.deepStrictEqual(saved, {
     selectedModel: 'large-v3-turbo',
     selectedLanguage: 'en',
@@ -336,11 +339,252 @@ async function testAutosaveOwnership() {
   });
 }
 
+// Update check: worker once per UTC day with the install id, GitHub without an id otherwise.
+async function testUpdateCheckUsageCount() {
+  const { checkForUpdates } = require('../src/main/ipc/settings');
+  const hydrated = new Translator().hydrateApiConfig({});
+  assert.strictEqual(hydrated.autoDownloadUpdates, true, 'automatic update download defaults on');
+  assert.strictEqual(hydrated.usageStats, true, 'usage statistics default on');
+  const off = new Translator().hydrateApiConfig({ autoDownloadUpdates: false, usageStats: false });
+  assert.strictEqual(off.autoDownloadUpdates || off.usageStats, false, 'both settings can be turned off');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-usage-'));
+  const originalGet = axios.get;
+  const requests = [];
+  let workerFails = false;
+  const release = {
+    tag_name: 'v9.0.0',
+    name: 'WhisperSubTranslate v9.0.0',
+    html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v9.0.0',
+    assets: [],
+  };
+  axios.get = async (url) => {
+    requests.push(url);
+    if (url.startsWith('https://worker.test/') && workerFails) throw new Error('worker down');
+    return { data: release };
+  };
+  const day1 = new Date('2026-12-01T10:00:00Z');
+  const day2 = new Date('2026-12-02T00:30:00Z');
+  const options = (now, endpoint = 'https://worker.test') => ({ endpoint, userDataDir: dir, now });
+  const idFile = path.join(dir, 'usage-id.json');
+  try {
+    let result = await checkForUpdates({ uiLanguage: 'en' }, options(day1, ''));
+    assert.strictEqual(result.hasUpdate, true);
+    assert.strictEqual(result.latestVersion, '9.0.0');
+    assert.deepStrictEqual(requests, ['https://api.github.com/repos/blue-b/WhisperSubTranslate/releases/latest']);
+    assert.ok(!fs.existsSync(idFile), 'no endpoint: no install id is created');
+
+    requests.length = 0;
+    await checkForUpdates({ uiLanguage: 'en', usageStats: false }, options(day1));
+    assert.ok(
+      requests.every((url) => url.startsWith('https://api.github.com/')),
+      'statistics off: GitHub only'
+    );
+    assert.ok(!fs.existsSync(idFile), 'statistics off: no install id');
+
+    requests.length = 0;
+    result = await checkForUpdates({ uiLanguage: 'ja' }, { userDataDir: dir, now: day1 });
+    assert.strictEqual(result.hasUpdate, true);
+    assert.strictEqual(requests.length, 1);
+    const sent = new URL(requests[0]);
+    const { installId } = JSON.parse(fs.readFileSync(idFile, 'utf8'));
+    assert.strictEqual(sent.origin, 'https://wst-update.foliyo.workers.dev');
+    assert.strictEqual(sent.pathname, '/v1/update');
+    assert.deepStrictEqual([...sent.searchParams.keys()], ['v', 'os', 'arch', 'lang', 'id']);
+    assert.strictEqual(sent.searchParams.get('lang'), 'ja');
+    assert.strictEqual(sent.searchParams.get('id'), installId);
+    assert.match(installId, /^[0-9a-f-]{36}$/);
+
+    requests.length = 0;
+    await checkForUpdates({ uiLanguage: 'ja' }, options(new Date('2026-12-01T23:59:00Z')));
+    assert.ok(
+      requests.every((url) => url.startsWith('https://api.github.com/')),
+      'second start of the day: no id'
+    );
+
+    requests.length = 0;
+    workerFails = true;
+    result = await checkForUpdates({ uiLanguage: 'ja' }, options(day2));
+    assert.strictEqual(result.hasUpdate, true, 'worker failure falls back to GitHub');
+    assert.strictEqual(requests.length, 2);
+    assert.ok(requests[1].startsWith('https://api.github.com/') && !requests[1].includes(installId));
+    workerFails = false;
+    requests.length = 0;
+    await checkForUpdates({ uiLanguage: 'ja' }, options(day2));
+    assert.ok(requests[0].startsWith('https://worker.test/'), 'a failed report is retried the same day');
+    assert.strictEqual(new URL(requests[0]).searchParams.get('id'), installId, 'the install id is stable');
+
+    release.html_url = 'https://evil.example/release';
+    assert.strictEqual((await checkForUpdates({ usageStats: false }, options(day2))).hasUpdate, false);
+  } finally {
+    axios.get = originalGet;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function testSyncBlackwellCpu() {
+  // RTX 50(Compute 12.x)은 싱크 엔진이 지원하지 않는다: getGpuInfo가 그 GPU를 표시하고(화면 안내), 싱크는 그 GPU에서 CPU로 돈다.
+  const source = fs.readFileSync(path.join(__dirname, '../src/main/services/transcription.js'), 'utf8');
+  const gpuInfo = (smi) => {
+    const context = vm.createContext({
+      console: { log() {} },
+      execFileSync: () => smi,
+      windowsSystemBinary: (name) => name,
+    });
+    vm.runInContext(
+      'let _gpuInfoCache = null;\n' +
+        source.match(/const CUDA12_MIN_COMPUTE = [^]*?const SYNC_UNSUPPORTED_COMPUTE = [\d.]+;/)[0] +
+        '\n' +
+        source.match(/function getGpuInfo\([^]*?\n\}/)[0] +
+        '\ngetGpuInfo();',
+      context
+    );
+    return vm.runInContext('getGpuInfo()', context);
+  };
+  const rtx50 = gpuInfo('NVIDIA GeForce RTX 5080, 12.0\nNVIDIA GeForce RTX 3060, 8.6\n');
+  assert.deepStrictEqual(
+    [rtx50.syncCpuOnly, rtx50.cudaCompatible, [...rtx50.computeCaps], [...rtx50.syncUnsupported]],
+    [true, true, [12, 8.6], [true, false]]
+  );
+  for (const smi of ['NVIDIA GeForce RTX 4090, 8.9', 'NVIDIA GeForce RTX 2060, 7.5', 'Tesla M60, 5.2'])
+    assert.strictEqual(gpuInfo(smi).syncCpuOnly, false, smi);
+  // 'cuda:N'이면 그 GPU, 아니면 어느 GPU라도 RTX 50이면 CUDA가 없는 것처럼 CPU 한 번만 시도한다.
+  const engineRun = source.slice(source.indexOf('async function runFasterWhisperExtraction('));
+  assert.match(
+    engineRun,
+    /syncGpuIndex === undefined \? !!gpuInfo\.syncCpuOnly : !!gpuInfo\.syncUnsupported\?\.\[Number\(syncGpuIndex\)\]/
+  );
+  assert.match(engineRun, /const cudaAvailable = isCudaAvailable\(\) && !syncGpuUnsupported;/);
+  assert.match(
+    engineRun,
+    /requestedDevice === 'cpu' \|\| !cudaAvailable\s*\? \[\{ useGpu: false, computeType: 'int8' \}\]/
+  );
+  // 화면: 싱크 모델을 고르고 그 GPU가 있을 때만 다섯 언어 안내를 보인다.
+  const settings = fs.readFileSync(path.join(__dirname, '../src/renderer/features/settings.js'), 'utf8');
+  assert.match(
+    settings,
+    /gpuIndex === undefined \? _gpuStatusData\?\.syncCpuOnly : _gpuStatusData\?\.syncUnsupported\[Number\(gpuIndex\)\]/
+  );
+  assert.match(settings, /blackwellNote\.style\.display = isSync && syncOnCpu \? '' : 'none'/);
+  for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
+    const text = JSON.parse(
+      fs.readFileSync(path.join(__dirname, `../locales/${lang}.json`), 'utf8')
+    ).deviceSyncBlackwellNote;
+    assert.ok(text && text.includes('RTX 50') && text.includes('large-v3-turbo'), lang);
+  }
+}
+
+function testLauncherSandboxStat() {
+  const source = fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8');
+  for (const code of ['ENOENT', 'EACCES', 'ELOOP', null]) {
+    let launchArgs;
+    const context = vm.createContext({
+      console: { warn() {} },
+      process: { platform: 'linux', env: { ELECTRON_RUN_AS_NODE: '1' }, argv: ['node', 'start.js'] },
+      require(name) {
+        if (name === 'electron') return '/fixture/electron';
+        if (name === 'node:path') return path;
+        if (name === 'node:fs')
+          return {
+            statSync() {
+              if (code) throw Object.assign(new Error(code), { code });
+              return { mode: 0o4755 };
+            },
+          };
+        if (name === 'node:child_process')
+          return {
+            spawn(_binary, args, options) {
+              launchArgs = args;
+              assert.ok(!('ELECTRON_RUN_AS_NODE' in options.env));
+              return { on() {} };
+            },
+          };
+        throw new Error(`Unexpected module ${name}`);
+      },
+    });
+    vm.runInContext(source, context);
+    assert.strictEqual(launchArgs.includes('--no-sandbox'), code !== null, code || 'setuid');
+  }
+}
+
+async function testProcessingFitStopRestart() {
+  // Stop while either preflight await is pending, then start a new run before the old check resolves.
+  for (const pendingCheck of ['status', 'fit']) {
+    let resolveCheck;
+    const deferred = new Promise((resolve) => {
+      resolveCheck = resolve;
+    });
+    let submissions = 0;
+    let confirmations = 0;
+    const context = vm.createContext({
+      console: { log() {}, error: console.error },
+      document: { getElementById: (id) => ({ value: id === 'translationSelect' ? 'local' : 'en' }) },
+      localStorage: { getItem: () => null },
+      isProcessing: true,
+      shouldStop: false,
+      translationSessionActive: false,
+      currentProcessingIndex: -1,
+      _processingEpoch: 1,
+      _stoppedAt: 0,
+      fileQueue: [{ path: 'sample.srt', status: 'pending' }],
+      currentUiLang: 'en',
+      I18N: { en: { langNames: { ko: 'Korean' }, processingFile: () => '', translationStarting2: () => '' } },
+      window: {
+        electronAPI: {
+          localModelFit() {},
+          localModelStatus: () => (pendingCheck === 'status' ? deferred : Promise.resolve({ installed: false })),
+          stopCurrentProcess() {},
+          translateSubtitle: async () => {
+            submissions++;
+            return { success: true };
+          },
+        },
+      },
+      localModelFitWarning: () => (pendingCheck === 'fit' ? deferred : Promise.resolve('warning')),
+      getSelectedLocalModelId: () => 'mt3-1.8b',
+      confirm: () => {
+        confirmations++;
+        return true;
+      },
+      updateQueueDisplay() {},
+      updateUIMode() {},
+      stopIndeterminate() {},
+      stopProgressAnimation() {},
+      addOutput() {},
+      setProgressTarget() {},
+      resetProgress() {},
+      saveFileToHistory() {},
+      getTranslationLabel: () => 'local',
+      getSelectedTargetLangs: () => ['ko'],
+      getOutputOptions: () => ({}),
+    });
+    for (const file of ['queue.js', 'processing.js'])
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer/features', file), 'utf8'), context);
+    context.updateQueueDisplay = () => {};
+    context.updateUIMode = () => {};
+    const stale = context.continueProcessing();
+    await Promise.resolve();
+    await Promise.resolve();
+    context.stopProcessing();
+    context.shouldStop = false;
+    context.isProcessing = true;
+    const restarted = context.continueProcessing();
+    resolveCheck(pendingCheck === 'status' ? { installed: false } : 'warning');
+    await Promise.all([stale, restarted]);
+    assert.strictEqual(submissions, 1, `${pendingCheck}: only the new run submits work`);
+    assert.strictEqual(confirmations, 1, `${pendingCheck}: only the new run confirms`);
+    assert.strictEqual(context.isProcessing, true, 'stale check must not reset the new run');
+  }
+}
+
 async function run() {
+  testLauncherSandboxStat();
+  await testProcessingFitStopRestart();
+  testSyncBlackwellCpu();
   await testAutosaveOwnership();
   await testModels();
   await testCleanup();
   await testErrorLogLocation();
+  await testUpdateCheckUsageCount();
   console.log(
     '[SettingsRuntime] provider requests, saved selections, cleanup/atomic outputs and private error-log location (ok; no paid API/ASR call)'
   );

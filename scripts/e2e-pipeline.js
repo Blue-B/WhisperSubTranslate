@@ -16,6 +16,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const ROOT = path.resolve(__dirname, '..');
+const { createE2eUserData } = require('./e2e-user-data');
 
 let playwright;
 try {
@@ -35,12 +36,13 @@ const fail = (m) => {
 async function run() {
   const consoleErrors = [];
   const pageErrors = [];
+  const userData = createE2eUserData('pipeline', { withModels: true });
 
   const app = await electron.launch({
     args: ['.'],
     cwd: ROOT,
     timeout: 30000,
-    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1' },
+    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1', WHISPER_PORTABLE_DATA: userData },
   });
   const w = await app.firstWindow({ timeout: 30000 });
   w.on('console', (m) => {

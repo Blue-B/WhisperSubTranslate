@@ -3,9 +3,10 @@ const deepl = require('deepl-node');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { wrapCuesForDisplay } = require('./srt-cleanup');
+const { applySrtCleanup, removeTrailingPeriods, wrapCuesForDisplay } = require('./srt-cleanup');
 const MyMemoryTranslator = require('./mymemory-translator');
 const localTranslator = require('./local-translator');
+const { splitSpeakerDash } = require('./speaker-diarization');
 const errLogger = require('./error-logger');
 const translationConfig = require('./translation-config');
 const { writeFileAtomic } = require('./file-safety');
@@ -163,6 +164,15 @@ function normalizeCustomProviders(list) {
     });
 }
 
+// JSON.parse with the error the context-aware callers report.
+function parseContextAwareJsonText(text) {
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    throw new Error(`Invalid context-aware translation response: ${cause.message}`, { cause });
+  }
+}
+
 class EnhancedSubtitleTranslator {
   constructor() {
     this.deeplTranslator = null;
@@ -256,6 +266,7 @@ class EnhancedSubtitleTranslator {
       enableCache: config.enableCache !== false,
       batchTranslation: config.batchTranslation !== false,
       localProcessingMode: config.localProcessingMode === 'auto' ? 'auto' : 'sequential',
+      localModelId: localTranslator.resolveModelId(config.localModelId),
       maxConcurrent: config.maxConcurrent || this.getOptimalConcurrency(),
       uiLanguage: config.uiLanguage || 'ko',
       selectedModel: config.selectedModel || '',
@@ -263,6 +274,8 @@ class EnhancedSubtitleTranslator {
       selectedDevice: config.selectedDevice || '',
       selectedTranslation: config.selectedTranslation === 'chatgpt-nano' ? 'chatgpt' : config.selectedTranslation || '',
       selectedTargetLanguage: config.selectedTargetLanguage || '',
+      autoDownloadUpdates: config.autoDownloadUpdates !== false,
+      usageStats: config.usageStats !== false,
     };
   }
 
@@ -292,8 +305,11 @@ class EnhancedSubtitleTranslator {
       enableCache: true,
       batchTranslation: true,
       localProcessingMode: 'sequential',
+      localModelId: localTranslator.DEFAULT_MODEL_ID,
       maxConcurrent: this.getOptimalConcurrency(),
       uiLanguage: 'ko',
+      autoDownloadUpdates: true,
+      usageStats: true,
     };
   }
 
@@ -1087,11 +1103,11 @@ class EnhancedSubtitleTranslator {
       hu: 'Hungarian (Magyar)',
       ar: 'Arabic (العربية)',
       pl: 'Polish (Polski)',
-      tr: 'Turkish (Türkçe)',
       fa: 'Persian (فارسی)',
       hi: 'Hindi (हिन्दी)',
       th: 'Thai (ไทย)',
       vi: 'Vietnamese (Tiếng Việt)',
+      tr: 'Turkish (Türkçe)',
       // translateAuto 기본값이 'KO'(대문자)로 올 수 있어 유지.
       // 하이픈/영문 키(ko-KR, en-US, zh-CN 등)는 translation IPC TARGET_LANG_RE가
       // 소문자 2~8자만 허용하므로 도달 불가 — 별도 키를 둘 필요 없다.
@@ -1128,11 +1144,7 @@ class EnhancedSubtitleTranslator {
       content = content.slice(firstBrace, lastBrace + 1);
     }
 
-    try {
-      return JSON.parse(content);
-    } catch (error) {
-      throw new Error(`Invalid context-aware translation response: ${error.message}`, { cause: error });
-    }
+    return parseContextAwareJsonText(content);
   }
 
   buildContextAwarePrompt(batch, targetLang, context) {
@@ -1399,6 +1411,10 @@ ${lines}`;
                 );
               }
               console.warn(`[Local] segment failed, keeping original (no online fallback): ${i + 1}/${texts.length}`);
+              // 원문이 그대로 남는 줄을 사용자 로그에도 남긴다(조용히 일본어가 섞이지 않게).
+              localTranslator.notifyUser(
+                `로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (${i + 1}/${texts.length} "${texts[i].substring(0, 40)}")`
+              );
             } else {
               // 재시도는 translateAuto(전체 폴백 체인: 선호+mymemory+deepl+LLM)를
               // 재호출하지 않는다 — 실패한 줄에 대해 구체적 폴백 서비스만 1회 직접
@@ -1664,7 +1680,8 @@ ${lines}`;
       // 타임링은 추출 단계(토큰 끝시각)에서 이미 실발화에 맞춰졌으므로, 여기서 시간 비례
       // 추측 분할(싱크 드리프트 유발)은 하지 않는다. 큐(타임스탬프) 구조는 그대로 둔다.
       this.throwIfAborted(signal);
-      const displayContent = wrapCuesForDisplay(translatedContent);
+      // 한국어·일본어·중국어로 옮긴 자막은 받아쓰기와 같이 큐 끝 마침표를 뺀다(removeTrailingPeriods).
+      const displayContent = wrapCuesForDisplay(removeTrailingPeriods(translatedContent, targetLang));
       return writeFileAtomic(outputPath, displayContent, outputOptions.policy || 'overwrite');
     } catch (error) {
       this.logError('SRT file translation failed', error);
@@ -1710,10 +1727,24 @@ ${lines}`;
     progressCallback = null,
     sourceLang = null
   ) {
+    // Hy-MT cannot translate into every language the UI offers: refuse before any prompt is sent.
+    if (method === 'local' && !localTranslator.isSupportedTargetLang(targetLang || 'ko'))
+      throw new Error(`LOCAL_UNSUPPORTED_LANGUAGE: ${targetLang}`);
+    // Held or repeated vocal sounds are not dialogue in any source language (each script has its own rule): every engine
+    // translates only the spoken rest of a cue, and a vocal-only cue is dropped (cues renumbered, timings kept).
+    // The source SRT keeps them.
+    const spoken = applySrtCleanup(srtContent, { removeVocalizations: true });
+    if (!spoken.trim() && srtContent.trim())
+      throw new Error(
+        'NO_DIALOGUE: every subtitle line is a held or repeated vocal sound; no translated file was written'
+      );
+    srtContent = spoken;
     const lines = srtContent.split('\n');
     const translatedLines = [];
     const textsToTranslate = [];
     const textIndices = [];
+    // 큐 맨 앞의 '-'는 떼고 번역한 뒤 다시 붙인다. 화자 표시 설정은 추출 때 '-'를 넣을지만 정하고, 이미 있는 '-'는 설정과 상관없이 지킨다.
+    const speakerStarts = new Set();
 
     let i = 0;
 
@@ -1764,14 +1795,20 @@ ${lines}`;
         j++;
       }
 
+      // 뒷줄도 '-'로 시작하는 큐(한 큐에 두 화자)는 종전대로 설정을 켰을 때만 첫 '-'를 뗀다.
+      const speaker =
+        this.speakerDashes || !/\n-/.test(subtitleText)
+          ? splitSpeakerDash(subtitleText)
+          : { dash: false, text: subtitleText };
       // 숫자만 있는 자막과 비대사 부분은 기존처럼 번역하지 않고 유지한다.
-      if (/^[\d\s]+$/.test(subtitleText) || this.isNonDialogue(subtitleText)) {
+      if (/^[\d\s]+$/.test(speaker.text) || this.isNonDialogue(speaker.text)) {
         translatedLines.push(subtitleText);
         console.log('[Non-Dialogue] Skipping translation:', subtitleText.substring(0, 30) + '...');
       } else {
+        if (speaker.dash) speakerStarts.add(textsToTranslate.length);
         // 번역 대상에 추가. 화면 줄바꿈(한 큐 안 여러 줄)은 하나의 발화이므로
         // 공백으로 합쳐 완결 문장으로 번역기에 전달(파편 번역 방지). 출력은 다시 줄바꿈됨.
-        textsToTranslate.push(subtitleText.replace(/\s*\n\s*/g, ' '));
+        textsToTranslate.push(speaker.text.replace(/\s*\n\s*/g, ' '));
         textIndices.push(translatedLines.length);
         translatedLines.push(null); // 나중에 채울 자리 예약
       }
@@ -1804,10 +1841,13 @@ ${lines}`;
     ) {
       throw new Error('EMPTY_TRANSLATION: Missing translated dialogue');
     }
-    // 3단계: 결과 삽입
+    // 3단계: 결과 삽입. 화자 '-'는 한·중·일 자막 관례대로 붙이고, 그 밖의 언어는 '- '로 띄운다.
+    const speakerDash = /^(ko|ja|zh)/i.test(targetLang || '') ? '-' : '- ';
     for (let k = 0; k < translatedTexts.length; k++) {
       const index = textIndices[k];
-      translatedLines[index] = translatedTexts[k];
+      translatedLines[index] = speakerStarts.has(k)
+        ? `${speakerDash}${splitSpeakerDash(translatedTexts[k]).text}`
+        : translatedTexts[k];
 
       if (progressCallback) {
         progressCallback({

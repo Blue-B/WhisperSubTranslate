@@ -6,6 +6,7 @@ const C = require('../../shared/ipc-channels');
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'github.com',
   'api.github.com',
+  'release-assets.githubusercontent.com',
   'huggingface.co',
   'platform.openai.com',
   'openai.com',

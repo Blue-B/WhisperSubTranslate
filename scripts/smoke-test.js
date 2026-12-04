@@ -2,11 +2,11 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
-const fs = require('fs');
 const https = require('https');
-const os = require('os');
-const path = require('path');
 const { EventEmitter } = require('events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { PassThrough } = require('stream');
 const vm = require('vm');
 const EnhancedSubtitleTranslator = require('../src/main/services/translator');
@@ -17,9 +17,25 @@ const {
   updateInstallFailureMarker,
   verifyPinnedDownload,
   verifyWhisperAsset,
+  verifyFfmpegStatic,
+  FFMPEG_STATIC_MANIFEST,
   WHISPER_ASSET_MANIFEST,
 } = require('./postinstall');
-const { applySrtCleanup, isSdhOnlyText, srtFromWhisperJson } = require('../src/main/services/srt-cleanup');
+const {
+  applySrtCleanup,
+  isSdhOnlyText,
+  stripVocalizations,
+  removeCjkInnerSpaces,
+  removeTrailingPeriods,
+  wrapCuesForDisplay,
+  srtFromWhisperJson,
+  vadSegmentsFromWhisperLog,
+  longGapCues,
+  pickLongGapGroup,
+  skippedSpeech,
+  missedSpeechStretches,
+  isUnreliableRecoveredText,
+} = require('../src/main/services/srt-cleanup');
 const {
   assertDownloadDiskSpace,
   assertSyncInstallDiskSpace,
@@ -36,6 +52,7 @@ const runAfterPack = require('./afterPack');
 const runTranslationConfigTests = require('./test-translation-config');
 const windowLifecycleTests = require('./test-window-lifecycle');
 const runLateChildProcessTests = require('./test-late-child-process');
+const runSpeakerDashTests = require('./test-speaker-dashes');
 
 function runBundledCudaDetectionPath() {
   const source = fs.readFileSync(path.join(__dirname, '../src/main/services/local-translator.js'), 'utf8');
@@ -323,6 +340,48 @@ function runRefactoredLayout() {
   console.log('[RefactoredLayout] entries, IPC contracts, renderer order and package paths are wired (ok)');
 }
 
+function runE2eUserDataIsolation() {
+  const mainEntry = fs.readFileSync(path.join(__dirname, '../src/main/index.js'), 'utf8');
+  assert.doesNotMatch(mainEntry, /clearStorageData/, 'running from source must not clear the real Local Storage');
+  const launchers = fs
+    .readdirSync(__dirname)
+    .filter((file) => /^e2e-.*\.js$/.test(file) && file !== 'e2e-user-data.js');
+  assert.ok(launchers.includes('e2e-smoke.js'), 'e2e-smoke.js must be checked');
+  for (const file of launchers) {
+    const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    const launches = source.match(/electron\.launch\(\{[\s\S]*?\n {2}\}\);/g) || [];
+    assert.ok(launches.length > 0, `${file} must launch Electron through electron.launch`);
+    assert.match(source, /const userData = createE2eUserData\('/, `${file} must create a temporary userData`);
+    for (const launch of launches) {
+      assert.match(launch, /WHISPER_PORTABLE_DATA: userData/, `${file} must start Electron in its temporary userData`);
+    }
+  }
+
+  const { createE2eUserData, removeE2eUserData } = require('./e2e-user-data');
+  const source = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-models-source-'));
+  const savedModelsFrom = process.env.WST_E2E_MODELS_FROM;
+  try {
+    fs.mkdirSync(path.join(source, '_models', 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(source, '_models', 'nested', 'ggml-tiny.bin'), 'model');
+    fs.writeFileSync(path.join(source, 'Local Storage'), 'settings');
+    process.env.WST_E2E_MODELS_FROM = source;
+    const userData = createE2eUserData('guard', { withModels: true });
+    assert.strictEqual(path.dirname(userData), os.tmpdir());
+    const linked = path.join(userData, '_models', 'nested', 'ggml-tiny.bin');
+    assert.strictEqual(fs.readFileSync(linked, 'utf8'), 'model');
+    assert.ok(!fs.existsSync(path.join(userData, 'Local Storage')), 'only model folders may be linked');
+    removeE2eUserData(userData);
+    assert.ok(!fs.existsSync(userData), 'temporary userData must be removed');
+    assert.strictEqual(fs.readFileSync(path.join(source, '_models', 'nested', 'ggml-tiny.bin'), 'utf8'), 'model');
+    assert.throws(() => removeE2eUserData(source), /Refusing to delete/);
+  } finally {
+    if (savedModelsFrom === undefined) delete process.env.WST_E2E_MODELS_FROM;
+    else process.env.WST_E2E_MODELS_FROM = savedModelsFrom;
+    fs.rmSync(source, { recursive: true, force: true });
+  }
+  console.log('[E2eUserDataIsolation] e2e scripts boot Electron in a temporary userData (ok)');
+}
+
 async function runPostinstallRedirectDrain() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-postinstall-redirect-'));
   const dest = path.join(dir, 'download.bin');
@@ -439,6 +498,21 @@ async function runPostinstallDigestGuards() {
       'API digest disagreeing with the local pin must fail closed'
     );
     assert.strictEqual(fs.existsSync(file), false, 'digest mismatch must delete the downloaded archive');
+
+    // 동봉 ffmpeg는 배포 대상 플랫폼마다 고정 해시가 있어야 하고, 다른 바이트는 지워져야 한다.
+    for (const key of ['win32-x64', 'linux-x64', 'darwin-x64', 'darwin-arm64']) {
+      assert.match(FFMPEG_STATIC_MANIFEST[key]?.sha256 || '', /^[0-9a-f]{64}$/, `ffmpeg pin missing for ${key}`);
+    }
+    const planted = path.join(dir, 'ffmpeg.exe');
+    fs.writeFileSync(planted, content);
+    await assert.rejects(verifyFfmpegStatic('win32', 'x64', dir), /size mismatch/);
+    assert.strictEqual(fs.existsSync(planted), false, 'unpinned ffmpeg bytes must be deleted');
+    await assert.rejects(verifyFfmpegStatic('win32', 'x64', dir), /missing/, 'missing ffmpeg must fail');
+    await assert.rejects(verifyFfmpegStatic('freebsd', 'x64', dir), /no pinned/, 'unpinned platform must fail');
+    const installedFfmpeg = path.join(__dirname, '..', 'node_modules', 'ffmpeg-static');
+    if (fs.existsSync(path.join(installedFfmpeg, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'))) {
+      await verifyFfmpegStatic(process.platform, process.arch);
+    }
     console.log('[PostinstallDigest] pinned size/sha256 gates reject and delete bad downloads (ok)');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -770,7 +844,7 @@ function runSyncPreflightOrdering() {
     'utf8'
   );
   const preflight = source.indexOf('assertSyncInstallDiskSpace(');
-  const firstDownload = source.indexOf('await ensureFasterWhisperEngine((pct)');
+  const firstDownload = source.indexOf('await ensureFasterWhisperEngine(');
   assert.ok(
     preflight >= 0 && firstDownload >= 0 && preflight < firstDownload,
     'Sync disk preflight must run before download'
@@ -799,9 +873,16 @@ function runSyncPreflightOrdering() {
   );
   assert.match(
     source,
-    /ensureFasterWhisperEngine\(\(pct\) => emit\(pct \* 0\.32\), engineArchiveReady\)/,
+    /ensureFasterWhisperEngine\(\s*\(pct\) => emit\(pct \* 0\.32\),\s*engineArchiveReady,/,
     'Sync install must reuse the archive verified before preflight'
   );
+  // The archive takes about a minute to unpack; the card shows a stage name instead of a percent that stands still.
+  const stageCall = source.indexOf('onExtracting?.()');
+  assert.ok(
+    stageCall >= 0 && stageCall < source.indexOf('await extract7z(archivePath, engineDir)'),
+    'Sync engine install must announce the extracting stage before unpacking'
+  );
+  assert.match(source, /\(\) => emit\(32, 'extracting'\)/, 'Sync engine extraction stage must reach the listeners');
   assert.match(source, /Preserving stale sibling WAV/, 'stale sibling WAVs must stay in place');
   assert.doesNotMatch(source, /backupStaleWav/, 'conversion must not create accumulating stale WAV backups');
   console.log('[SyncDiskPreflight] install peak, partial cleanup, and stale WAV preservation are wired (ok)');
@@ -835,6 +916,23 @@ function runWhisperDeviceRouting() {
   assert.match(source, /candidate === 'cpu' \|\| !isWhisperFallbackEligible/, 'CPU and input failures must not retry');
   assert.match(source, /isSyncEngineModel\(model\)/, 'Sync extraction must remain outside the Vulkan fallback wrapper');
   console.log('[WhisperDevice] CUDA → Vulkan → CPU routing and fallback seams are wired (ok)');
+}
+
+function runSegmentLoopStopCleansWav() {
+  // 긴 무음 확인 중 중지하면 processSegment가 resolve해서 조각 루프 맨 위의 중지 분기로 온다.
+  // 이 분기도 루프 뒤 중지 분기처럼 temp WAV(whisper_*.wav)를 지워야 하고, 중지면 CUDA 5초 대기를 건너뛴다.
+  const source = fs.readFileSync(path.join(__dirname, '../src/main/services/transcription.js'), 'utf8');
+  const loop = source.slice(source.indexOf('for (let i = 0; i < segments.length; i++) {'));
+  const stopBranch = loop.slice(
+    loop.indexOf('if (isUserStopped) {'),
+    loop.indexOf("return reject(new Error('Stopped by user'));")
+  );
+  assert.match(
+    stopBranch,
+    /wavPath !== filePath && !wavReused && fs\.existsSync\(wavPath\)[\s\S]*fs\.unlinkSync\(wavPath\)/
+  );
+  assert.match(loop, /chosenDevice === 'cuda' && i < segments\.length - 1 && !isUserStopped/);
+  console.log('[SegmentLoopStop] Stop between segments removes the temp WAV and skips the CUDA wait (ok)');
 }
 
 function runWhisperFallbackEligibility() {
@@ -898,8 +996,19 @@ function runWindowsWhisperPackageLayout() {
   assert.ok(resource, 'Windows package must ship whisper-cpp resources');
   assert.deepStrictEqual(
     resource.filter,
-    ['**/*', '!install-failed.txt', '!**/*.so', '!**/*.so.*'],
-    'Windows whisper-cpp resources must exclude Linux shared libraries without narrowing Windows payloads'
+    [
+      '**/*',
+      '!install-failed.txt',
+      '!**/*.so',
+      '!**/*.so.*',
+      // Upstream demo/test tools the app never runs; the zip must stay under GitHub's 2 GiB asset limit.
+      '!{bench,command,main,stream,wchess}.exe',
+      '!test-*.exe',
+      '!parakeet-*.exe',
+      // whisper-vad-speech-segments.exe ships: the missed-speech check runs it with the second VAD model.
+      '!whisper-{bench,command,lsp,quantize,server,stream,talk-llama}.exe',
+    ],
+    'Windows whisper-cpp resources must exclude Linux shared libraries and only the unused upstream tools'
   );
   assert.deepStrictEqual(
     pkg.build.linux.extraResources[0].filter,
@@ -931,6 +1040,7 @@ function runWindowsWhisperPackageLayout() {
     );
     for (const required of [
       'whisper-cli.exe',
+      'whisper-vad-speech-segments.exe',
       path.join('cpu', 'whisper-cli.exe'),
       path.join('vulkan', 'whisper-cli.exe'),
     ]) {
@@ -971,21 +1081,30 @@ function runRendererSourceLangPayload() {
   const source = readRendererSource();
   const calls = [...source.matchAll(/window\.electronAPI\.translateSubtitle\(\s*translationRequest\(/g)];
   assert.strictEqual(calls.length, 2, 'direct-SRT and post-extraction calls must use the shared payload');
+  assert.strictEqual(
+    (source.match(/translationRequest\([^)]*speakerDashesAtStart[,)]/g) || []).length,
+    2,
+    'both translation calls pass the job-start speaker-dash snapshot'
+  );
+  assert.match(source, /speakerDashes: speakerDashesAtStart,/, 'extraction uses the same snapshot');
   const renderer = vm.createContext({
     document: { getElementById: (id) => ({ value: id === 'localProcessingSelect' ? 'sequential' : 'cpu' }) },
     getSelectedTargetLangs: () => ['ko', 'ja'],
     getOutputOptions: () => ({ directory: '/output', policy: 'rename' }),
+    // The setting changed after the job started: the request uses the job's snapshot, not this value.
+    localStorage: { getItem: (key) => (key === 'speakerDashes' ? 'false' : null) },
     _processingEpoch: 7,
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer/features/processing.js'), 'utf8'), renderer);
   for (const language of ['auto', 'en']) {
     const file = {};
-    const payload = renderer.translationRequest(file, '/movie.srt', 'local', language);
+    const payload = renderer.translationRequest(file, '/movie.srt', 'local', language, true);
     assert.strictEqual(payload.sourceLang, language === 'auto' ? null : language);
     assert.strictEqual(payload.sessionId, 7);
     assert.strictEqual(payload.device, 'cpu');
     assert.strictEqual(payload.localProcessingMode, 'sequential');
     assert.deepStrictEqual(payload.targetLangs, ['ko', 'ja']);
+    assert.strictEqual(payload.speakerDashes, true, 'the job-start speaker-dash setting reaches translation');
     file.failedLangs = ['ja'];
     file.retryTranslation = true;
     const retry = renderer.translationRequest(file, file.translationInput, 'none', 'fr');
@@ -995,6 +1114,7 @@ function runRendererSourceLangPayload() {
     assert.strictEqual(retry.sourceLang, payload.sourceLang);
     assert.strictEqual(retry.filePath, '/movie.srt');
     assert.strictEqual(retry.outputOptions.policy, 'rename');
+    assert.strictEqual(retry.speakerDashes, true);
   }
   assert.match(
     source,
@@ -1176,6 +1296,312 @@ function runSrtCleanup() {
   // non-SRT input is never destroyed
   const garbage = 'just text\nno cues';
   assert.strictEqual(applySrtCleanup(garbage, { removeSDH: true }), garbage);
+
+  // Vocalization runs: real words and short interjections stay.
+  for (const keep of [
+    'ありがとう',
+    'はい',
+    'うん',
+    'えっ?',
+    'おい',
+    'はーい',
+    'うんうんうん',
+    'うーん',
+    'ええ',
+    'あ、大丈夫ですよ。はい。',
+    'そういうこと',
+    'どういう風味ですか',
+    'あははは',
+    'うふふ',
+    'ふふふ',
+    'あっはい',
+    'まあ、うーん、そうですね',
+    'おおー',
+    'いいいい',
+    'パパパパ',
+    'あ、そこ',
+    'Hello there',
+    // Stutters before a word, fillers glued to a word, and repeated two-kana answers are speech.
+    'お、お、おはよう',
+    'あ、あ、あ、あの',
+    'えーーっと、それは',
+    'ええ、ええ',
+    'ううん、ううん',
+    'ふんふん',
+    'ブーフォーフォーからん',
+  ])
+    assert.strictEqual(stripVocalizations(keep), keep, keep);
+  for (const vocal of [
+    'ああああ',
+    'アアアア',
+    'あっあっあっ',
+    'はぁはぁ',
+    'んんんん',
+    'あーーー',
+    'ああ、ああ…',
+    'ええええええ',
+    'ふぁぁぁ',
+    'ンンンン',
+    'アーーー',
+  ])
+    assert.strictEqual(stripVocalizations(vocal), '', vocal);
+  // Japanese cues from a real file
+  assert.strictEqual(
+    stripVocalizations('恋愛に悩める男性患者ですか正式ちゃんと捨てるね ええええええ'),
+    '恋愛に悩める男性患者ですか正式ちゃんと捨てるね'
+  );
+  assert.strictEqual(
+    stripVocalizations(`${'あ'.repeat(34)}\n上がった4点秒でしたね動かします`),
+    '上がった4点秒でしたね動かします'
+  );
+  assert.strictEqual(stripVocalizations('はい、あっ、あっ'), 'はい');
+  // A held word is kept as the word plus '~'; a short hold and a standalone run are as before.
+  for (const word of ['そううう', '好きぃぃ', 'んんん', 'いいいい', '言ううううよ'])
+    assert.strictEqual(stripVocalizations(word), word, word);
+  for (const [held, word] of [
+    ['言うううう', '言う~'],
+    ['そうううう', 'そう~'],
+    ['好きぃぃぃぃ', '好き~'],
+    ['好きいいいい', '好きい~'],
+    ['言うううううう', '言う~'],
+    ['ソウウウウウウ', 'ソウ~'],
+    ['かわいいいい、ああああ', 'かわい~'],
+    ['좋아아아아', '좋아~'],
+    ['그래애애애', '그래~'],
+    ['싫어어어어!', '싫어~!'],
+    ['好啊啊啊啊', '好啊~'],
+  ])
+    assert.strictEqual(stripVocalizations(held), word, held);
+  assert.strictEqual(stripVocalizations('そう ああああ'), 'そう');
+  // A speaker '-' left alone is not speech; one before remaining words stays.
+  assert.strictEqual(stripVocalizations('-ああああ'), '');
+  assert.strictEqual(stripVocalizations('-ああああ\nはい'), 'はい');
+  assert.strictEqual(stripVocalizations('-ああああ 上がった'), '-上がった');
+  assert.strictEqual(
+    stripVocalizations(
+      '気持ちいいです。 綺麗にしますね。 はい。 あー、あー、する。 気持ちいいです。\nあー、そこ。 あー、そこ。気持ちいいです。'
+    ),
+    '気持ちいいです。 綺麗にしますね。 はい。 する。 気持ちいいです。\nあー、そこ。 あー、そこ。気持ちいいです。'
+  );
+  const cue = (n, start, text) => `${n}\n00:00:0${start},000 --> 00:00:0${start + 1},000\n${text}`;
+  const vocalSrt =
+    [cue(1, 1, 'はい'), cue(2, 3, 'あああああ'), cue(3, 5, 'ちゃんと捨てるね ええええええ'), cue(4, 7, 'うん')].join(
+      '\n\n'
+    ) + '\n';
+  assert.strictEqual(
+    applySrtCleanup(vocalSrt, { removeVocalizations: true }),
+    [cue(1, 1, 'はい'), cue(2, 5, 'ちゃんと捨てるね'), cue(3, 7, 'うん')].join('\n\n') + '\n',
+    'vocal-only cue dropped and renumbered, other timings unchanged'
+  );
+  // Speaker-change '-' vs cleanup options: set aside while cleaning, put back after; off = unchanged behaviour.
+  const dashed = [cue(1, 1, '->> hello'), cue(2, 3, '-[music]'), cue(3, 5, '-♪'), cue(4, 7, '- >> bye\nsee you')]
+    .join('\n\n')
+    .concat('\n');
+  const both = { removeSpeakerTags: true, removeSDH: true };
+  assert.strictEqual(
+    applySrtCleanup(dashed, { ...both, speakerDashes: true }),
+    [cue(1, 1, '-hello'), cue(2, 7, '- bye\nsee you')].join('\n\n') + '\n'
+  );
+  assert.strictEqual(
+    applySrtCleanup(dashed, both),
+    [cue(1, 1, 'hello'), cue(2, 3, '-[music]'), cue(3, 5, '-♪'), cue(4, 7, 'bye\nsee you')].join('\n\n') + '\n',
+    'speakerDashes off: same output as before the flag existed'
+  );
+  assert.strictEqual(applySrtCleanup(dashed, { ...both, speakerDashes: false }), applySrtCleanup(dashed, both));
+  const noVocal = '7\r\n00:00:01,000 --> 00:00:02,000\r\nはい\r\n';
+  assert.strictEqual(applySrtCleanup(noVocal, { removeVocalizations: true }), noVocal, 'no vocal run: file untouched');
+
+  // Other scripts. Keep: real words, one short interjection, laughs, spelled letters, stutters before a word, quoted
+  // sounds, and OpenSubtitles lines a looser rule broke (he, e/a/o, uh-oh, 嗯哼, هاااا يا بنت, {C:$aaaaaa}).
+  for (const keep of [
+    // ko
+    '아.',
+    '아, 그래?',
+    '응',
+    '음…',
+    '하아…',
+    '아~',
+    '응응응응',
+    '하하하하',
+    '아하하하',
+    '좋아아아',
+    '그래애애',
+    '오오오오오오오 오·마이·갓!', // the last 오 starts 오·마이·갓
+    '아아아아니',
+    '윽',
+    '윽박지르지 마',
+    '윌슨은 그냥 "아아아아" 이러잖아',
+    // en, es, fr, de, it, pt, pl, hu
+    'Oh!',
+    'Oh no',
+    'Ah, I see',
+    'Hmm.',
+    'Mmm.',
+    'Ahh!',
+    'uh-huh',
+    'mm-hmm',
+    'Mm-hmm, mm-hmm.',
+    'Uh-oh. - Uh-oh.',
+    'Oh, oh, oh!',
+    'Ha ha ha ha',
+    'Heh heh heh heh',
+    'Uh, he, uh... he went up to the tractor.',
+    'A-a-a-a-and then',
+    '- O-M-A-N',
+    'C, O, N, N, O, R',
+    'Mama, noon, Anna',
+    '¡Ah!',
+    'Burger, e o há a dizer desta segunda bala?',
+    'E uh, uh, a sua filha',
+    'e... e... e uh...',
+    'Ach so.',
+    'Aaa, wiem.',
+    '{C:$aaaaaa}PRZYSTAŃ NR 37',
+    // ru, uk
+    'Ах, вот как',
+    'А-а-а!',
+    'У-у-у-у него получится?',
+    'Ооо!',
+    'Ха-ха-ха-ха',
+    // zh
+    '嗯',
+    '哈哈',
+    '哈哈哈哈',
+    '嗯嗯嗯',
+    '-嗯哼，嗯哼...',
+    '好啊啊啊',
+    '好哈哈哈哈',
+    // ar
+    'آه',
+    'آه، حسناً',
+    'ههههه',
+    'هاااا يا بنت',
+  ])
+    assert.strictEqual(stripVocalizations(keep), keep, keep);
+  for (const vocal of [
+    // ko: the owner's comparison files and typical whisper output
+    '아아아아아아아아아아아아아',
+    `에어${'아'.repeat(60)}`,
+    '아~~~~~~~~~~~~',
+    '에에에에에',
+    '하아… 하아…',
+    '하아 하아 하아',
+    '아앙아앙',
+    '흐읏, 흐읏',
+    '흐윽 흐윽 흐윽 흐윽',
+    '윽윽윽윽',
+    '으으으음',
+    '아, 아, 아, 아',
+    '-으아아아아아아아아아아',
+    '우~~~~~~~~',
+    // en, es, fr, de, it, pt, pl, hu
+    'Ahhh',
+    'Aaaah!',
+    'Ohhhh.',
+    'Mmmm.',
+    'Hmmm...',
+    '- Ahhhhh!',
+    'Ah, ah, ah, ah',
+    'Oh, oh, oh, oh.',
+    'Ooh, ooh, ooh, ooh!',
+    'Uh, uh, uh, uh',
+    'Ah-ah-ah-ah-ah.',
+    '¡Ahhh!',
+    '¡Ah! ¡Ah! ¡Ah! ¡Ah!',
+    'Ehhh...',
+    'Aaaa...',
+    'Óóóó!',
+    'Öööö...',
+    // ru, uk
+    'А-а-а-а!',
+    'Ааааа',
+    'О-о-о-о-о',
+    'Ммммм...',
+    'Ох, ох, ох, ох.',
+    // zh
+    '啊啊啊啊',
+    '嗯嗯嗯嗯嗯',
+    '啊~~~~~~~~~~',
+    '哦，哦，哦，哦！',
+    '-噢～～～～！',
+    // ar
+    'آآآه',
+    'ااااااه',
+    'آه آه آه آه',
+    'مممممم',
+  ])
+    assert.strictEqual(stripVocalizations(vocal), '', vocal);
+  // Mixed cues: only the run goes.
+  for (const [mixed, spoken] of [
+    ['아아아아! 뭐야 이게?', '뭐야 이게?'],
+    ['그만해 하아 하아 하아', '그만해'],
+    ['오, 오, 오, 오, 잠시만!', '잠시만!'],
+    ['Mmmm, this is good', 'this is good'],
+    ['Oh, oh, oh, oh, wait', 'wait'],
+    ['Let me see-- Aaaah!', 'Let me see--'],
+    ['¡Ahhhh! ¿Qué?', '¿Qué?'],
+    ['riesce aaaa a inventare', 'riesce a inventare'],
+    ['Аааа, это мой мотоцикл...', 'это мой мотоцикл...'],
+    ['-好啊，啊～～～～！', '-好啊'],
+    ['اااااااه اخيرا استيقظت', 'اخيرا استيقظت'],
+    ['はい、あっ、あっ Ahhhh', 'はい'],
+  ])
+    assert.strictEqual(stripVocalizations(mixed), spoken, mixed);
+}
+
+function runCjkInnerSpaces() {
+  // 싱크 엔진 일본어·중국어 SRT: 한자·가나 사이의 공백과 줄바꿈만 없앤다. 번호·시각과 다른 공백은 그대로다.
+  const cue = (n, text) => `${n}\n00:00:0${n},000 --> 00:00:0${n},500\n${text}`;
+  const srt = (...texts) => texts.map((text, i) => cue(i + 1, text)).join('\n\n') + '\n';
+  // 싱크 자막의 줄들(--standard_asia 16자 줄바꿈, --sentence 이음 공백).
+  const engine = srt(
+    '舐 められるの好きなんで。',
+    'そこで声をかけてちゃんとインタビ\nューを撮らせてもらっているんです',
+    'とか、 そういうプライベートの ことも色々お話したので、 15分',
+    'か 20分くらいなんですけど、 大丈夫です。',
+    '大丈夫ですか? すいません。',
+    'OK です、 Wi-Fi は ある',
+    'はい。'
+  );
+  const joined = srt(
+    '舐められるの好きなんで。',
+    'そこで声をかけてちゃんとインタビューを撮らせてもらっているんです',
+    'とか、そういうプライベートのことも色々お話したので、 15分',
+    'か 20分くらいなんですけど、大丈夫です。',
+    '大丈夫ですか? すいません。',
+    'OK です、 Wi-Fi はある',
+    'はい。'
+  );
+  assert.strictEqual(removeCjkInnerSpaces(engine, 'ja'), joined);
+  assert.strictEqual(removeCjkInnerSpaces(engine.replace(/\n/g, '\r\n'), 'ja'), joined);
+  assert.strictEqual(removeCjkInnerSpaces(engine, 'auto'), joined);
+  assert.strictEqual(removeCjkInnerSpaces(srt('你好 世界', '我 是 学生。'), 'zh'), srt('你好世界', '我是学生。'));
+  // 없앨 것이 없으면 원본 문자열 그대로(줄 끝 형식 포함).
+  const clean = srt('はい。', 'OK です').replace(/\n/g, '\r\n');
+  assert.strictEqual(removeCjkInnerSpaces(clean, 'ja'), clean);
+  // 한국어(한자 병기)와 띄어 쓰는 언어는 건드리지 않는다. 자동 감지는 한글이 있으면 그대로 둔다.
+  const korean = srt('大韓 民國 만세', '안녕 하세요');
+  for (const language of ['ko', 'en', 'pl']) assert.strictEqual(removeCjkInnerSpaces(engine, language), engine);
+  assert.strictEqual(removeCjkInnerSpaces(korean, 'ko'), korean);
+  assert.strictEqual(removeCjkInnerSpaces(korean, 'auto'), korean);
+  assert.strictEqual(removeCjkInnerSpaces(korean), korean);
+  // 싱크 엔진 결과를 쓰는 자리에서만 부른다(일반 whisper.cpp 경로의 말 사이 공백은 그대로).
+  const source = fs.readFileSync(path.join(__dirname, '../src/main/services/transcription.js'), 'utf8');
+  assert.strictEqual(source.split('removeCjkInnerSpaces(').length - 1, 1);
+  // Auto detection: the language the engine detected decides, so a stray Hangul character does not block Japanese.
+  assert.match(source, /removeCjkInnerSpaces\(engineSrt, clipLanguage\(language, detectedLanguage\)\)/);
+  const strayHangul = srt('舐 められるの好きなんで。', 'ㅋ');
+  assert.strictEqual(removeCjkInnerSpaces(strayHangul, 'auto'), strayHangul);
+  assert.strictEqual(removeCjkInnerSpaces(strayHangul, 'ja'), srt('舐められるの好きなんで。', 'ㅋ'));
+  // The engine's temp folder (fw_out_*, with the word-timestamp JSON) is removed on failure and stop too.
+  const engineRun = source.slice(source.indexOf('async function runFasterWhisperExtraction('));
+  assert.match(
+    engineRun.slice(0, engineRun.indexOf('\n}\n')),
+    /fs\.mkdirSync\(outputDir[^\n]*\n  try \{[\s\S]*\} finally \{\n    try \{\n      fs\.rmSync\(outputDir/
+  );
+  console.log(
+    '[CjkInnerSpaces] sync-engine ja/zh cues lose spaces inside words; other spacing and languages kept (ok)'
+  );
 }
 
 function runSrtFromWhisperJson() {
@@ -1206,14 +1632,1415 @@ function runSrtFromWhisperJson() {
   assert.strictEqual(srtFromWhisperJson(''), null);
 }
 
-function runWhisperRuntimeProbe() {
-  const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-runtime-probe-'));
-  try {
-    assert.strictEqual(hasWhisperRuntimeLibraries(path.join(runtimeDir, 'missing-cli'), runtimeDir), false);
-    assert.strictEqual(hasWhisperRuntimeLibraries(process.execPath, path.dirname(process.execPath)), true);
-  } finally {
-    fs.rmSync(runtimeDir, { recursive: true, force: true });
+function runSrtFromWhisperJsonVadSnap() {
+  // 합성 음성 정답셋의 큐. VAD를 쓰면 whisper 세그먼트
+  // 시작이 직전 세그먼트 끝과 같아서(체인) 앞 대사 끝이나 무음에 놓인다. 정답 시작: 3.00, 4.57, 13.83, 32.67.
+  const log = [
+    'whisper_vad_segments_from_probs: VAD segment 0: start = 2.91, end = 3.72 (duration: 0.81)',
+    'whisper_vad_segments_from_probs: VAD segment 1: start = 4.51, end = 6.44 (duration: 1.93)',
+    'whisper_vad_segments_from_probs: VAD segment 2: start = 6.68, end = 9.99 (duration: 3.31)',
+    'whisper_vad_segments_from_probs: VAD segment 3: start = 13.76, end = 15.68 (duration: 1.92)',
+    'whisper_vad_segments_from_probs: VAD segment 4: start = 32.60, end = 34.88 (duration: 2.28)',
+    'whisper_vad_segments_from_probs: VAD segment 5: start = 48.64, end = 49.16 (duration: 0.52)',
+  ].join('\n');
+  const vadSegments = vadSegmentsFromWhisperLog(log);
+  assert.deepStrictEqual(vadSegments[0], { start: 2910, end: 3720 });
+  assert.strictEqual(vadSegments.length, 6);
+  assert.deepStrictEqual(vadSegmentsFromWhisperLog(''), []);
+  const json = JSON.stringify({
+    transcription: [
+      { offsets: { from: 2910, to: 3470 }, text: 'おはよう。' },
+      { offsets: { from: 3470, to: 8460 }, text: '今日は朝から雨が降っていて、駅まで歩くのが大変だった。' },
+      { offsets: { from: 9760, to: 13990 }, text: 'うん。' },
+      { offsets: { from: 27850, to: 37630 }, text: '午後の打ち合わせは3時からだっけ?' },
+    ],
+  });
+  const blocks = srtFromWhisperJson(json, { vadSegments })
+    .trim()
+    .split(/\n\s*\n/);
+  // VAD 구간 안쪽(남은 0.81초)에서 시작 → 그대로
+  assert.ok(/00:00:02,910 --> 00:00:03,470/.test(blocks[0]), blocks[0]);
+  // VAD 구간의 마지막 0.25초(앞 대사 꼬리)에서 시작 → 다음 VAD 구간 시작
+  assert.ok(/00:00:04,510 --> 00:00:08,460/.test(blocks[1]), blocks[1]);
+  assert.ok(/00:00:13,760 --> 00:00:13,990/.test(blocks[2]), blocks[2]);
+  // 무음에서 시작하고 무음에서 끝남 → 다음 VAD 시작, 직전 VAD 끝
+  assert.ok(/00:00:32,600 --> 00:00:34,880/.test(blocks[3]), blocks[3]);
+  // VAD 구간 정보가 없으면 예전 동작(세그먼트 시작 그대로)
+  assert.ok(/00:00:27,850 --> /.test(srtFromWhisperJson(json, { vadSegments: [] })));
+  // 실제 영상(TED, 사람 자막 시작 577.36) 실측값: 첫 단어 "Now,"가 0.49초짜리 VAD 구간에 따로 있고 시작이 그 구간
+  // 첫 0.1초 안이다. 남은 시간이 0.5초 미만이어도 앞 대사 꼬리가 아니라 이 큐의 시작이니 그대로(옮기면 첫 단어가 잘림).
+  const onsetVad = vadSegmentsFromWhisperLog(
+    [
+      'whisper_vad_segments_from_probs: VAD segment 108: start = 577.18, end = 577.67 (duration: 0.49)',
+      'whisper_vad_segments_from_probs: VAD segment 109: start = 578.01, end = 579.56 (duration: 1.55)',
+    ].join('\n')
+  );
+  const onsetJson = JSON.stringify({
+    transcription: [{ offsets: { from: 577210, to: 579560 }, text: 'Now, here is the next part.' }],
+  });
+  assert.ok(/^1\n00:09:37,210 --> /.test(srtFromWhisperJson(onsetJson, { vadSegments: onsetVad })));
+  // 파일 첫 소리가 짧은 잡음이고 강연은 한참 뒤부터다. whisper가 둘을 이어 붙여
+  // 한 세그먼트로 전사해 강연의 말이 잡음 자리에 떴다. 10초 넘는 무음 뒤 말이 더 긴 큐는 확인 대상(longGapCues)이고,
+  // 확인 결과(longGapStarts)가 있을 때만 옮긴다.
+  const tedVad = vadSegmentsFromWhisperLog(
+    [
+      'whisper_vad_segments_from_probs: VAD segment 0: start = 54.52, end = 55.81 (duration: 1.29)',
+      'whisper_vad_segments_from_probs: VAD segment 1: start = 56.35, end = 57.16 (duration: 0.81)',
+      'whisper_vad_segments_from_probs: VAD segment 2: start = 181.05, end = 183.46 (duration: 2.41)',
+    ].join('\n')
+  );
+  const tedJson = (to) => JSON.stringify({ transcription: [{ offsets: { from: 54520, to }, text: 'こんにちは' }] });
+  const firstCue = (to, longGapStarts) =>
+    srtFromWhisperJson(tedJson(to), { vadSegments: tedVad, longGapStarts }).split('\n')[1];
+  assert.deepStrictEqual(longGapCues(tedJson(183460), tedVad), [
+    {
+      index: 0,
+      text: 'こんにちは',
+      groups: [
+        { start: 54520, end: 57160 },
+        { start: 181050, end: 183460 },
+      ],
+    },
+  ]);
+  assert.strictEqual(firstCue(183460), '00:00:54,520 --> 00:00:56,270');
+  assert.strictEqual(firstCue(183460, new Map([[0, 181050]])), '00:03:01,050 --> 00:03:02,800');
+  // 무음 앞 말이 더 길면(끝이 181.5초) 확인하지 않고 그대로 둔다. VAD가 없어도 확인하지 않는다.
+  assert.deepStrictEqual(longGapCues(tedJson(181500), tedVad), []);
+  assert.deepStrictEqual(longGapCues(tedJson(183460), []), []);
+  assert.deepStrictEqual(longGapCues(json, vadSegments), []);
+  // 묶음별로 따로 받아쓴 글과 큐 글을 맞춘다. 앞이 맞는 '硬いです'는 그대로,
+  // 뒤가 맞는 줄과 잡음 뒤 강연은 뒤 묶음, 둘 다 안 맞는 '飲めますか'는 그대로.
+  assert.strictEqual(pickLongGapGroup('硬いです', ['硬いです', '大丈夫 大丈夫']), 0);
+  assert.strictEqual(
+    pickLongGapGroup('ずっと私のだけでいっぱい出しちゃった', ['上手ですよ', '最後だけでいっぱい出しちゃった']),
+    1
+  );
+  assert.strictEqual(pickLongGapGroup('飲めますか', ['はい', 'なんか']), 0);
+  assert.strictEqual(pickLongGapGroup('こんにちは', ['', 'こんにちは']), 1);
+  assert.strictEqual(pickLongGapGroup('なんか、だらしてみてみたい。', ['うん', 'お疲れ様でした', '近に見てみたい']), 2);
+  // 첫 세그먼트 시작(창 시작 0.00)이 짧은 소리에 있고 2초 넘는 무음 뒤에
+  // 말이 이어진다 → 무음 뒤 VAD 구간에서 시작.
+  const leadVad = vadSegmentsFromWhisperLog(
+    [
+      [1.47, 2.66],
+      [5.02, 9.83],
+      [56.83, 58.37],
+      [58.43, 58.92],
+      [62.84, 65.28],
+    ]
+      .map(([a, b], i) => `whisper_vad_segments_from_probs: VAD segment ${i}: start = ${a}, end = ${b}`)
+      .join('\n')
+  );
+  const leadJson = JSON.stringify({
+    transcription: [
+      { offsets: { from: 1470, to: 5930 }, text: ' 저 배추 뭔지 아세요?' },
+      { offsets: { from: 56700, to: 58370 }, text: ' 거기 다 열고 있어.' },
+      { offsets: { from: 58370, to: 63710 }, text: ' 오고 계시는데?' },
+    ],
+  });
+  const leadTimes = (json) =>
+    srtFromWhisperJson(json, { vadSegments: leadVad })
+      .split('\n')
+      .filter((l) => l.includes('-->'));
+  // 첫 세그먼트가 아닌 큐는 같은 모양이어도 그대로(01:02.9의 말이 00:58.43에 뜨는 것은 아직 남는다): 일본어 영상에서는
+  // 이런 큐의 앞 짧은 구간 말이 맞는 경우가 많았다.
+  assert.deepStrictEqual(leadTimes(leadJson), [
+    '00:00:05,020 --> 00:00:05,930',
+    '00:00:56,830 --> 00:00:58,370',
+    '00:00:58,430 --> 00:01:00,880',
+  ]);
+  // 무음 뒤 구간이 세그먼트 끝 뒤에 있거나, 무음이 2초 미만이거나, 첫 구간에 1.5초 넘게 남았으면 그대로.
+  const firstOnly = (from, to) =>
+    leadTimes(JSON.stringify({ transcription: [{ offsets: { from, to }, text: ' 저 배추 뭔지 아세요?' }] }))[0];
+  assert.strictEqual(firstOnly(1470, 5930), '00:00:05,020 --> 00:00:05,930');
+  assert.strictEqual(firstOnly(1470, 5000), '00:00:01,470 --> 00:00:02,660');
+  const longLeadVad = [
+    { start: 1470, end: 3200 },
+    { start: 5300, end: 9830 },
+  ];
+  assert.match(srtFromWhisperJson(leadJson, { vadSegments: longLeadVad }), /^1\n00:00:01,470 --> /);
+  const shortGapVad = [
+    { start: 1470, end: 2660 },
+    { start: 4500, end: 9830 },
+  ];
+  assert.match(srtFromWhisperJson(leadJson, { vadSegments: shortGapVad }), /^1\n00:00:01,470 --> /);
+  assert.strictEqual(firstCue(183460), '00:00:54,520 --> 00:00:56,270');
+}
+
+function runNaturalCueSplit() {
+  // whisper.cpp -ojf 토큰 시각(VAD로 이어 붙인 처리 타임라인)으로 세그먼트를 문장 끝과 쉼에서 나눈다. 처리 타임라인은 VAD 구간마다
+  // 소리 + 0.2초(뒤 0.1초 소리 + 0.1초 무음)라 아래 시각은 그 배치로 적었다.
+  const vadOf = (pairs) => pairs.map(([start, end]) => ({ start, end }));
+  // toks: [[text, from, to], ...] (처리 타임라인 ms). 세그먼트 글은 토큰을 이은 것.
+  const seg = (from, to, toks) => ({
+    offsets: { from, to },
+    text: toks.map((t) => t[0]).join(''),
+    tokens: [{ text: '[_BEG_]', offsets: { from: 0, to: 0 } }].concat(
+      toks.map(([text, a, b]) => ({ text, offsets: { from: a, to: b } }))
+    ),
+  });
+  // words를 [p0, p1]에 고르게 나눈 토큰
+  const spread = (words, p0, p1) =>
+    words.map((w, i) => [
+      w,
+      Math.round(p0 + (i * (p1 - p0)) / words.length),
+      Math.round(p0 + ((i + 1) * (p1 - p0)) / words.length),
+    ]);
+  const cues = (json, vad) =>
+    srtFromWhisperJson(JSON.stringify(json), { vadSegments: vad })
+      .trim()
+      .split(/\n\n/)
+      .map((block) => {
+        const [, time, ...text] = block.split('\n');
+        return { time, text: text.join('\n') };
+      });
+  const ms = (t) => {
+    const [h, m, rest] = t.split(':');
+    const [s, milli] = rest.split(',');
+    return ((+h * 60 + +m) * 60 + +s) * 1000 + +milli;
+  };
+  const duration = (c) => ms(c.time.split(' --> ')[1]) - ms(c.time.split(' --> ')[0]);
+
+  // 영어: 문장 끝에서 자르고, 무음(0.6초)에서 자른 곳은 무음 가장자리 시각. "don't"(토큰 " don" + "'t") 안에서는 자르지 않는다.
+  const enVad = vadOf([
+    [1000, 4000],
+    [4600, 9000],
+  ]);
+  const en = {
+    result: { language: 'en' },
+    transcription: [
+      seg(
+        1000,
+        9000,
+        spread([' Hello', ' there,', ' my', ' friend.'], 0, 2900).concat(
+          spread(
+            [' How', ' are', ' you', ' doing', ' today?', ' I', ' don', "'t", ' know', ' what', ' to', ' say.'],
+            3200,
+            7500
+          )
+        )
+      ),
+    ],
+  };
+  const enCues = cues(en, enVad);
+  assert.deepStrictEqual(
+    enCues.map((c) => c.text),
+    ['Hello there, my friend.', 'How are you doing today?', "I don't know what to say."]
+  );
+  assert.strictEqual(enCues[0].time, '00:00:01,000 --> 00:00:04,000');
+  assert.match(enCues[1].time, /^00:00:04,600 --> /);
+  // 같은 JSON에 언어가 없어도(띄어 쓰기 규칙) 같고, VAD 구간이 없으면 예전처럼 한 큐.
+  assert.deepStrictEqual(
+    cues({ transcription: en.transcription }, enVad).map((c) => c.text),
+    enCues.map((c) => c.text)
+  );
+  assert.strictEqual(cues(en, []).length, 1);
+
+  // 영어 긴 세그먼트(문장부호 없음, 12초): 큐마다 42자 2줄 이하, 6.5초 이하, 낱말 안에서 자르지 않고 글은 그대로.
+  const longWords = (
+    ' so what we found when we looked at the numbers was that most people in the study could not ' +
+    'remember what they had eaten for breakfast two days earlier and that surprised everyone on the team'
+  )
+    .split(/(?= )/)
+    .flatMap((w) => (w === ' could' ? [' cou', 'ld'] : [w]));
+  const longCues = cues({ result: { language: 'en' }, transcription: [seg(500, 12500, spread(longWords, 0, 12000))] }, [
+    { start: 500, end: 12500 },
+  ]);
+  assert.ok(longCues.length >= 3, longCues.length);
+  assert.strictEqual(longCues.map((c) => c.text).join(' '), longWords.join('').trim());
+  for (const c of longCues) {
+    assert.ok(wrapCuesForDisplay(`1\n${c.time}\n${c.text}\n`).trim().split('\n').length <= 4, c.text);
+    assert.ok(duration(c) <= 7000, c.time);
+    assert.ok(!/^ld\b/.test(c.text) && !/ cou$/.test(c.text), c.text);
   }
+
+  // 러시아어(띄어 쓰는 비라틴 문자): 문장부호가 없어도 0.5초 무음에서 낱말 사이로 자른다.
+  const ru = {
+    result: { language: 'ru' },
+    transcription: [
+      seg(
+        0,
+        6000,
+        spread([' Привет', ' всем', ' друзьям'], 0, 2900).concat(
+          spread([' сегодня', ' мы', ' поговорим', ' о', ' погоде'], 3200, 5400)
+        )
+      ),
+    ],
+  };
+  assert.deepStrictEqual(
+    cues(
+      ru,
+      vadOf([
+        [0, 3000],
+        [3500, 6000],
+      ])
+    ),
+    [
+      { time: '00:00:00,000 --> 00:00:03,000', text: 'Привет всем друзьям' },
+      { time: '00:00:03,500 --> 00:00:06,000', text: 'сегодня мы поговорим о погоде' },
+    ]
+  );
+
+  // 한국어: 어절 사이에서만, 큐마다 공백 빼고 30자 이하.
+  const koWords =
+    ' 오늘은 아침부터 비가 많이 와서 역까지 걸어가는 게 정말 힘들었는데 친구가 우산을 빌려줘서 다행히 늦지 않고 회사에 도착했어요'.split(
+      /(?= )/
+    );
+  const koCues = cues({ result: { language: 'ko' }, transcription: [seg(0, 8000, spread(koWords, 0, 8000))] }, [
+    { start: 0, end: 8000 },
+  ]);
+  assert.ok(koCues.length >= 2, koCues.length);
+  assert.strictEqual(koCues.map((c) => c.text).join(' '), koWords.join('').trim());
+  for (const c of koCues) assert.ok(c.text.replace(/\s/g, '').length <= 30, c.text);
+  // 한국어 첫 큐(runSrtFromWhisperJsonVadSnap과 같은 VAD): 첫 낱말 토큰은 창 시작부터 고르게 나뉜 값이라 1.19초 소리와
+  // 2.36초 무음 사이에서 자르면 '저 배추 뭔지'가 그 소리에 남는다. 첫 큐 규칙으로 무음 뒤에서 한 큐로 시작한다.
+  const leadToks = [
+    [' 저', 0, 280],
+    [' 배', 280, 560],
+    ['추', 560, 840],
+    [' 뭔', 840, 1120],
+    ['지', 1120, 1290],
+    [' 아', 1490, 1600],
+    ['세요', 1600, 1800],
+    ['?', 1800, 1900],
+  ];
+  assert.deepStrictEqual(
+    cues(
+      { result: { language: 'ko' }, transcription: [seg(1470, 5930, leadToks)] },
+      vadOf([
+        [1470, 2660],
+        [5020, 9830],
+      ])
+    ),
+    [{ time: '00:00:05,020 --> 00:00:05,930', text: '저 배추 뭔지 아세요?' }]
+  );
+
+  // 영어 강연 실측: 첫 소리(1.72초, 박수)와 강연(12.64초) 사이 10초 넘는 무음. 긴 무음 확인이 시작을 12.64초로 옮기면 받아쓰기 첫
+  // 세그먼트는 그 앞 구간을 쓰지 않고 나눈다(쓰면 고르게 나뉜 첫 토큰 'So in'이 1.72초 소리에 남는다).
+  const talkVad = vadOf([
+    [1720, 2340],
+    [12640, 13860],
+    [15360, 16840],
+    [16890, 19140],
+  ]);
+  const talk = {
+    result: { language: 'en' },
+    transcription: [
+      seg(16520 - 14800, 16520, [
+        [' So', 0, 260],
+        [' in', 260, 520],
+        [' college', 520, 1430],
+        [',', 1430, 1550],
+        [' I', 1670, 1780],
+        [' was', 1780, 1960],
+        [' a', 1960, 2110],
+        [' government', 2360, 2950],
+        [' major', 2950, 3400],
+        [',', 3400, 3400],
+      ]),
+    ],
+  };
+  const talkCues = srtFromWhisperJson(JSON.stringify(talk), {
+    vadSegments: talkVad,
+    longGapStarts: new Map([[0, 12640]]),
+  });
+  assert.match(talkCues, /^1\n00:00:12,640 --> 00:00:13,860\nSo in college, I was a\n\n2\n00:00:15,360 --> /);
+
+  // 일본어: 글자 단위 토큰이어도 한자 연속(東京駅) 안에서는 자르지 않고, 큐마다 32자 이하, 。에서 자른다.
+  const jaText = '今日は東京駅で友達と会って、それから一緒に美味しいラーメンを食べに行きました。明日も早いです。';
+  const jaCues = cues({ result: { language: 'ja' }, transcription: [seg(0, 9000, spread([...jaText], 0, 9000))] }, [
+    { start: 0, end: 9000 },
+  ]);
+  assert.strictEqual(jaCues.map((c) => c.text).join(''), jaText);
+  assert.strictEqual(jaCues[jaCues.length - 1].text, '明日も早いです。');
+  for (const c of jaCues) {
+    assert.ok(c.text.length <= 32, c.text);
+    assert.ok(!/^(駅|京)/.test(c.text), c.text);
+  }
+  // 중국어: 。에서 자르고 낱말(北京) 안에서는 자르지 않는다.
+  const zhText = '我们今天下午一起去北京看看朋友。然后晚上在饭店吃饭吧';
+  const zhCues = cues({ result: { language: 'zh' }, transcription: [seg(0, 5000, spread([...zhText], 0, 5000))] }, [
+    { start: 0, end: 5000 },
+  ]);
+  assert.deepStrictEqual(
+    zhCues.map((c) => c.text),
+    ['我们今天下午一起去北京看看朋友。', '然后晚上在饭店吃饭吧']
+  );
+
+  // 토큰을 이은 글이 세그먼트 글과 다르면(깨진 글자) 그 세그먼트는 예전처럼 한 큐.
+  const broken = seg(
+    1000,
+    9000,
+    en.transcription[0].tokens.slice(1).map((t) => [t.text, t.offsets.from, t.offsets.to])
+  );
+  broken.tokens[3].text = ' th�';
+  const plain = { result: { language: 'en' }, transcription: [{ offsets: broken.offsets, text: broken.text }] };
+  assert.deepStrictEqual(cues({ result: { language: 'en' }, transcription: [broken] }, enVad), cues(plain, enVad));
+
+  // 일본어: 。과 」, ？와 ！가 따로 온 토큰이고 그 사이에 긴 무음이 있어도 큐를 」나 ！로 시작하지 않는다.
+  const gapVad = vadOf([
+    [0, 1000],
+    [2000, 4000],
+  ]);
+  for (const toks of [
+    [
+      ['「そうです', 0, 800],
+      ['。', 800, 1000],
+      ['」', 1200, 1300],
+      ['と', 1300, 1500],
+      ['言った', 1500, 2200],
+    ],
+    [
+      ['えっ', 0, 800],
+      ['？', 800, 1000],
+      ['！', 1200, 1300],
+      ['本当', 1300, 1800],
+      ['？', 1800, 2200],
+    ],
+  ]) {
+    const closerCues = cues({ result: { language: 'ja' }, transcription: [seg(0, 4000, toks)] }, gapVad);
+    assert.strictEqual(closerCues.map((c) => c.text).join(''), toks.map((t) => t[0]).join(''));
+    for (const c of closerCues) assert.ok(!/^[」』）！？。、]/u.test(c.text), c.text);
+  }
+  assert.deepStrictEqual(
+    cues(
+      {
+        result: { language: 'ja' },
+        transcription: [
+          seg(0, 4000, [
+            ['えっ', 0, 800],
+            ['？', 800, 1000],
+            ['！', 1200, 1300],
+            ['本当', 1300, 1800],
+            ['？', 1800, 2200],
+          ]),
+        ],
+      },
+      gapVad
+    ).map((c) => c.text),
+    ['えっ？！', '本当？']
+  );
+
+  // 낱말 경계가 없는 긴 조각(URL, 토큰 여럿) 뒤의 긴 문장도 나눈다.
+  const urlToks = [' https://example.com/', 'a'.repeat(45), 'a'.repeat(45) + '.'];
+  const url = urlToks.join('').trim();
+  const urlCues = cues(
+    {
+      result: { language: 'en' },
+      transcription: [seg(0, 14000, spread(urlToks, 0, 2000).concat(spread(longWords, 2000, 14000)))],
+    },
+    [{ start: 0, end: 14000 }]
+  );
+  assert.strictEqual(urlCues[0].text, url);
+  assert.ok(urlCues.length >= 3, urlCues.length);
+  assert.strictEqual(urlCues.map((c) => c.text).join(' '), url + longWords.join(''));
+  for (const c of urlCues.slice(1))
+    assert.ok(wrapCuesForDisplay(`1\n${c.time}\n${c.text}\n`).trim().split('\n').length <= 4, c.text);
+
+  // 숫자 자릿수 묶음('3 500 000', NBSP, U+202F) 안에서는 자르지 않는다. 가운데가 숫자 안이라 예전에는 '3 500 / 000'으로 잘랐다.
+  for (const sep of [' ', '\u00a0', '\u202f']) {
+    const numWords = (
+      ' мы потратили на этот проект в прошлом году около' +
+      ` 3${sep}500${sep}000 рублей на оборудование для нашей лаборатории здесь`
+    ).split(/(?=[ \u00a0\u202f])/);
+    const numCues = cues({ result: { language: 'ru' }, transcription: [seg(0, 10000, spread(numWords, 0, 10000))] }, [
+      { start: 0, end: 10000 },
+    ]);
+    assert.deepStrictEqual(
+      numCues.map((c) => c.text),
+      [
+        `мы потратили на этот проект в прошлом году около 3${sep}500${sep}000`,
+        'рублей на оборудование для нашей лаборатории здесь',
+      ]
+    );
+  }
+  console.log('[NaturalCueSplit] en/ru/ko/ja/zh cues cut at sentence ends and pauses, never inside a word (ok)');
+}
+
+function runTrailingPeriods() {
+  const srt = (...texts) =>
+    texts.map((t, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\n${t}`).join('\n\n') + '\n';
+  // 큐 각 줄 끝의 '.'/'。'/'．' 하나만 뺀다. '...', '…', '?', '!', 줄 안의 마침표, 숫자 뒤 마침표는 그대로.
+  const before = srt(
+    '진짜 살짝 떨려요.',
+    '오고 있는데...',
+    '정말?',
+    '1.5배 빨라요. 그렇죠.',
+    '- 네.\n- 알겠어요.',
+    '그래…',
+    'はい。',
+    '你好。 ',
+    '終わり．',
+    '버전 3.'
+  );
+  const after = srt(
+    '진짜 살짝 떨려요',
+    '오고 있는데...',
+    '정말?',
+    '1.5배 빨라요. 그렇죠',
+    '- 네\n- 알겠어요',
+    '그래…',
+    'はい',
+    '你好',
+    '終わり',
+    '버전 3.'
+  );
+  for (const language of ['ko', 'ja', 'zh', 'KO']) assert.strictEqual(removeTrailingPeriods(before, language), after);
+  assert.strictEqual(removeTrailingPeriods(before.replace(/\n/g, '\r\n'), 'ko'), after);
+  // 다른 언어와 언어를 모를 때는 그대로. 뺄 것이 없으면 원본 문자열 그대로. 마침표만 있는 큐는 남긴다.
+  for (const language of ['en', 'pl', 'auto', null, undefined])
+    assert.strictEqual(removeTrailingPeriods(before, language), before);
+  const clean = srt('정말?', '네').replace(/\n/g, '\r\n');
+  assert.strictEqual(removeTrailingPeriods(clean, 'ko'), clean);
+  assert.strictEqual(removeTrailingPeriods(srt('.'), 'ko'), srt('.'));
+  // 받아쓰기는 받아쓴 언어(자동이면 감지한 언어)로, 번역은 번역 대상 언어로 부른다.
+  const ipc = fs.readFileSync(path.join(__dirname, '../src/main/ipc/transcription.js'), 'utf8');
+  assert.match(
+    ipc,
+    /content = removeTrailingPeriods\(content, transcriptLang\);\n\s+content = wrapCuesForDisplay\(content\)/
+  );
+  const translatorSource = fs.readFileSync(path.join(__dirname, '../src/main/services/translator.js'), 'utf8');
+  assert.match(translatorSource, /wrapCuesForDisplay\(removeTrailingPeriods\(translatedContent, targetLang\)\)/);
+  console.log('[TrailingPeriods] ko/ja/zh cues lose one trailing period; ellipses, ?, !, other languages kept (ok)');
+}
+
+async function runLongGapCheck() {
+  // 긴 무음 확인은 그런 큐가 있을 때만 whisper를 더 돌리고, 실패·중지·상한이면 옮기지 않으며 클립을 남기지 않는다.
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-gap-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const {
+      applyTokenTightTiming,
+      longGapChecker,
+      clipLanguage,
+      processSegment,
+      setMainWindow,
+      stop,
+      resetStop,
+    } = require(servicePath);
+    const sent = [];
+    setMainWindow({
+      isDestroyed: () => false,
+      webContents: { isDestroyed: () => false, send: (channel, payload) => sent.push([channel, payload]) },
+    });
+    const logLines = () => sent.filter(([channel]) => channel === 'output-update').map(([, line]) => line);
+    const log = [
+      'VAD segment 0: start = 1.00, end = 1.50',
+      'VAD segment 1: start = 13.00, end = 15.00',
+      'VAD segment 2: start = 16.00, end = 17.00',
+    ].join('\n');
+    const run = async (segments, check) => {
+      const base = path.join(root, 'out');
+      fs.writeFileSync(base + '.json', JSON.stringify({ transcription: segments }));
+      fs.writeFileSync(base + '.srt', '');
+      await applyTokenTightTiming(base, base + '.srt', log, check);
+      return fs.readFileSync(base + '.srt', 'utf8');
+    };
+    const gapCue = { offsets: { from: 1000, to: 15000 }, text: 'こんにちは' };
+    const plainCue = { offsets: { from: 16000, to: 17000 }, text: 'はい' };
+    let calls = 0;
+    // 긴 무음을 건너는 큐가 없으면 확인을 부르지 않는다(추가 whisper 0회).
+    const plain = await run([plainCue], () => calls++);
+    assert.strictEqual(calls, 0);
+    assert.ok(plain.includes('00:00:16,000 --> '), plain);
+    // 확인 결과대로 옮기고, 확인이 실패하면 그대로 둔다.
+    const moved = await run([gapCue, plainCue], async (cues) => {
+      calls++;
+      assert.deepStrictEqual(
+        cues.map((c) => [c.index, c.groups.length]),
+        [[0, 2]]
+      );
+      return new Map([[0, 13000]]);
+    });
+    assert.strictEqual(calls, 1);
+    assert.ok(moved.startsWith('1\n00:00:13,000 --> '), moved);
+    const failed = await run([gapCue], async () => {
+      throw new Error('boom');
+    });
+    assert.ok(failed.startsWith('1\n00:00:01,000 --> '), failed);
+
+    // 실제 ffmpeg로 묶음을 잘라 받아쓰기(가짜)에 넘긴다. 20초 무음 WAV.
+    const wav = path.join(root, 'a.wav');
+    const header = Buffer.alloc(44);
+    const dataBytes = 16000 * 2 * 20;
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + dataBytes, 4);
+    header.write('WAVEfmt ', 8);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(16000, 24);
+    header.writeUInt32LE(32000, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(dataBytes, 40);
+    fs.writeFileSync(wav, Buffer.concat([header, Buffer.alloc(dataBytes)]));
+    const cue = {
+      index: 3,
+      text: 'こんにちは',
+      groups: [
+        { start: 1000, end: 1500 },
+        { start: 13000, end: 17000 },
+      ],
+    };
+    const heardSecs = [];
+    const srtOf = (text) => `1\n00:00:00,000 --> 00:00:01,000\n${text}\n`;
+    const fake = (texts) => async (clip) => {
+      heardSecs.push((fs.statSync(clip).size - 44) / 32000);
+      return srtOf(texts.shift());
+    };
+    sent.length = 0;
+    let starts = await longGapChecker(fake(['えっと', 'こんにちは']))(wav, [cue]);
+    assert.deepStrictEqual([...starts], [[3, 13000]]);
+    // 사용자 로그에는 시작 한 줄과 결과 한 줄만 남는다.
+    assert.deepStrictEqual(logLines(), [
+      '긴 무음을 건너는 1줄 확인 중…\n',
+      '긴 무음을 건너는 줄 확인 완료: 1줄 시작을 옮김 (1/1줄 확인)\n',
+    ]);
+    // 앞뒤 0.3초 여유: 0.5+0.6초, 4+0.6초
+    assert.deepStrictEqual(
+      heardSecs.map((s) => Math.round(s * 10) / 10),
+      [1.1, 4.6]
+    );
+    starts = await longGapChecker(fake(['こんにちは', '']))(wav, [cue]);
+    assert.strictEqual(starts.size, 0);
+    // 확인 클립의 언어: whisper JSON의 result.language가 확인기를 거쳐 클립 받아쓰기까지 간다. 읽지 못하면 null(오늘과 같음).
+    const languageSeenByCheck = async (result) => {
+      const base = path.join(root, 'lang');
+      fs.writeFileSync(base + '.json', JSON.stringify({ result, transcription: [gapCue, plainCue] }));
+      fs.writeFileSync(base + '.srt', '');
+      let seen = 'not called';
+      await applyTokenTightTiming(base, base + '.srt', log, async (_cues, language) => {
+        seen = language;
+        return new Map();
+      });
+      return seen;
+    };
+    assert.strictEqual(await languageSeenByCheck({ language: 'ja' }), 'ja');
+    assert.strictEqual(await languageSeenByCheck({ language: 'auto' }), null);
+    assert.strictEqual(await languageSeenByCheck({ language: '--model' }), null);
+    assert.strictEqual(await languageSeenByCheck({}), null);
+    assert.strictEqual(await languageSeenByCheck(undefined), null);
+    const clipLanguages = [];
+    await longGapChecker(async (_clip, _timeoutMs, language) => {
+      clipLanguages.push(language);
+      return srtOf('こんにちは');
+    })(wav, [cue], 'ja');
+    assert.deepStrictEqual(clipLanguages, ['ja', 'ja']);
+    // 사용자가 자동 감지면 감지한 언어, 언어를 직접 골랐으면 그 언어, 감지한 언어를 모르면 사용자 선택 그대로.
+    assert.strictEqual(clipLanguage('auto', 'ja'), 'ja');
+    assert.strictEqual(clipLanguage(undefined, 'en'), 'en');
+    assert.strictEqual(clipLanguage('ko', 'ja'), 'ko');
+    assert.strictEqual(clipLanguage('auto', null), 'auto');
+    // 받아쓰기 중 중지: 옮기지 않고 남은 큐도 건너뛴다.
+    let clipCalls = 0;
+    const stopping = longGapChecker(async () => {
+      clipCalls++;
+      stop();
+      throw new Error('Stopped by user');
+    });
+    starts = await stopping(wav, [cue, { ...cue, index: 4 }]);
+    resetStop();
+    assert.strictEqual(starts.size, 0);
+    assert.strictEqual(clipCalls, 1);
+    // 파일 하나에 클립 60개까지: 2개씩 30큐 뒤의 큐는 확인하지 않는다.
+    clipCalls = 0;
+    const capped = longGapChecker(async () => {
+      clipCalls++;
+      return srtOf(clipCalls % 2 ? '' : 'こんにちは');
+    });
+    starts = await capped(
+      wav,
+      Array.from({ length: 31 }, (_, i) => ({ ...cue, index: i }))
+    );
+    assert.strictEqual(clipCalls, 60);
+    assert.strictEqual(starts.size, 30);
+    assert.strictEqual((await capped(wav, [cue])).size, 0);
+    // 확인에 쓴 시간이 파일 하나에 10분을 넘으면 남은 큐는 확인하지 않는다(본 받아쓰기 시간은 세지 않는다).
+    const realNow = Date.now;
+    let clock = realNow();
+    Date.now = () => clock;
+    try {
+      clipCalls = 0;
+      const slow = longGapChecker(async () => {
+        clipCalls++;
+        clock += 6 * 60 * 1000;
+        return srtOf('こんにちは');
+      });
+      clock += 60 * 60 * 1000;
+      starts = await slow(wav, [cue, { ...cue, index: 4 }]);
+      assert.deepStrictEqual([clipCalls, starts.size], [2, 0]);
+      assert.strictEqual((await slow(wav, [cue])).size, 0);
+      assert.strictEqual(clipCalls, 2);
+      // 클립 하나의 시간 제한은 남은 확인 시간과 2분 중 짧은 쪽이다.
+      const timeouts = [];
+      const budget = longGapChecker(async (_clip, timeoutMs) => {
+        timeouts.push(timeoutMs);
+        clock += 9 * 60 * 1000;
+        return srtOf('');
+      });
+      await budget(wav, [cue]);
+      assert.deepStrictEqual(timeouts, [2 * 60 * 1000, 60 * 1000]);
+    } finally {
+      Date.now = realNow;
+    }
+    // 클립 받아쓰기(quiet)는 whisper stdout/stderr를 사용자 로그로 보내지 않는다. 본 받아쓰기는 그대로 보낸다.
+    if (process.platform !== 'win32') {
+      const exe = path.join(root, 'whisper-cli');
+      fs.writeFileSync(
+        exe,
+        [
+          '#!/bin/sh',
+          'while [ $# -gt 0 ]; do [ "$1" = "-of" ] && of="$2"; shift; done',
+          'echo "[00:00:00.000 --> 00:00:01.000]  clip text"',
+          'echo "whisper_init_from_file: loading model" >&2',
+          'printf "1\\n00:00:00,000 --> 00:00:01,000\\nclip text\\n" > "$of.srt"',
+          ': > "$of.extra"',
+        ].join('\n'),
+        { mode: 0o755 }
+      );
+      const segment = (options) =>
+        processSegment(wav, '/model.bin', 'cpu', 'ja', root, exe, null, null, { outputDir: root, ...options });
+      sent.length = 0;
+      assert.match(await segment({ quiet: true }), /clip text/);
+      assert.deepStrictEqual(logLines(), []);
+      assert.match(await segment(), /clip text/);
+      assert.ok(
+        logLines().some((line) => line.includes('clip text')),
+        logLines().join('')
+      );
+      assert.ok(
+        logLines().some((line) => line.includes('loading model')),
+        logLines().join('')
+      );
+      // 클립 결과는 outputDir(gapcheck_ 폴더)에 생긴다. 멈춘 클립은 timeoutMs에 끊긴다.
+      const clipDir = fs.mkdtempSync(path.join(root, 'gapcheck_'));
+      await segment({ quiet: true, outputDir: clipDir });
+      assert.ok(
+        fs.readdirSync(clipDir).some((n) => /^segment_out_\d+\.extra$/.test(n)),
+        fs.readdirSync(clipDir).join()
+      );
+      fs.writeFileSync(exe, '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+      const before = Date.now();
+      await assert.rejects(segment({ quiet: true, timeoutMs: 200, outputDir: clipDir }), /Segment processing failed/);
+      assert.ok(Date.now() - before < 10000);
+    }
+    // 클립 임시 폴더는 남지 않는다.
+    assert.deepStrictEqual(
+      fs.readdirSync(path.join(__dirname, '..', 'temp')).filter((n) => n.startsWith('gapcheck_')),
+      []
+    );
+    console.log('[LongGapCheck] long-silence cues checked by clip, kept on failure/stop/limit (ok)');
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runMissedSpeechCheck() {
+  // 두 번째 VAD(v6.2.0)가 말이라고 하고 본 VAD(v5.1.2)는 뺀 구간 중 기준 길이 이상만.
+  const v5 = [
+    { start: 62840, end: 65280 },
+    { start: 65660, end: 73540 },
+    { start: 74300, end: 74790 },
+    { start: 82460, end: 83680 },
+  ];
+  const v6 = [
+    { start: 61920, end: 73540 },
+    { start: 73540, end: 82460 },
+    { start: 84060, end: 84920 },
+  ];
+  // 61.92~62.84(0.92초), 65.28~65.66, 73.54~74.30, 84.06~84.92는 짧아서 빠지고 손마이크 소개 74.79~82.46만 남는다.
+  assert.deepStrictEqual(missedSpeechStretches(v5, v6), [{ start: 74790, end: 82460 }]);
+  assert.deepStrictEqual(missedSpeechStretches(v5, []), []);
+  assert.deepStrictEqual(missedSpeechStretches([], [{ start: 0, end: 1500 }]), [{ start: 0, end: 1500 }]);
+
+  // 되찾은 큐 거르기: 지어낸 대표 문구, 반복 루프, 이미 근처 큐에 있는 글.
+  assert.strictEqual(isUnreliableRecoveredText('다음 영상에서 만나요.'), true);
+  assert.strictEqual(isUnreliableRecoveredText('ご視聴ありがとうございました'), true);
+  assert.strictEqual(isUnreliableRecoveredText('어..어..어..어..어..어..'), true);
+  assert.strictEqual(isUnreliableRecoveredText(' . '), true);
+  assert.strictEqual(isUnreliableRecoveredText('마이크 좀 바꿔 볼게요.', '자 마이크 좀 바꿔 볼게요'), true);
+  assert.strictEqual(isUnreliableRecoveredText('자 오늘의 게스트 세 분 모셨습니다.', '마이크 좀 바꿔 볼게요'), false);
+  assert.strictEqual(isUnreliableRecoveredText('네 네 네'), false);
+
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-missed-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const {
+      applyTokenTightTiming,
+      writeCompactWav,
+      compactRangeToSource,
+      missedSpeechChecker,
+      startSecondVadDuring,
+    } = require(servicePath);
+
+    // 구간만 잘라 사이에 무음을 두고 이어 붙이고, 그 시각을 원래 시각으로 되돌린다. 표본 값 = 표본 번호(16비트).
+    const seconds = 3;
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + seconds * 32000, 4);
+    header.write('WAVEfmt ', 8);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(16000, 24);
+    header.writeUInt32LE(32000, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(seconds * 32000, 40);
+    const samples = Buffer.alloc(seconds * 32000);
+    for (let i = 0; i < seconds * 16000; i++) samples.writeInt16LE(i % 32768, i * 2);
+    const src = path.join(root, 'src.wav');
+    const dst = path.join(root, 'dst.wav');
+    fs.writeFileSync(src, Buffer.concat([header, samples]));
+    const pieces = writeCompactWav(
+      src,
+      dst,
+      [
+        { start: -200, end: 500 },
+        { start: 2000, end: 3500 },
+      ],
+      500
+    );
+    assert.deepStrictEqual(pieces, [
+      { at: 500, start: 0, len: 500 },
+      { at: 1500, start: 2000, len: 1000 },
+    ]);
+    const out = fs.readFileSync(dst);
+    assert.strictEqual(out.length, 44 + (500 + 500 + 500 + 1000 + 500) * 32);
+    assert.strictEqual(out.readUInt32LE(4), out.length - 8);
+    assert.strictEqual(out.readUInt32LE(40), out.length - 44);
+    assert.strictEqual(out.readInt16LE(44 + 8000 * 2 - 2), 0); // 앞 무음
+    assert.strictEqual(out.readInt16LE(44 + 8000 * 2 + 10), 5); // 첫 구간 6번째 표본
+    assert.strictEqual(out.readInt16LE(44 + 24000 * 2), 32000); // 둘째 구간 첫 표본 = 원래 2.0초
+    assert.deepStrictEqual(compactRangeToSource(600, 900, pieces), [100, 400]);
+    // 사이 무음에서 시작해 다음 구간에서 끝나면 다음 구간 처음부터.
+    assert.deepStrictEqual(compactRangeToSource(800, 2000, pieces), [2000, 2500]);
+    // 끝이 사이 무음이면 앞 구간 끝으로.
+    assert.deepStrictEqual(compactRangeToSource(600, 1200, pieces), [100, 500]);
+    // 앞 구간에 더 많이 걸치고 다음 구간에 조금 넘어가면 앞 구간 것(앞 구간 끝까지).
+    assert.deepStrictEqual(compactRangeToSource(700, 1600, pieces), [200, 500]);
+    assert.throws(() => writeCompactWav(path.join(root, 'missing.wav'), dst, [], 500));
+
+    // 본 받아쓰기 중에 미리 시작한 두 번째 VAD(Promise)로 구간을 고르고, 이어 붙인 WAV를 한 번만 받아쓴다.
+    // 0.5~2.6초가 빠진 구간(앞뒤 1초를 붙이면 파일 전체 0~3초, 이어 붙인 WAV의 0.5초부터).
+    const calls = [];
+    const check = missedSpeechChecker(async (compact, _timeoutMs, language) => {
+      calls.push({ exists: fs.existsSync(compact), language });
+      return [
+        '1\n00:00:01,600 --> 00:00:02,600\n오늘의 게스트 세 분 모셨습니다\n',
+        '2\n00:00:02,700 --> 00:00:03,000\n다음 영상에서 만나요.\n',
+      ].join('\n');
+    });
+    const main = [{ start: 0, end: 500 }];
+    assert.deepStrictEqual(await check(src, main, '', 'ko', Promise.resolve([{ start: 0, end: 2600 }])), [
+      { startMs: 1100, endMs: 2100, text: '오늘의 게스트 세 분 모셨습니다' },
+    ]);
+    assert.deepStrictEqual(calls, [{ exists: true, language: 'ko' }]);
+    assert.deepStrictEqual(await check(src, main, '', 'ko', Promise.resolve([])), []);
+    assert.strictEqual(calls.length, 1);
+
+    // 미리 시작한 두 번째 VAD가 죽었으면(파일 하나 경로의 forceMemoryCleanup) 한 번 더 돌려서 되찾는다.
+    const reruns = [];
+    const retryCheck = missedSpeechChecker(
+      async () => '1\n00:00:01,600 --> 00:00:02,600\n오늘의 게스트 세 분 모셨습니다\n',
+      async (wavPath) => {
+        reruns.push(wavPath);
+        return [{ start: 0, end: 2600 }];
+      }
+    );
+    assert.deepStrictEqual(
+      await retryCheck(src, main, '', 'ko', Promise.reject(new Error('second VAD failed (code null)'))),
+      [{ startMs: 1100, endMs: 2100, text: '오늘의 게스트 세 분 모셨습니다' }]
+    );
+    assert.deepStrictEqual(reruns, [src]);
+
+    // whisper.cpp가 자기 VAD를 끝냈다고 쓰면 한 번만 시작한다.
+    const early = startSecondVadDuring(path.join(root, 'missing.wav'));
+    early('whisper_full_with_state: progress = 10%');
+    assert.strictEqual(early.result, null);
+    early('whisper_vad: Reduced audio from 48000 to 8000 samples (83.3% reduction)');
+    const started = early.result;
+    assert.ok(started instanceof Promise);
+    early('whisper_vad: Reduced audio from 48000 to 8000 samples (83.3% reduction)');
+    assert.strictEqual(early.result, started);
+    await started.catch(() => {});
+
+    // 받아쓰기 뒤 recoverMissed(본 VAD 구간, 지금 SRT, 언어)를 부르고 되찾은 큐를 시간순으로 끼운다.
+    const json = JSON.stringify({
+      result: { language: 'ko' },
+      transcription: [
+        { offsets: { from: 62840, to: 65280 }, text: '오고 있습니다' },
+        { offsets: { from: 82460, to: 83680 }, text: '마이크 좀 바꿔 볼게요' },
+      ],
+    });
+    const log = v5.map((v, i) => `VAD segment ${i}: start = ${v.start / 1000}, end = ${v.end / 1000}`).join('\n');
+    const base = path.join(root, 'out');
+    const run = async (recoverMissed) => {
+      fs.writeFileSync(base + '.json', json);
+      fs.writeFileSync(base + '.srt', '');
+      await applyTokenTightTiming(base, base + '.srt', log, null, null, recoverMissed);
+      return fs.readFileSync(base + '.srt', 'utf8');
+    };
+    const untouched = await run(null);
+    let seen = null;
+    const recovered = await run(async (vad, srt, language) => {
+      seen = { vad, srt, language };
+      return [{ startMs: 76780, endMs: 78510, text: '오늘의 게스트 세 분 모셨습니다' }];
+    });
+    assert.deepStrictEqual(seen, { vad: v5, srt: untouched, language: 'ko' });
+    assert.deepStrictEqual(
+      recovered
+        .trim()
+        .split('\n\n')
+        .map((block) => block.split('\n')[2]),
+      ['오고 있습니다', '오늘의 게스트 세 분 모셨습니다', '마이크 좀 바꿔 볼게요']
+    );
+    assert.strictEqual(
+      await run(async () => {
+        throw new Error('boom');
+      }),
+      untouched
+    );
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runSkippedSpeechCheck() {
+  // whisper가 건너뛴 말(세그먼트 사이에 VAD 말이 3초 넘게 남은 곳)만 다시 받아쓰고, 원래 큐는 그대로 둔 채 시간순으로 끼운다.
+  const seg = (from, to, text = 'はい') => ({ offsets: { from, to }, text });
+  const json = (segments) => JSON.stringify({ transcription: segments });
+  // 30분 조각 하나: 22.35초에서 119.72초로 건너뛰었고 그 사이 VAD 말이 23초 있었다.
+  const vad = [
+    { start: 19160, end: 23840 },
+    { start: 30910, end: 33730 },
+    { start: 47710, end: 49220 },
+    { start: 104920, end: 107140 },
+    { start: 119200, end: 121030 },
+  ];
+  const heard = [seg(18190, 22350), seg(119720, 121030)];
+  assert.deepStrictEqual(skippedSpeech(json(heard), vad), [
+    { start: 22350, end: 119720, speech: 1490 + 2820 + 1510 + 2220 + 520 },
+  ]);
+  // 세그먼트가 걸친 말(길게 늘어난 세그먼트 포함)과 3초에 못 미치는 말은 대상이 아니다.
+  assert.deepStrictEqual(skippedSpeech(json([seg(18190, 121030)]), vad), []);
+  assert.deepStrictEqual(skippedSpeech(json([seg(18190, 22350), seg(31000, 121030)]), vad), []);
+  // 첫 세그먼트 앞과 마지막 세그먼트 뒤도 본다. 글 없는 세그먼트는 받아쓴 것으로 치지 않는다.
+  assert.deepStrictEqual(skippedSpeech(json([seg(104920, 107140), seg(107140, 121030, ' ')]), vad), [
+    { start: 19160, end: 49220, speech: 4680 + 2820 + 1510 },
+  ]);
+  assert.deepStrictEqual(skippedSpeech(json([seg(0, 30000)]), vad), [
+    { start: 30910, end: 121030, speech: 2820 + 1510 + 2220 + 1830 },
+  ]);
+  // 세그먼트가 하나도 없거나(음악·무음 파일) VAD를 안 썼으면 다시 받아쓰지 않는다.
+  assert.deepStrictEqual(skippedSpeech(json([]), vad), []);
+  assert.deepStrictEqual(skippedSpeech(json(heard), []), []);
+  assert.deepStrictEqual(skippedSpeech('not json', vad), []);
+
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-skipped-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const { applyTokenTightTiming, skippedSpeechChecker, setMainWindow, stop, resetStop } = require(servicePath);
+    const sent = [];
+    setMainWindow({
+      isDestroyed: () => false,
+      webContents: { isDestroyed: () => false, send: (channel, payload) => sent.push([channel, payload]) },
+    });
+    const logLines = () => sent.filter(([channel]) => channel === 'output-update').map(([, line]) => line);
+    const log = vad.map((v, i) => `VAD segment ${i}: start = ${v.start / 1000}, end = ${v.end / 1000}`).join('\n');
+    const run = async (segments, recover) => {
+      const base = path.join(root, 'out');
+      fs.writeFileSync(base + '.json', json(segments));
+      fs.writeFileSync(base + '.srt', '');
+      await applyTokenTightTiming(base, base + '.srt', log, null, recover);
+      return fs.readFileSync(base + '.srt', 'utf8');
+    };
+    const spoken = [seg(18190, 22350, '大丈夫ですか?'), seg(119720, 121030, '感じですかね。')];
+    // 건너뛴 곳이 없으면 부르지 않는다(추가 whisper 0회).
+    let calls = 0;
+    const whole = await run([seg(18190, 121030)], () => calls++);
+    assert.strictEqual(calls, 0);
+    const untouched = await run(spoken, null);
+    assert.strictEqual(untouched.split('\n\n').length, 2);
+    // 되찾은 큐는 시간순으로 끼우고 번호를 다시 매긴다. 원래 큐의 시각과 글은 그대로다.
+    const recovered = await run(spoken, async (gaps) => {
+      calls++;
+      assert.deepStrictEqual(gaps, [{ start: 22350, end: 119720, speech: 8560 }]);
+      return [
+        { startMs: 47710, endMs: 49220, text: 'じゃあ拭いていきますね' },
+        { startMs: 119300, endMs: 119720, text: '感じですかね' }, // 1.5초 안에서 시작하는 원래 큐와 같은 글 → 버린다
+        { startMs: 30910, endMs: 33730, text: '上、擦れて抜けちゃった' },
+        { startMs: 118000, endMs: 121000, text: 'こんな' }, // 끝이 다음 큐 시작을 넘지 않는다
+        { startMs: 21000, endMs: 24000, text: '大丈夫ですよね' }, // 시작이 앞 큐 끝보다 이르지 않다
+      ];
+    });
+    assert.strictEqual(calls, 1);
+    const original = untouched
+      .trim()
+      .split('\n\n')
+      .map((block) => block.split('\n').slice(1).join('\n'));
+    assert.deepStrictEqual(
+      recovered
+        .trim()
+        .split('\n\n')
+        .map((block) => block.split('\n')),
+      [
+        ['1', ...original[0].split('\n')],
+        ['2', '00:00:21,610 --> 00:00:24,000', '大丈夫ですよね'],
+        ['3', '00:00:30,910 --> 00:00:33,730', '上、擦れて抜けちゃった'],
+        ['4', '00:00:47,710 --> 00:00:49,220', 'じゃあ拭いていきますね'],
+        ['5', '00:01:58,000 --> 00:01:59,720', 'こんな'],
+        ['6', ...original[1].split('\n')],
+      ]
+    );
+    assert.ok(recovered.endsWith('\n') && !recovered.endsWith('\n\n'), JSON.stringify(recovered.slice(-20)));
+    // 다시 받아쓰기가 실패하거나 아무것도 못 찾으면 원래 SRT 그대로다.
+    assert.strictEqual(
+      await run(spoken, async () => {
+        throw new Error('boom');
+      }),
+      untouched
+    );
+    assert.strictEqual(await run(spoken, async () => []), untouched);
+    assert.ok(whole.startsWith('1\n'), whole);
+
+    // 실제 ffmpeg로 구간을 잘라 받아쓰기(가짜)에 넘긴다. 20초 무음 WAV.
+    const wav = path.join(root, 'a.wav');
+    const header = Buffer.alloc(44);
+    const dataBytes = 16000 * 2 * 20;
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + dataBytes, 4);
+    header.write('WAVEfmt ', 8);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(16000, 24);
+    header.writeUInt32LE(32000, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(dataBytes, 40);
+    fs.writeFileSync(wav, Buffer.concat([header, Buffer.alloc(dataBytes)]));
+    const gap = { start: 5000, end: 12000, speech: 4000 };
+    const clipSrt = [
+      '1\n00:00:00,000 --> 00:00:00,200\n앞 여유\n', // 4.7~4.9초: 구간 앞
+      '2\n00:00:00,100 --> 00:00:01,000\n걸친 줄\n', // 4.8~5.7초 → 5.0초부터
+      '3\n00:00:01,000 --> 00:00:02,000\n되찾은 줄\n', // 5.7~6.7초
+      '4\n00:00:07,400 --> 00:00:07,600\n뒤 여유\n', // 12.1~12.3초: 구간 뒤
+    ].join('\n');
+    const clipSecs = [];
+    sent.length = 0;
+    let cues = await skippedSpeechChecker(async (clip, timeoutMs) => {
+      clipSecs.push((fs.statSync(clip).size - 44) / 32000);
+      assert.strictEqual(timeoutMs, 5 * 60 * 1000);
+      return clipSrt;
+    })(wav, [gap]);
+    assert.deepStrictEqual(cues, [
+      { startMs: 5000, endMs: 5700, text: '걸친 줄' },
+      { startMs: 5700, endMs: 6700, text: '되찾은 줄' },
+    ]);
+    // 앞뒤 0.3초 여유: 7+0.6초
+    assert.deepStrictEqual(
+      clipSecs.map((s) => Math.round(s * 10) / 10),
+      [7.6]
+    );
+    // 사용자 로그에는 시작 한 줄과 결과 한 줄만 남는다.
+    assert.deepStrictEqual(logLines(), [
+      '받아쓰기에서 빠진 말 1곳 다시 받아쓰는 중…\n',
+      '빠진 말 다시 받아쓰기 완료: 2줄 되찾음 (1/1곳 확인)\n',
+    ]);
+    // 다시 받아쓰는 클립에는 본 받아쓰기가 감지한 언어를 넘긴다(없으면 null).
+    const clipLanguages = [];
+    const recordLanguage = async (_clip, _timeoutMs, language) => {
+      clipLanguages.push(language);
+      return clipSrt;
+    };
+    await skippedSpeechChecker(recordLanguage)(wav, [gap], 'ja');
+    await skippedSpeechChecker(recordLanguage)(wav, [gap]);
+    assert.deepStrictEqual(clipLanguages, ['ja', null]);
+    const base = path.join(root, 'lang');
+    fs.writeFileSync(base + '.json', JSON.stringify({ result: { language: 'en' }, transcription: spoken }));
+    fs.writeFileSync(base + '.srt', '');
+    let seenByRecover = 'not called';
+    await applyTokenTightTiming(base, base + '.srt', log, null, async (_gaps, language) => {
+      seenByRecover = language;
+      return [];
+    });
+    assert.strictEqual(seenByRecover, 'en');
+    // 받아쓰기 중 중지: 되찾지 않고 남은 구간도 건너뛴다.
+    let clipCalls = 0;
+    cues = await skippedSpeechChecker(async () => {
+      clipCalls++;
+      stop();
+      throw new Error('Stopped by user');
+    })(wav, [gap, gap]);
+    resetStop();
+    assert.deepStrictEqual([cues.length, clipCalls], [0, 1]);
+    // 파일 하나에 20곳까지.
+    clipCalls = 0;
+    const capped = skippedSpeechChecker(async () => {
+      clipCalls++;
+      return clipSrt;
+    });
+    cues = await capped(wav, Array(21).fill(gap));
+    assert.deepStrictEqual([clipCalls, cues.length], [20, 40]);
+    assert.strictEqual((await capped(wav, [gap])).length, 0);
+    // 다시 받아쓰는 데 쓴 시간이 파일 하나에 10분을 넘으면 남은 구간은 그대로 둔다. 클립 제한은 남은 시간과 5분 중 짧은 쪽.
+    const realNow = Date.now;
+    let clock = realNow();
+    Date.now = () => clock;
+    try {
+      const timeouts = [];
+      const slow = skippedSpeechChecker(async (_clip, timeoutMs) => {
+        timeouts.push(timeoutMs);
+        clock += 4 * 60 * 1000;
+        return clipSrt;
+      });
+      cues = await slow(wav, [gap, gap, gap, gap]);
+      assert.deepStrictEqual(timeouts, [5 * 60 * 1000, 5 * 60 * 1000, 2 * 60 * 1000]);
+      assert.strictEqual(cues.length, 6);
+      assert.strictEqual((await slow(wav, [gap])).length, 0);
+    } finally {
+      Date.now = realNow;
+    }
+    // 클립 임시 폴더는 남지 않는다.
+    assert.deepStrictEqual(
+      fs.readdirSync(path.join(__dirname, '..', 'temp')).filter((n) => n.startsWith('gapcheck_')),
+      []
+    );
+    console.log(
+      '[SkippedSpeechCheck] speech whisper skipped is re-transcribed and merged, kept on failure/stop/limit (ok)'
+    );
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runMergeSrtFilesKeepsRepeatsWithinChunk() {
+  // VAD 스냅으로 "言ったらあり?" 시작이 05:40.69→05:41.60으로 늦어져 다음 "言ったらあり"(05:42.89)와
+  // 1.3초 간격이 됐고, 병합 중복 제거가 뒤 대사를 지웠다. 같은 조각 안의 반복은 지우면 안 된다.
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-merge-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const { mergeSrtFiles } = require(servicePath);
+    const cues = (srt) => srt.split(/\n\n+/).map((b) => b.split('\n').slice(1).join(' '));
+    const chunk0 = [
+      '1\n00:05:41,600 --> 00:05:42,340\n言ったらあり?',
+      '2\n00:05:42,890 --> 00:05:43,710\n言ったらあり',
+      '3\n00:22:31,810 --> 00:22:31,811\n笑',
+      '4\n00:22:31,810 --> 00:22:32,810\n笑',
+      '5\n00:30:01,000 --> 00:30:02,500\nじゃあ、これでお願いします',
+    ].join('\n\n');
+    // 30분 미만 파일(조각 하나)은 병합을 안 거치므로, 한 조각 안에서는 1ms 잔재만 빠지고 대사는 그대로여야 한다.
+    assert.deepStrictEqual(cues(mergeSrtFiles([chunk0], [0])), [
+      '00:05:41,600 --> 00:05:42,340 言ったらあり?',
+      '00:05:42,890 --> 00:05:43,710 言ったらあり',
+      '00:22:31,810 --> 00:22:32,810 笑',
+      '00:30:01,000 --> 00:30:02,500 じゃあ、これでお願いします',
+    ]);
+    // 다음 조각(1800초 시작)이 5초 오버랩에서 같은 대사를 다시 인식하면 하나만 남긴다.
+    const chunk1 = [
+      '1\n00:00:01,200 --> 00:00:02,500\nじゃあ、これでお願いします',
+      '2\n00:00:04,000 --> 00:00:05,000\nはい',
+    ].join('\n\n');
+    assert.deepStrictEqual(cues(mergeSrtFiles([chunk0, chunk1], [0, 1800])), [
+      '00:05:41,600 --> 00:05:42,340 言ったらあり?',
+      '00:05:42,890 --> 00:05:43,710 言ったらあり',
+      '00:22:31,810 --> 00:22:32,810 笑',
+      '00:30:01,000 --> 00:30:02,500 じゃあ、これでお願いします',
+      '00:30:04,000 --> 00:30:05,000 はい',
+    ]);
+    console.log('[MergeSrtFiles] repeats inside a chunk kept, overlap duplicate across chunks removed (ok)');
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runMergeSrtFilesNoOverlapAcrossCut() {
+  // 42분 파일 실측: 조각 1(0~1816.74초)의 마지막 큐 'じゃあしてるってことですか'가 30:10.65에서 시작해 30:15.20까지 늘어나
+  // 조각 2(1811.74초 시작)의 첫 큐(30:13.14)와 겹쳤다. 두 큐는 서로 다른 대사다(조각 2 음성은 앞 대사가 끝난 뒤에 시작).
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-merge-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const { mergeSrtFiles } = require(servicePath);
+    const cues = (srt) => srt.split(/\n\n+/).map((b) => b.split('\n').slice(1).join(' '));
+    const startTimes = [0, 1811.74];
+    const chunk0 = [
+      '1\n00:30:10,050 --> 00:30:10,650\n割と',
+      '2\n00:30:10,650 --> 00:30:15,200\nじゃあしてるってことですか',
+    ].join('\n\n');
+    const chunk1 = [
+      '1\n00:00:01,400 --> 00:00:03,650\n彼氏さんとはじゃあしてるってことですね',
+      '2\n00:00:04,030 --> 00:00:04,490\nそうですね',
+    ].join('\n\n');
+    assert.deepStrictEqual(cues(mergeSrtFiles([chunk0, chunk1], startTimes)), [
+      '00:30:10,050 --> 00:30:10,650 割と',
+      '00:30:10,650 --> 00:30:13,140 じゃあしてるってことですか',
+      '00:30:13,140 --> 00:30:15,390 彼氏さんとはじゃあしてるってことですね',
+      '00:30:15,770 --> 00:30:16,230 そうですね',
+    ]);
+    // 조각의 끝(다음 조각 시작 + 5초 = 30:16.74)을 넘는 큐는 거기서 자르고, 마지막 조각의 큐는 자르지 않는다.
+    const runaway = '1\n00:30:12,000 --> 00:30:40,000\nはい';
+    assert.deepStrictEqual(cues(mergeSrtFiles([runaway, '1\n00:00:30,000 --> 00:00:50,000\nええ'], startTimes)), [
+      '00:30:12,000 --> 00:30:16,740 はい',
+      '00:30:41,740 --> 00:31:01,740 ええ',
+    ]);
+    // 다음 큐가 같은 ms에 시작하면 앞 큐는 최소 길이 1ms로 남는다 (끝이 시작보다 앞서지 않게).
+    assert.deepStrictEqual(
+      cues(mergeSrtFiles(['1\n00:30:13,140 --> 00:30:15,000\nあ', '1\n00:00:01,400 --> 00:00:02,000\nい'], startTimes)),
+      ['00:30:13,140 --> 00:30:13,141 あ', '00:30:13,140 --> 00:30:13,740 い']
+    );
+    // 1ms 잔재 큐가 다음 조각의 같은 대사로 교체돼도 큐 순서는 시작 시각순이고, 교체된 큐가 같은 시작의 이웃 때문에 1ms로 줄지 않는다.
+    const residueChunk0 = [
+      '1\n00:30:13,000 --> 00:30:13,001\nそうなんですか',
+      '2\n00:30:13,000 --> 00:30:14,500\nはい',
+    ].join('\n\n');
+    const residueChunk1 = '1\n00:00:01,560 --> 00:00:03,000\nそうなんですか';
+    const residueMerged = mergeSrtFiles([residueChunk0, residueChunk1], startTimes);
+    assert.deepStrictEqual(cues(residueMerged), [
+      '00:30:13,000 --> 00:30:13,300 はい',
+      '00:30:13,300 --> 00:30:14,740 そうなんですか',
+    ]);
+    assert.deepStrictEqual(
+      residueMerged.split(/\n\n+/).map((b) => b.split('\n')[0]),
+      ['1', '2']
+    );
+    // 대조: 겹치지 않는 경계 큐는 그대로, 한 조각 안의 큐는 서로 겹쳐 있어도 건드리지 않는다.
+    const plain0 = '1\n00:30:10,650 --> 00:30:12,000\nじゃあしてるってことですか';
+    const plain1 = '1\n00:00:01,400 --> 00:00:03,650\n彼氏さんとは';
+    assert.deepStrictEqual(cues(mergeSrtFiles([plain0, plain1], startTimes)), [
+      '00:30:10,650 --> 00:30:12,000 じゃあしてるってことですか',
+      '00:30:13,140 --> 00:30:15,390 彼氏さんとは',
+    ]);
+    const inside = ['1\n00:05:00,000 --> 00:05:03,000\nはい', '2\n00:05:02,000 --> 00:05:04,000\nええ'].join('\n\n');
+    assert.deepStrictEqual(cues(mergeSrtFiles([inside, plain1], startTimes)), [
+      '00:05:00,000 --> 00:05:03,000 はい',
+      '00:05:02,000 --> 00:05:04,000 ええ',
+      '00:30:13,140 --> 00:30:15,390 彼氏さんとは',
+    ]);
+    console.log('[MergeSrtFiles] no cue overlaps the next cue or runs past its piece across a cut (ok)');
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runSplitCutsAtQuietPoint() {
+  // 길게 끌거나 반복되는 소리 한가운데서 자른 조각이 'あああ…上がった', '4点秒?'를 냈다. 조각은 30분 지점 근처에서
+  // 가장 길게 조용한 곳의 가운데에서 시작해야 한다.
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-split-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const { mergeSrtFiles, quietestCutOffsetSec } = require(servicePath);
+    // 10초 소리(16kHz): 3.0~4.0초은 작은 잡음, 7.0~7.3초은 완전 무음(더 조용하지만 0.5초보다 짧다).
+    const pcm = Buffer.alloc(16000 * 10 * 2);
+    for (let i = 0; i < 16000 * 10; i++) {
+      const sec = i / 16000;
+      const amp = sec >= 3 && sec < 4 ? 10 : sec >= 7 && sec < 7.3 ? 0 : 3000;
+      pcm.writeInt16LE(Math.round(amp * Math.sin(i / 3)), i * 2);
+    }
+    assert.ok(Math.abs(quietestCutOffsetSec(pcm) - 3.5) < 0.05, String(quietestCutOffsetSec(pcm)));
+    // 모두 무음이면 가운데, 0.5초보다 짧으면 찾지 않는다.
+    assert.strictEqual(quietestCutOffsetSec(Buffer.alloc(16000 * 4 * 2)), 2);
+    assert.strictEqual(quietestCutOffsetSec(Buffer.alloc(16000 * 0.4 * 2)), null);
+    // 조각 시작이 소수점 초여도 병합 시각은 정수 ms다.
+    const merged = mergeSrtFiles(['1\n00:00:01,000 --> 00:00:02,000\nあ'], [1827.04]);
+    assert.ok(merged.includes('00:30:28,040 --> 00:30:29,040'), merged);
+    console.log('[SplitCut] segments start at the longest quiet stretch near the 30-min mark (ok)');
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// The install check runs `<cli> --help`: a missing file is not installed, a binary that starts (node) is.
+const runWhisperInstallCheck = () => {
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-runtime-probe-'));
+  const results = [
+    hasWhisperRuntimeLibraries(path.join(emptyDir, 'missing-cli'), emptyDir),
+    hasWhisperRuntimeLibraries(process.execPath, path.dirname(process.execPath)),
+  ];
+  fs.rmSync(emptyDir, { recursive: true, force: true });
+  assert.deepStrictEqual(results, [false, true], 'missing CLI, then node --help');
+};
+// Hy-MT3 only, Q4 1.8B default first; every file pinned.
+function runLocalModelCatalog() {
+  const ids = Object.keys(localTranslator.MODELS);
+  assert.deepStrictEqual(ids, [
+    'mt3-1.8b',
+    'mt3-1.8b-q8',
+    'mt3-7b-q4',
+    'mt3-7b-q6',
+    'mt3-7b-q8',
+    'mt3-30b-iq2',
+    'mt3-30b-q4',
+  ]);
+  assert.strictEqual(localTranslator.MODELS['mt3-1.8b'].file, 'Hy-MT3-1.8B-Q4_K_M.gguf');
+  assert.deepStrictEqual(
+    ['1.8b', '7b-q4', '7b', 'mt3-7b-q8', 'unknown', undefined].map(localTranslator.resolveModelId),
+    ['mt3-1.8b', 'mt3-7b-q4', 'mt3-7b-q6', 'mt3-7b-q8', 'mt3-1.8b', 'mt3-1.8b'],
+    'Hy-MT2 ids move to the matching Hy-MT3 model'
+  );
+  assert.strictEqual(localTranslator.DEFAULT_MODEL_ID, 'mt3-1.8b');
+  for (const [id, m] of Object.entries(localTranslator.MODELS)) {
+    assert.strictEqual(m.id, id);
+    assert.match(m.revision, /^[0-9a-f]{40}$/, `${id}: revision must be a pinned commit`);
+    assert.match(m.sha256, /^[0-9a-f]{64}$/, `${id}: sha256`);
+    assert.ok(Number.isSafeInteger(m.sizeBytes) && m.sizeBytes > 1e9, `${id}: sizeBytes`);
+    assert.ok(m.file.endsWith('.gguf') && m.displayName.startsWith('Hy-MT3'));
+  }
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8');
+  const select = html.slice(
+    html.indexOf('id="localModelSelect"'),
+    html.indexOf('</select>', html.indexOf('id="localModelSelect"'))
+  );
+  assert.deepStrictEqual(
+    [...select.matchAll(/value="([^"]+)"/g)].map((match) => match[1]),
+    ids,
+    'dropdown follows the catalogue'
+  );
+  console.log('[LocalModelCatalog] Hy-MT3 only, Q4 1.8B default, Hy-MT2 ids migrated, every file pinned (ok)');
+}
+
+// Hy-MT2 files survive the automatic cleanup of unknown model files and go only when the user removes them.
+function runHyMt2FilesKept() {
+  const electronPath = require.resolve('electron');
+  const originalElectron = require.cache[electronPath].exports;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-hy-mt2-'));
+  const dir = path.join(root, 'hy-mt-models');
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    fs.mkdirSync(dir);
+    for (const name of ['Hy-MT2-1.8B-Q4_K_M.gguf', 'HY-MT2-7B-Q6_K.gguf', 'HY-MT1.5-1.8B-Q4_K_M.gguf'])
+      fs.writeFileSync(path.join(dir, name), 'x');
+    localTranslator.listModels();
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['HY-MT2-7B-Q6_K.gguf', 'Hy-MT2-1.8B-Q4_K_M.gguf']);
+    assert.deepStrictEqual(
+      localTranslator.findHyMt2Files().map((file) => file.sizeBytes),
+      [1, 1]
+    );
+    localTranslator.deleteHyMt2Files();
+    assert.deepStrictEqual(fs.readdirSync(dir), []);
+    assert.deepStrictEqual(localTranslator.findHyMt2Files(), []);
+    console.log('[HyMt2Files] kept by the automatic cleanup, removed on request (ok)');
+  } finally {
+    require.cache[electronPath].exports = originalElectron;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// The pre-download warning: below the recommended memory (10% margin for what cards and RAM report) it warns,
+// unknown VRAM never warns, a mixture-of-experts model may put its VRAM shortfall in RAM, and a Mac's shared memory must hold the larger recommendation.
+function runLocalModelHardwareFit() {
+  const { judgeHardwareFit, MODELS } = localTranslator;
+  const q4 = MODELS['mt3-7b-q4'].requirements; // 6 GB VRAM, 8 GB RAM
+  const fit = (hardware) => judgeHardwareFit(q4, hardware);
+  assert.deepStrictEqual(fit({ vramGB: 6, ramGB: 15.9 }), {
+    needVramGB: 6,
+    needRamGB: 8,
+    vramGB: 6,
+    ramGB: 15.9,
+    lowVram: false,
+    lowRam: false,
+  });
+  assert.strictEqual(fit({ vramGB: 5.8, ramGB: 7.4 }).lowVram, false, 'a 6 GB card reporting a little less is fine');
+  assert.strictEqual(fit({ vramGB: 4, ramGB: 16 }).lowVram, true);
+  assert.strictEqual(fit({ vramGB: null, ramGB: 16 }).lowVram, false, 'unknown VRAM is not a warning');
+  assert.strictEqual(fit({ vramGB: 8, ramGB: 4 }).lowRam, true);
+  // 30B-A3B (mixture of experts): a 6 GB card is fine when RAM also holds the 10 GB that does not fit in VRAM.
+  const moe = (hardware) => judgeHardwareFit(MODELS['mt3-30b-iq2'].requirements, hardware);
+  assert.strictEqual(moe({ vramGB: 6, ramGB: 64 }).lowVram, false);
+  assert.deepStrictEqual(
+    [moe({ vramGB: 6, ramGB: 16 }).lowVram, moe({ vramGB: 6, ramGB: 16 }).lowRam],
+    [true, false],
+    'MoE offload needs RAM beyond the recommendation'
+  );
+  const mac = judgeHardwareFit(MODELS['mt3-30b-q4'].requirements, { vramGB: null, ramGB: 24, unifiedMemory: true });
+  assert.deepStrictEqual([mac.lowVram, mac.lowRam, mac.needRamGB], [false, true, 32]);
+  const bigMac = judgeHardwareFit(MODELS['mt3-30b-q4'].requirements, { vramGB: null, ramGB: 64, unifiedMemory: true });
+  assert.strictEqual(bigMac.lowRam, false);
+  // node-llama-cpp's VRAM state: CUDA (no shared part), Vulkan on Windows (shared system memory added), Apple Silicon.
+  const { gpuMemoryFromVramState } = localTranslator;
+  const GiB = 1024 ** 3;
+  assert.deepStrictEqual(gpuMemoryFromVramState({ total: 6 * GiB, unifiedSize: 0 }), {
+    vramGB: 6,
+    unifiedMemory: false,
+  });
+  assert.deepStrictEqual(gpuMemoryFromVramState({ total: 41 * GiB, unifiedSize: 35 * GiB }), {
+    vramGB: 6,
+    unifiedMemory: false,
+  });
+  assert.deepStrictEqual(gpuMemoryFromVramState({ total: 21 * GiB, unifiedSize: 21 * GiB }), {
+    vramGB: null,
+    unifiedMemory: true,
+  });
+  assert.strictEqual(gpuMemoryFromVramState({ total: 0, unifiedSize: 0 }), null);
+  console.log(
+    '[LocalModelHardwareFit] warns below recommended VRAM/RAM, not on unknown VRAM, MoE offload, Mac shared memory, Vulkan shared VRAM (ok)'
+  );
+}
+
+// Vulkan reports shared system memory as VRAM: a discrete card is capped at its own free memory, an integrated one is not.
+async function runVulkanVramCap() {
+  const GiB = 1024 ** 3;
+  const llama = (gpu, state) => ({
+    gpu,
+    vramPaddingSize: 0.25 * GiB,
+    caps: [],
+    getVramState: async () => state,
+    async setVramCap(bytes) {
+      this.caps.push(bytes);
+    },
+  });
+  const discrete = llama('vulkan', { total: 41 * GiB, used: 2.5 * GiB, unifiedSize: 35 * GiB });
+  await localTranslator.capVramToMeasuredFree(discrete);
+  assert.deepStrictEqual(discrete.caps, [6 * GiB - 2.5 * GiB - 0.08 * 6 * GiB], 'own 6 GB - 2.5 GB used - 8% padding');
+  const integrated = llama('vulkan', { total: 16 * GiB, used: 1 * GiB, unifiedSize: 15.5 * GiB });
+  await localTranslator.capVramToMeasuredFree(integrated);
+  assert.deepStrictEqual(integrated.caps, []);
+  const plain = llama('vulkan', { total: 8 * GiB, used: 1 * GiB, unifiedSize: 0 });
+  await localTranslator.capVramToMeasuredFree(plain);
+  assert.deepStrictEqual(plain.caps, [], 'no shared part reported: keep the estimate');
+  console.log(
+    '[VulkanVramCap] discrete card capped at its own free memory, integrated GPU and plain report untouched (ok)'
+  );
 }
 
 async function runModelResumeDiskSpace() {
@@ -1274,11 +3101,392 @@ async function runModelResumeDiskSpace() {
     assert.strictEqual(localTranslator.isModelInstalled(model.id), true, 'installed status requires exact size');
     fs.truncateSync(dest, valid.length - 1);
     assert.strictEqual(localTranslator.isModelInstalled(model.id), false, 'truncated model must not be installed');
-    console.log('[LocalModelIntegrity] pinned URL, digest, truncation, cancel, and prior-file preservation (ok)');
+    // Same size, wrong content: installed by size, so only the load-time hash can catch it.
+    fs.writeFileSync(dest, Buffer.alloc(valid.length, 0x78));
+    assert.strictEqual(localTranslator.isModelInstalled(model.id), true);
+    const stop = new AbortController();
+    stop.abort(new Error('ABORTED: fixture stop'));
+    await assert.rejects(() => localTranslator.ensureModelIntegrity(model.id, stop.signal), /ABORTED: fixture stop/);
+    assert.ok(fs.existsSync(dest), 'a stopped hash must not judge or remove the file');
+    await assert.rejects(() => localTranslator.ensureModelIntegrity(model.id), /LOCAL_MODEL_INTEGRITY/);
+    assert.strictEqual(fs.existsSync(dest), false, 'a corrupt model is removed so the next run downloads it again');
+    assert.strictEqual(localTranslator.isModelInstalled(model.id), false);
+    console.log(
+      '[LocalModelIntegrity] pinned URL, digest, truncation, cancel, corrupt-file removal, and prior-file preservation (ok)'
+    );
   } finally {
     Object.assign(model, originalMeta);
     axios.defaults.adapter = originalAdapter;
     require.cache[electronPath].exports = originalElectron;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runRendererCspMeta() {
+  // file:// 로드에서도 CSP가 걸리도록 index.html meta가 window.js 헤더와 같은 정책이어야 한다.
+  const windowSource = fs.readFileSync(path.join(__dirname, '../src/main/window.js'), 'utf8');
+  const header = windowSource
+    .match(/const csp = \[([\s\S]*?)\]\.join/)[1]
+    .match(/"([^"]+)"/g)
+    .map((d) => d.slice(1, -1));
+  const html = fs.readFileSync(path.join(__dirname, '../src/renderer/index.html'), 'utf8');
+  const meta = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)[1].split('; ');
+  assert.deepStrictEqual(
+    meta,
+    header.filter((directive) => !directive.startsWith('frame-ancestors')),
+    'renderer meta CSP must match the header CSP'
+  );
+  console.log('[RendererCSP] index.html meta CSP matches the window.js header policy (ok)');
+}
+
+async function runGgmlInstalledCheckHashes() {
+  // 크기만 같은 파일(예: 공용 폴더에 미리 심은 0바이트 채움)을 설치 완료로 받으면 안 된다.
+  const axios = require('axios');
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const originalAdapter = axios.defaults.adapter;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-ggml-installed-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const transcription = require(servicePath);
+    const target = path.join(transcription.getGgmlModelsDir(), 'ggml-tiny.bin');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '');
+    fs.truncateSync(target, 77691713);
+    let requested = 0;
+    axios.defaults.adapter = async () => {
+      requested++;
+      throw Object.assign(new Error('fixture offline'), { response: { status: 404 } });
+    };
+    const result = await transcription.downloadModel('tiny');
+    assert.strictEqual(result.success, false, 'same-size file with the wrong SHA-256 must not count as installed');
+    assert.ok(requested > 0, 'wrong-hash model must trigger a verified re-download');
+    const outside = path.join(root, 'outside.bin');
+    fs.writeFileSync(outside, 'keep');
+    assert.strictEqual(transcription.deleteWhisperModel('../outside').success, false, 'unknown names must be rejected');
+    assert.strictEqual(fs.existsSync(outside), true, 'traversal name must not delete files outside _models');
+    console.log('[GgmlInstalledCheck] same-size wrong-hash model is re-downloaded, not trusted (ok)');
+  } finally {
+    axios.defaults.adapter = originalAdapter;
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runNonAsciiWindowsModelsDir() {
+  // 비ASCII 계정은 C:\Users\Public(다른 사용자도 수정 가능) 대신 같은 userData의 8.3 경로나
+  // 소유자·ACL을 확인한 사용자별 폴더를 써야 한다. 찾는 동안 main 스레드를 막지 않고, 찾은 경로는 저장한다.
+  const childProcess = require('child_process');
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const originalExecFile = childProcess.execFile;
+  const originalExecFileSync = childProcess.execFileSync;
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-nonascii-'));
+  const userData = path.join(root, '홍길동', 'AppData', 'Roaming', 'WhisperSubTranslate');
+  const shortDir = path.join(root, 'HONG~1');
+  const restrictedDir = path.join(root, 'WhisperSubTranslate-S-1-5-21-1');
+  fs.mkdirSync(shortDir);
+  fs.mkdirSync(restrictedDir);
+  const modelsDirWith = async (fake) => {
+    const calls = [];
+    childProcess.execFileSync = () => assert.fail('path lookup must not block the main thread');
+    childProcess.execFile = (file, args, options, callback) => {
+      const call = { file, args, options, input: '' };
+      calls.push(call);
+      setImmediate(() => {
+        try {
+          callback(null, fake(path.basename(file).toLowerCase(), call));
+        } catch (error) {
+          callback(error, '');
+        }
+      });
+      return { stdin: { end: (input) => (call.input = input) } };
+    };
+    delete require.cache[servicePath];
+    const transcription = require(servicePath);
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    try {
+      await transcription.checkModelStatus();
+      return { dir: transcription.getGgmlModelsDir(), again: transcription.getGgmlModelsDir(), calls };
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+  };
+  const fail = () => {
+    throw new Error('not available');
+  };
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => userData, isPackaged: false } };
+    const fresh = () => fs.rmSync(path.dirname(path.dirname(userData)), { recursive: true, force: true });
+    const ready = () => fs.mkdirSync(userData, { recursive: true });
+
+    ready();
+    const short = await modelsDirWith((file) => (file.startsWith('cmd') ? `${shortDir}\r\n` : fail()));
+    assert.strictEqual(short.dir, path.join(shortDir, '_models'), '8.3 short path of userData must be preferred');
+    assert.strictEqual(short.again, short.dir);
+    assert.strictEqual(short.calls.length, 1, 'the resolved directory must be cached for the session');
+    assert.strictEqual(short.calls[0].options.env.WST_DIR, userData, 'the path must reach cmd only through the env');
+    assert.ok(!short.calls[0].args[0].includes(userData), 'the path must never be spliced into the cmd line');
+    const relaunch = await modelsDirWith(fail);
+    assert.strictEqual(relaunch.dir, short.dir, 'the saved directory is reused after a restart');
+    assert.strictEqual(relaunch.calls.length, 0, 'a saved directory needs no cmd/PowerShell run');
+
+    fresh();
+    ready();
+    const restricted = await modelsDirWith((file) =>
+      file.startsWith('cmd') ? `${root}\\??????\r\n` : `${restrictedDir}\r\n`
+    );
+    assert.strictEqual(
+      restricted.dir,
+      path.join(restrictedDir, '_models'),
+      'without 8.3 names use the verified folder'
+    );
+    const ps = restricted.calls[1];
+    assert.ok(!/EncodedCommand/i.test(ps.args[0]), 'no -EncodedCommand');
+    assert.match(ps.args[0], /-Command -$/, 'the script comes from stdin');
+    assert.match(ps.input, /^try \{[\s\S]*\} catch \{ exit 1 \}\n$/, 'any failed step must withhold the folder');
+    assert.ok(!ps.input.trim().includes('\n'), 'stdin runs line by line, so the script must be one line');
+    assert.match(ps.input, /GetOwner[\s\S]*exit 3/, 'a folder owned by someone else must be rejected');
+    assert.match(
+      ps.input,
+      /SetAccessRuleProtection\(\$true, \$false\)/,
+      'inherited INTERACTIVE write access must be removed'
+    );
+
+    fresh();
+    ready();
+    const none = await modelsDirWith(fail);
+    assert.strictEqual(none.dir, path.join(userData, '_models'), 'no ASCII per-user folder keeps the own userData');
+    assert.ok(!/Public/i.test(none.dir));
+    assert.ok(!fs.existsSync(path.join(userData, 'ascii-user-data-dir.json')), 'a failed lookup is not saved');
+    console.log(
+      '[NonAsciiModelsDir] async lookup: short path, then owner-checked folder via stdin, saved for the next launch (ok)'
+    );
+  } finally {
+    childProcess.execFile = originalExecFile;
+    childProcess.execFileSync = originalExecFileSync;
+    Object.defineProperty(process, 'platform', platform);
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runLegacyPublicModelMigration() {
+  // 2.5.2가 비ASCII 계정용으로 C:\Users\Public\WhisperSubTranslate\_models에 둔 모델: 상태에서 설치됨으로 보이고,
+  // 첫 사용 때 비동기로 복사하면서 해시가 맞을 때만 쓰고, Stop이면 부분 파일을 지우고, 예전 사본은 남긴다.
+  if (process.platform === 'win32') {
+    // On a real Windows host the legacy path is the machine's shared C:\Users\Public folder; never touch it.
+    console.log('[LegacyPublicModels] skipped on a Windows host (runs on Linux with a simulated win32 path)');
+    return;
+  }
+  const axios = require('axios');
+  const crypto = require('crypto');
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const originalAdapter = axios.defaults.adapter;
+  const originalCreateHash = crypto.createHash;
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const cwd = process.cwd();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-legacy-models-'));
+  const tinySha = 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21';
+  let digest = tinySha;
+  const sent = [];
+  let onSend = () => {};
+  const launch = () => {
+    delete require.cache[servicePath];
+    const transcription = require(servicePath);
+    transcription.setMainWindow({
+      isDestroyed: () => false,
+      webContents: {
+        isDestroyed: () => false,
+        send: (channel, payload) => {
+          sent.push([channel, payload]);
+          onSend(channel, payload);
+        },
+      },
+    });
+    return transcription;
+  };
+  try {
+    process.chdir(root); // the Windows legacy path is a relative name on Linux, so it lands in root
+    const legacyDir = path.join(root, 'C:\\Users\\Public\\WhisperSubTranslate\\_models');
+    const legacy = path.join(legacyDir, 'ggml-tiny.bin');
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.writeFileSync(legacy, '');
+    fs.truncateSync(legacy, 77691713);
+    const userData = path.join(root, 'ud');
+    require.cache[electronPath].exports = { app: { getPath: () => userData, isPackaged: false } };
+    crypto.createHash = (algorithm) => {
+      const real = originalCreateHash(algorithm);
+      return algorithm === 'sha256' ? { update: (chunk) => real.update(chunk), digest: () => digest } : real;
+    };
+    let requested = 0;
+    axios.defaults.adapter = async () => {
+      requested++;
+      throw Object.assign(new Error('fixture offline'), { response: { status: 404 } });
+    };
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    let transcription = launch();
+    const target = path.join(transcription.getGgmlModelsDir(), 'ggml-tiny.bin');
+    assert.strictEqual((await transcription.checkModelStatus()).tiny, true, 'a 2.5.2 legacy model counts as installed');
+
+    // Stop while copying removes the partial file and keeps the legacy copy.
+    onSend = (channel, payload) =>
+      channel === 'whisper-model-progress' && payload.percent >= 1 && transcription.cancelDownloads();
+    assert.deepStrictEqual(await transcription.downloadModel('tiny'), { success: false, error: 'cancelled' });
+    onSend = () => {};
+    assert.ok(!fs.existsSync(`${target}.partial`) && !fs.existsSync(target), 'Stop removes the partial copy');
+    assert.strictEqual(requested, 0);
+
+    // Wrong bytes: not used, legacy kept, no longer reported installed, real download attempted.
+    digest = 'f'.repeat(64);
+    transcription = launch();
+    assert.strictEqual((await transcription.downloadModel('tiny')).success, false);
+    assert.ok(requested > 0 && !fs.existsSync(target) && fs.existsSync(legacy));
+    assert.strictEqual(
+      (await transcription.checkModelStatus()).tiny,
+      undefined,
+      'a rejected copy is not offered again'
+    );
+
+    // Verified copy: async with progress, legacy kept, and the next launch uses the private copy.
+    digest = tinySha;
+    requested = 0;
+    sent.length = 0;
+    transcription = launch();
+    assert.deepStrictEqual(await transcription.downloadModel('tiny'), { success: true });
+    assert.ok(fs.existsSync(target) && fs.existsSync(legacy), 'copied into the private folder; legacy copy left');
+    assert.strictEqual(requested, 0, 'a verified legacy copy needs no download');
+    assert.ok(sent.some(([channel, p]) => channel === 'whisper-model-progress' && p.percent === 100));
+    assert.ok(
+      sent.some(([channel, p]) => channel === 'output-update' && /Public.*ggml-tiny\.bin; you can delete/.test(p))
+    );
+    console.log(
+      '[LegacyPublicModels] 2.5.2 Public models: listed, copied async with hash and progress, Stop cleans up (ok)'
+    );
+  } finally {
+    process.chdir(cwd);
+    Object.defineProperty(process, 'platform', platform);
+    crypto.createHash = originalCreateHash;
+    axios.defaults.adapter = originalAdapter;
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runVerifiedHashPersists() {
+  // 3GB 싱크 모델을 앱을 켤 때마다 다시 해시하지 않도록, 검증 결과(size:mtime:sha256)는 재시작 뒤에도 쓴다.
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const downloaderPath = require.resolve('../src/main/services/verified-downloader');
+  const originalElectron = require.cache[electronPath].exports;
+  require(downloaderPath);
+  const downloader = require.cache[downloaderPath].exports;
+  const originalSha = downloader.sha256File;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-verified-'));
+  const tinySha = 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21';
+  let hashed = 0;
+  const launch = () => {
+    delete require.cache[servicePath];
+    return require(servicePath);
+  };
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    require.cache[downloaderPath].exports = {
+      ...downloader,
+      sha256File: async () => {
+        hashed++;
+        return tinySha;
+      },
+    };
+    let transcription = launch();
+    const target = path.join(transcription.getGgmlModelsDir(), 'ggml-tiny.bin');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '');
+    fs.truncateSync(target, 77691713);
+    assert.deepStrictEqual(await transcription.downloadModel('tiny'), { success: true });
+    assert.strictEqual(hashed, 1);
+    transcription = launch(); // next app launch
+    assert.deepStrictEqual(await transcription.downloadModel('tiny'), { success: true });
+    assert.strictEqual(hashed, 1, 'a verified file is not hashed again after a restart');
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(target, later, later);
+    transcription = launch();
+    assert.deepStrictEqual(await transcription.downloadModel('tiny'), { success: true });
+    assert.strictEqual(hashed, 2, 'a changed file is hashed again');
+    console.log('[VerifiedHashPersists] verified model hashes survive a restart; changed files are re-hashed (ok)');
+  } finally {
+    require.cache[downloaderPath].exports = { ...downloader, sha256File: originalSha };
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function runSyncModelInstalledCheckHashes() {
+  // 싱크 모델도 Whisper처럼 크기만 맞는 파일을 설치 완료로 보지 않고, 해시는 취소로 멈춘다.
+  const axios = require('axios');
+  const electronPath = require.resolve('electron');
+  const servicePath = require.resolve('../src/main/services/transcription');
+  const originalElectron = require.cache[electronPath].exports;
+  const originalAdapter = axios.defaults.adapter;
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-sync-installed-'));
+  try {
+    require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
+    delete require.cache[servicePath];
+    const transcription = require(servicePath);
+    const fwRoot = path.join(root, '_faster-whisper');
+    const exe = path.join(fwRoot, 'engine', 'Faster-Whisper-XXL', 'faster-whisper-xxl.exe');
+    const modelDir = path.join(fwRoot, 'models', 'faster-whisper-large-v2');
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, '');
+    fs.mkdirSync(modelDir, { recursive: true });
+    fs.writeFileSync(path.join(modelDir, 'config.json'), Buffer.alloc(2796, 0x20));
+    fs.writeFileSync(path.join(modelDir, 'model.bin'), '');
+    fs.truncateSync(path.join(modelDir, 'model.bin'), 3086912962);
+    const requested = [];
+    axios.defaults.adapter = async (config) => {
+      requested.push(config.url);
+      throw Object.assign(new Error('fixture offline'), { response: { status: 404 } });
+    };
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    const result = await transcription.downloadSyncEngine();
+    assert.strictEqual(
+      result.success,
+      false,
+      'same-size config.json with the wrong SHA-256 must not count as installed'
+    );
+    assert.ok(
+      requested.some((url) => url.endsWith('/config.json')),
+      'wrong-hash sync file must be downloaded again'
+    );
+    Object.defineProperty(process, 'platform', platform);
+
+    // Stop(cancelDownloads)이 설치 확인 해시도 끊는지: 같은 크기 tiny 모델을 해시하는 도중 취소한다.
+    requested.length = 0;
+    const tiny = path.join(transcription.getGgmlModelsDir(), 'ggml-tiny.bin');
+    fs.mkdirSync(path.dirname(tiny), { recursive: true });
+    fs.writeFileSync(tiny, '');
+    fs.truncateSync(tiny, 77691713);
+    const pending = transcription.downloadModel('tiny');
+    transcription.cancelDownloads();
+    assert.deepStrictEqual(await pending, { success: false, error: 'cancelled' }, 'Stop must end the hash check');
+    assert.strictEqual(requested.length, 0, 'a cancelled hash check must not start a download');
+    console.log('[SyncModelInstalledCheck] wrong-hash sync file is re-downloaded; Stop aborts the hash (ok)');
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+    axios.defaults.adapter = originalAdapter;
+    require.cache[electronPath].exports = originalElectron;
+    delete require.cache[servicePath];
     fs.rmSync(root, { recursive: true, force: true });
   }
 }
@@ -1871,7 +4079,7 @@ async function runLocalContextPrecheck() {
   const localTranslator = require('../src/main/services/local-translator');
   const longText = '가'.repeat(4000); // 라틴 4글자/토큰 + CJK 1글자/토큰 → 4000+ 토큰 추정
   await assert.rejects(
-    () => localTranslator.translateLocal(longText, 'en', 'cpu', '1.8b'),
+    () => localTranslator.translateLocal(longText, 'en', 'cpu', 'mt3-1.8b'),
     /LOCAL_TEXT_TOO_LONG/,
     'overlong input must fail fast with LOCAL_TEXT_TOO_LONG'
   );
@@ -1900,6 +4108,54 @@ async function runPassthroughProperNounBalance() {
     'single-line echo of a normal word must be flagged'
   );
   console.log('[Passthrough] proper-noun/acronym echo passes, normal word echo fails (ok)');
+}
+
+async function runVocalizationDroppedBeforeTranslation() {
+  // Every engine gets the spoken rest of a ja cue; vocal-only cues leave the translated SRT, renumbered.
+  const srt = [
+    '1\n00:00:01,000 --> 00:00:02,000\nはい',
+    '2\n00:00:03,000 --> 00:00:04,000\nああああああ',
+    '3\n00:00:05,000 --> 00:00:06,000\nちゃんと捨てるね ええええええ',
+  ].join('\n\n');
+  for (const [method, sourceLang] of [
+    ['local', null],
+    ['chatgpt', 'ja'],
+  ]) {
+    const translator = new EnhancedSubtitleTranslator();
+    let received = null;
+    translator.translateBatch = async (texts) => (received = texts).map((_, i) => `번역 ${i}`);
+    translator.translateContextAwareBatch = translator.translateBatch;
+    const output = await translator.translateSRTContent(srt, method, 'ko', null, sourceLang);
+    assert.deepStrictEqual(received, ['はい', 'ちゃんと捨てるね'], method);
+    assert.strictEqual(
+      output,
+      '1\n00:00:01,000 --> 00:00:02,000\n번역 0\n\n2\n00:00:05,000 --> 00:00:06,000\n번역 1\n',
+      method
+    );
+  }
+  // A file of vocal sounds only is an explicit error, never an empty translated SRT reported as success.
+  const vocalSoundsOnly = new EnhancedSubtitleTranslator();
+  vocalSoundsOnly.translateBatch = async () => assert.fail('nothing to translate');
+  await assert.rejects(
+    vocalSoundsOnly.translateSRTContent('1\n00:00:01,000 --> 00:00:02,000\n-ああああ\n', 'local', 'ko', null, 'ja'),
+    /^Error: NO_DIALOGUE/
+  );
+  // Every source language gets its own script's rule: en and ko vocal sounds are stripped too, real lines are kept.
+  const translator = new EnhancedSubtitleTranslator();
+  let received = null;
+  translator.translateBatch = async (texts) => (received = texts).map((_, i) => `번역 ${i}`);
+  const mixedSrt = [
+    '1\n00:00:01,000 --> 00:00:02,000\nOh no',
+    '2\n00:00:03,000 --> 00:00:04,000\nAhhhhh!',
+    '3\n00:00:05,000 --> 00:00:06,000\n아아아아아아! 뭐야?',
+  ].join('\n\n');
+  for (const sourceLang of ['en', 'ko', 'auto']) {
+    await translator.translateSRTContent(mixedSrt, 'mymemory', 'ja', null, sourceLang);
+    assert.deepStrictEqual(received, ['Oh no', '뭐야?'], sourceLang);
+  }
+  console.log(
+    '[Vocalization] held or repeated vocal sounds stripped before translation for every source, vocal-only cues dropped (ok)'
+  );
 }
 
 async function runPermanentErrorNoRetry() {
@@ -2257,6 +4513,7 @@ async function runProviderModelFiltering() {
 
 async function run() {
   runRefactoredLayout();
+  runE2eUserDataIsolation();
   runRendererSourceLangPayload();
   runWhisperDeviceRouting();
   runVulkanBundleManifest();
@@ -2268,6 +4525,7 @@ async function run() {
   windowLifecycleTests.runWindowLifecycleTests();
   await require('./test-ipc-window')();
   await runLateChildProcessTests();
+  await runSpeakerDashTests();
   runBundledCudaDetectionPath();
   await runGpuContextFallback();
   runCpuFallbackIsVisible();
@@ -2289,8 +4547,11 @@ async function run() {
   assert.strictEqual(translator.mapToDeepLLang('ar'), 'AR');
   assert.strictEqual(translator.mapToDeepLLang('pl'), 'PL');
   assert.strictEqual(translator.mapToDeepLLang('ko'), 'KO');
-  assert.strictEqual(translator.mapToDeepLLang('tr'), 'TR');
-  assert.strictEqual(translator.mapToHumanLang('tr'), 'Turkish (Türkçe)');
+  assert.deepStrictEqual(
+    [translator.mapToDeepLLang('tr'), translator.mapToHumanLang('tr')],
+    ['TR', 'Turkish (Türkçe)'],
+    'Turkish target'
+  );
   assert.strictEqual(translator.mapToHumanLang('fa'), 'Persian (فارسی)');
   // 순수 장식(기호/공백)만 있는 경우만 skip
   assert.strictEqual(translator.isNonDialogue('♪'), true);
@@ -2308,12 +4569,32 @@ async function run() {
   assert.throws(() => translator.parseContextAwareJson('not json'), /Invalid context-aware translation response/);
 
   runSrtCleanup();
+  runCjkInnerSpaces();
   runSrtFromWhisperJson();
+  runSrtFromWhisperJsonVadSnap();
+  runNaturalCueSplit();
+  runTrailingPeriods();
+  await runLongGapCheck();
+  await runSkippedSpeechCheck();
+  await runMissedSpeechCheck();
+  runMergeSrtFilesKeepsRepeatsWithinChunk();
+  runMergeSrtFilesNoOverlapAcrossCut();
+  runSplitCutsAtQuietPoint();
   runWavHeaderSafety();
-  runWhisperRuntimeProbe();
+  runWhisperInstallCheck();
   runDiskSpaceGuard();
+  runLocalModelCatalog();
+  runHyMt2FilesKept();
+  runLocalModelHardwareFit();
+  await runVulkanVramCap();
   await runModelResumeDiskSpace();
   await runModelDownloadAbort();
+  await runGgmlInstalledCheckHashes();
+  await runNonAsciiWindowsModelsDir();
+  await runSyncModelInstalledCheckHashes();
+  await runVerifiedHashPersists();
+  await runLegacyPublicModelMigration();
+  runRendererCspMeta();
   await runLocalTranslationGuards();
   await runMyMemoryErrorPhrase();
   await runMyMemoryCombined403Classification();
@@ -2336,6 +4617,7 @@ async function run() {
   await runDeepLUnsupportedTargetSkip();
   await runLocalContextPrecheck();
   await runPassthroughProperNounBalance();
+  await runVocalizationDroppedBeforeTranslation();
   await runPermanentErrorNoRetry();
   await runAbortSafeRetry();
   await runCustomPromptFingerprint();
@@ -2349,6 +4631,7 @@ async function run() {
   runWindowsWhisperPackageLayout();
   runReleaseVulkanGate();
   runWhisperFallbackEligibility();
+  runSegmentLoopStopCleansWav();
   await runAfterPackCudaRuntimeCopy();
   await runPostinstallDigestGuards();
 

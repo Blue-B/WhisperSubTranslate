@@ -502,7 +502,7 @@ function getTranslationLabel(method) {
     case 'claude':
       return withModel('Claude', keys.claudeModel);
     case 'local':
-      return 'Hy-MT2 Local';
+      return 'Hy-MT Local';
     default: {
       if (typeof method === 'string' && method.startsWith('custom:')) {
         const custom = (keys.customProviders || []).find((provider) => `custom:${provider.id}` === method);
@@ -812,7 +812,9 @@ async function testApiKeys() {
         status.style.border = '1px solid #ffeeba';
         status.style.color = '#856404';
       }
-      setSafeHtml(status, messages.join('<br>'));
+      // 라벨에 사용자 입력(공급자·모델 이름)이 들어가므로 HTML이 아닌 텍스트로 넣는다.
+      status.style.whiteSpace = 'pre-line';
+      status.textContent = messages.join('\n');
     } else if (status) {
       const pleaseEnterMsg = {
         ko: '키 먼저 입력!',

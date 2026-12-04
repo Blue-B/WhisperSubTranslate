@@ -9,7 +9,7 @@ const https = require('https');
 const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
-const { execFileSync, execSync, spawnSync } = require('child_process');
+const { execSync, execFileSync, spawnSync } = require('child_process');
 
 // Constants
 const WHISPER_CPP_DIR = path.join(__dirname, '..', 'whisper-cpp');
@@ -35,13 +35,15 @@ const VULKAN_ARCHIVE_NAME = 'whisper-vulkan-v1.9.1-win-x64.zip';
 // removes the repeated/hallucinated lines whisper emits on silent/music parts
 // (the #1 quality complaint). ~0.9 MB. Optional: extraction still works without it.
 const VAD_MODEL_NAME = 'ggml-silero-v5.1.2.bin';
-const VAD_MODEL_PATH = path.join(WHISPER_CPP_DIR, VAD_MODEL_NAME);
 // HF main 브랜치 대신 고정 revision을 받는다(src/main/services/transcription.js GGML_MODEL_REVISION과 같은 이유).
 // 크기와 SHA-256도 함께 고정해 네트워크 절단·변조를 걸러낸다(verifyPinnedDownload).
 const VAD_MODEL_REVISION = '9ffd54a1e1ee413ddf265af9913beaf518d1639b';
-const VAD_MODEL_URL = `https://huggingface.co/ggml-org/whisper-vad/resolve/${VAD_MODEL_REVISION}/${VAD_MODEL_NAME}`;
 const VAD_MODEL_SIZE = 885098;
 const VAD_MODEL_SHA256 = '29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf';
+// 두 번째 VAD(src/main/services/transcription.js SECOND_VAD_MODEL_NAME): 본 VAD가 놓친 말을 찾는 데만 쓴다.
+// 같은 저장소·revision, 크기도 같다. SHA-256 = HF LFS oid.
+const SECOND_VAD_MODEL_NAME = 'ggml-silero-v6.2.0.bin';
+const SECOND_VAD_MODEL_SHA256 = '2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987';
 
 // whisper.cpp v1.9.1 Windows 아카이브는 자산 이름별로 크기와 SHA-256을 로컬 고정한다.
 // GitHub API 응답의 asset.digest는 응답 자체가 변조되면 함께 믿게 되므로,
@@ -59,6 +61,43 @@ const WHISPER_ASSET_MANIFEST = Object.freeze({
   'whisper-bin-x64.zip': Object.freeze({
     size: 7982101,
     sha256: '7d8be46ecd31828e1eb7a2ecdd0d6b314feafd82163038ab6092594b0a063539',
+  }),
+});
+
+// ffmpeg-static은 실행 파일을 npm tarball 밖의 GitHub 릴리스 자산(b6.1.1)에서 받는다.
+// lockfile integrity는 그 바이트를 보호하지 않으므로, 앱이 동봉·실행하는 바이너리를
+// 플랫폼별 크기와 SHA-256으로 고정한다. ffmpeg-static 버전을 올리면 함께 갱신한다.
+// 값 출처: https://api.github.com/repos/eugeneware/ffmpeg-static/releases/tags/b6.1.1
+// 의 압축 해제 자산 digest(ffmpeg-<platform>-<arch>), .gz를 받아 풀어 같은 값임을 확인했다.
+const FFMPEG_STATIC_BINARY_DIR = path.join(__dirname, '..', 'node_modules', 'ffmpeg-static');
+const FFMPEG_STATIC_MANIFEST = Object.freeze({
+  'win32-x64': Object.freeze({
+    size: 82797568,
+    sha256: '04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00',
+  }),
+  'linux-x64': Object.freeze({
+    size: 79826272,
+    sha256: 'e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99',
+  }),
+  'linux-arm64': Object.freeze({
+    size: 51134160,
+    sha256: '6bb182d0d75d23028db82e9e4f723ca69b853d055698486e6984ddb2c06fb8ce',
+  }),
+  'linux-arm': Object.freeze({
+    size: 31793580,
+    sha256: '0afba4a11110e6e402053e0fc14c33a7eb207d7a588688ae87dba471a0f06c71',
+  }),
+  'linux-ia32': Object.freeze({
+    size: 52155436,
+    sha256: 'c6472eb993612db72ca50893a34137ba11173e60a1a4c028d4660a3f755d2490',
+  }),
+  'darwin-x64': Object.freeze({
+    size: 78862176,
+    sha256: 'ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894',
+  }),
+  'darwin-arm64': Object.freeze({
+    size: 45568216,
+    sha256: 'a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584',
   }),
 });
 
@@ -128,6 +167,24 @@ async function verifyWhisperAsset(asset, filePath) {
   await verifyPinnedDownload(asset.name, filePath, expected);
 }
 
+/**
+ * Verify the ffmpeg binary that ffmpeg-static's install script placed in its
+ * package folder (the file electron-builder ships). A mismatch deletes it, so
+ * an unverified ffmpeg is never packaged or spawned. Platform/arch follow
+ * ffmpeg-static's own npm_config_* overrides so cross-installs check the same file.
+ */
+async function verifyFfmpegStatic(
+  platform = process.env.npm_config_platform || process.platform,
+  arch = process.env.npm_config_arch || process.arch,
+  binaryDir = FFMPEG_STATIC_BINARY_DIR
+) {
+  const key = `${platform}-${arch}`;
+  const expected = FFMPEG_STATIC_MANIFEST[key];
+  if (!expected) throw new Error(`ffmpeg-static: no pinned size/SHA-256 for ${key}`);
+  const binaryPath = path.join(binaryDir, platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  await verifyPinnedDownload(`ffmpeg-static ${key}`, binaryPath, expected);
+}
+
 function findFileRecursive(dir, filename) {
   if (!fs.existsSync(dir)) return null;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -146,26 +203,19 @@ function hasVulkanRuntimeLibraries() {
   return hasWhisperRuntimeLibraries(path.join(dir, CLI_NAME), dir) && fs.existsSync(path.join(dir, 'ggml-vulkan.dll'));
 }
 
-function hasWhisperRuntimeLibraries(cliPath = WHISPER_CLI, runtimeDir = WHISPER_CPP_DIR) {
-  if (!fs.existsSync(cliPath)) return false;
-
-  const env = { ...process.env };
-  if (process.platform !== 'win32') {
-    const libraryPath = process.platform === 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
-    env[libraryPath] = [runtimeDir, env[libraryPath]].filter(Boolean).join(path.delimiter);
-  }
-
+// Linux and macOS look for whisper-cli's shared libraries through the loader path, so the install folder goes first.
+const withLibDir = (runtimeDir) => {
+  if (process.platform === 'win32') return { ...process.env };
+  const loaderVar = process.platform === 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
+  const inherited = process.env[loaderVar];
+  return { ...process.env, [loaderVar]: inherited ? runtimeDir + path.delimiter + inherited : runtimeDir };
+};
+// whisper-cli counts as installed only when `--help` runs, which needs every runtime library it links.
+const PROBE_OPTIONS = { stdio: 'ignore', timeout: 5000, windowsHide: true };
+const hasWhisperRuntimeLibraries = (cliPath = WHISPER_CLI, libDir = WHISPER_CPP_DIR) =>
+  fs.existsSync(cliPath) &&
   // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- installer-owned CLI path
-  const result = spawnSync(cliPath, ['--help'], {
-    cwd: runtimeDir,
-    env,
-    stdio: 'ignore',
-    timeout: 5000,
-    windowsHide: true,
-  });
-  return result.status === 0;
-}
-
+  spawnSync(cliPath, ['--help'], { ...PROBE_OPTIONS, cwd: libDir, env: withLibDir(libDir) }).status === 0;
 /**
  * Fetch latest release info from GitHub API
  * @returns {Promise<Object>} Release data
@@ -429,24 +479,32 @@ async function ensureVulkanBundle() {
   }
 }
 
-function extractZip(archivePath, destDir) {
-  try {
-    if (archivePath.endsWith('.tar.gz') || archivePath.endsWith('.tgz')) {
-      console.log('  Extracting tar.gz...');
-      execFileSync('tar', ['-xzf', archivePath, '-C', destDir], { stdio: 'inherit' });
-    } else if (process.platform === 'win32') {
-      console.log('  Extracting...');
-      const psCommand = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${destDir.replace(/'/g, "''")}' -Force`;
-      execFileSync('powershell', ['-NoProfile', '-Command', psCommand], {
-        stdio: 'inherit',
-        windowsHide: true,
-      });
-    } else {
-      execFileSync('unzip', ['-o', archivePath, '-d', destDir], { stdio: 'inherit' });
-    }
-  } catch (error) {
-    throw new Error(`Failed to extract ${path.basename(archivePath)}: ${error.message}`, { cause: error });
+// PowerShell single-quoted literal: a quote inside is written twice.
+const psLiteral = (value) => `'${value.replace(/'/g, "''")}'`;
+
+// The extraction command for an archive: tar for .tar.gz/.tgz, Expand-Archive on Windows, unzip elsewhere.
+function extractionCommand(archivePath, destDir) {
+  if (/\.(tar\.gz|tgz)$/.test(archivePath))
+    return { note: 'Extracting tar.gz...', tool: 'tar', args: ['-xzf', archivePath, '-C', destDir], options: {} };
+  if (process.platform === 'win32') {
+    const expand = `Expand-Archive -LiteralPath ${psLiteral(archivePath)} -DestinationPath ${psLiteral(destDir)} -Force`;
+    return {
+      note: 'Extracting...',
+      tool: 'powershell',
+      args: ['-NoProfile', '-Command', expand],
+      options: { windowsHide: true },
+    };
   }
+  return { tool: 'unzip', args: ['-o', archivePath, '-d', destDir], options: {} };
+}
+
+function extractZip(archive, targetDir) {
+  const { note, tool, args, options } = extractionCommand(archive, targetDir);
+  if (note) console.log(`  ${note}`);
+  const run = spawnSync(tool, args, { stdio: 'inherit', ...options });
+  const failure =
+    run.error || (run.status !== 0 && new Error(`Command failed: ${[tool, ...args].join(' ')}`, { cause: run }));
+  if (failure) throw new Error(`Failed to extract ${path.basename(archive)}: ${failure.message}`, { cause: failure });
 }
 
 /**
@@ -599,12 +657,10 @@ async function buildWhisperFromSource(withCuda) {
     // Copy shared libraries (.so) needed at runtime (Linux/macOS)
     if (process.platform !== 'win32') {
       const buildDir = path.join(buildTempDir, 'build');
-      const soDirs = [
-        path.join(buildDir, 'bin'),
-        path.join(buildDir, 'src'), // libwhisper.so
-        path.join(buildDir, 'ggml', 'src'), // libggml*.so
-        path.join(buildDir, 'ggml', 'src', 'ggml-cuda'), // libggml-cuda.so
-      ];
+      // bin, then libwhisper (src), libggml* (ggml/src) and libggml-cuda (ggml/src/ggml-cuda); later copies win.
+      const soDirs = [['bin'], ['src'], ['ggml', 'src'], ['ggml', 'src', 'ggml-cuda']].map((parts) =>
+        path.join(buildDir, ...parts)
+      );
       let soCount = 0;
       for (const dir of soDirs) {
         if (!fs.existsSync(dir)) continue;
@@ -639,13 +695,13 @@ async function buildWhisperFromSource(withCuda) {
       }
     }
 
-    if (!hasWhisperRuntimeLibraries()) {
-      console.log('  [WARN] Build completed, but whisper-cli could not load its runtime libraries.');
-      return false;
-    }
-
-    console.log('\n  [Build] whisper.cpp built and installed successfully!\n');
-    return true;
+    const builtCliRuns = hasWhisperRuntimeLibraries();
+    console.log(
+      builtCliRuns
+        ? '\n  [Build] whisper.cpp built and installed successfully!\n'
+        : '  [WARN] The build finished, but the built whisper-cli cannot load its runtime libraries.'
+    );
+    return builtCliRuns;
   } catch (err) {
     console.log(`  [Build] Build failed: ${err.message}`);
     return false;
@@ -689,7 +745,7 @@ function ensureLlamaBinaries() {
     return [];
   }
   // Read version from main node-llama-cpp
-  let version = '3.18.1';
+  let version = '3.22.3';
   try {
     const main = require(path.join(root, 'node_modules', 'node-llama-cpp', 'package.json'));
     version = main.version || version;
@@ -755,10 +811,19 @@ async function main() {
     console.log('  [llama] Cross-platform binaries installed.\n');
   }
 
+  try {
+    await verifyFfmpegStatic();
+    clearInstallFailure('ffmpeg');
+    console.log('  [ffmpeg] ffmpeg-static binary matches its pinned SHA-256.');
+  } catch (error) {
+    markInstallFailure('ffmpeg', `${error.message} (reinstall with: npm rebuild ffmpeg-static)`);
+  }
+
   console.log('\n[postinstall] Checking whisper-cpp...\n');
 
   // Skip if already installed
-  if (hasWhisperRuntimeLibraries()) {
+  const installedCliRuns = hasWhisperRuntimeLibraries();
+  if (installedCliRuns) {
     console.log('  whisper-cpp already installed. Skipping.\n');
     clearInstallFailure('whisper');
     // VAD 모델과 Vulkan 번들은 이전 실패로 누락됐을 수 있으니 조기 반환 전에도 확인한다.
@@ -767,10 +832,8 @@ async function main() {
     return;
   }
 
-  if (fs.existsSync(WHISPER_CLI)) {
-    console.log('  whisper-cpp install is incomplete. Reinstalling missing runtime libraries...\n');
-  }
-
+  if (fs.existsSync(WHISPER_CLI))
+    console.log('  whisper-cpp is present but cannot start; installing it again with its runtime libraries...\n');
   console.log('  whisper-cpp not found. Downloading...\n');
 
   try {
@@ -918,20 +981,15 @@ async function main() {
       console.log('  [WARN] Could not delete temp file:', e.message);
     }
 
-    // 8. Verify installation and set executable permission
-    if (fs.existsSync(WHISPER_CLI) && process.platform !== 'win32') {
-      try {
-        fs.chmodSync(WHISPER_CLI, 0o755);
-      } catch (_e) {
-        /* ignore */
-      }
-    }
-
-    if (hasWhisperRuntimeLibraries()) {
-      console.log('\n  whisper-cpp installed successfully!\n');
-    } else {
-      console.log('\n  [WARN] Installation is incomplete or whisper-cli cannot load its runtime libraries.\n');
-      console.log('  Expected executable:', WHISPER_CLI);
+    // 8. Archives may drop the executable bit; then check that the CLI starts with its libraries
+    // (a chmod failure is not fatal: a CLI that still cannot run is reported just below)
+    if (process.platform !== 'win32' && fs.existsSync(WHISPER_CLI))
+      await fs.promises.chmod(WHISPER_CLI, 0o755).catch(() => {});
+    const downloadedCliRuns = hasWhisperRuntimeLibraries();
+    if (downloadedCliRuns) console.log('\n  whisper-cpp installed successfully!\n');
+    else {
+      console.log('\n  [WARN] whisper-cpp is incomplete, or whisper-cli cannot load its runtime libraries.\n');
+      console.log(`  Expected executable: ${WHISPER_CLI}`);
     }
 
     // 9. Download CPU fallback build (when main build is CUDA, Windows only)
@@ -1096,43 +1154,47 @@ function clearInstallFailure(scope) {
 }
 
 /**
- * Download the Silero VAD ggml model into whisper-cpp/ if missing.
- * Graceful: any failure just logs a warning (VAD is then skipped at runtime).
+ * Download the Silero VAD ggml models (main + second) into whisper-cpp/ if missing.
+ * Graceful: any failure just logs a warning (VAD / the missed-speech check is then skipped at runtime).
  */
 async function downloadVadModel() {
+  await downloadPinnedVadModel(VAD_MODEL_NAME, VAD_MODEL_SHA256);
+  await downloadPinnedVadModel(SECOND_VAD_MODEL_NAME, SECOND_VAD_MODEL_SHA256);
+}
+
+async function downloadPinnedVadModel(name, sha256) {
+  const modelPath = path.join(WHISPER_CPP_DIR, name);
   try {
-    const pinned = { size: VAD_MODEL_SIZE, sha256: VAD_MODEL_SHA256 };
+    const pinned = { size: VAD_MODEL_SIZE, sha256 };
     // 기존 파일도 고정값으로 검증한다. 유효하면 종료하고, 손상·변조면
     // verifyPinnedDownload가 이미 지웠으므로 같은 호출에서 바로 재다운로드한다.
-    if (fs.existsSync(VAD_MODEL_PATH)) {
+    if (fs.existsSync(modelPath)) {
       try {
-        await verifyPinnedDownload(VAD_MODEL_NAME, VAD_MODEL_PATH, pinned);
+        await verifyPinnedDownload(name, modelPath, pinned);
         return; // already present and valid
       } catch (_e) {
-        console.log(`  [INFO] Existing ${VAD_MODEL_NAME} failed its pinned size/sha256 check; re-downloading...`);
+        console.log(`  [INFO] Existing ${name} failed its pinned size/sha256 check; re-downloading...`);
       }
     }
     if (!fs.existsSync(WHISPER_CPP_DIR)) {
       fs.mkdirSync(WHISPER_CPP_DIR, { recursive: true });
     }
-    console.log(`\n  Downloading Silero VAD model (${VAD_MODEL_NAME}, ~0.9 MB)...`);
-    await downloadFile(VAD_MODEL_URL, VAD_MODEL_PATH);
+    console.log(`\n  Downloading Silero VAD model (${name}, ~0.9 MB)...`);
+    await downloadFile(`https://huggingface.co/ggml-org/whisper-vad/resolve/${VAD_MODEL_REVISION}/${name}`, modelPath);
     // 고정 크기·해시와 대조. 불일치면 파일이 지워지고 아래 catch에서 우아히
     // 건너뛴다(VAD 부재는 런타임에서 정상 처리된다).
-    await verifyPinnedDownload(VAD_MODEL_NAME, VAD_MODEL_PATH, pinned);
-    console.log('  VAD model installed (speech-only processing enabled).\n');
+    await verifyPinnedDownload(name, modelPath, pinned);
+    console.log(`  VAD model ${name} installed.\n`);
   } catch (err) {
-    console.log(`  [WARN] Could not download VAD model: ${err.message}`);
-    console.log('  Subtitle extraction still works; repetition suppression will be reduced.\n');
+    console.log(`  [WARN] Could not download VAD model ${name}: ${err.message}`);
+    console.log(
+      '  Subtitle extraction still works; repetition suppression or the missed-speech check will be reduced.\n'
+    );
   }
 }
 
-if (require.main === module) {
-  main().catch((e) => {
-    console.log('  [postinstall] step skipped:', e.message);
-  });
-}
-
+// A failed step is reported but never fails `npm install`.
+if (require.main === module) main().catch((error) => console.log('  [postinstall] step skipped:', error.message));
 module.exports = {
   hasWhisperRuntimeLibraries,
   hasVulkanRuntimeLibraries,
@@ -1141,6 +1203,8 @@ module.exports = {
   sha256File,
   verifyPinnedDownload,
   verifyWhisperAsset,
+  verifyFfmpegStatic,
+  FFMPEG_STATIC_MANIFEST,
   WHISPER_ASSET_MANIFEST,
   updateInstallFailureMarker,
 };

@@ -2,7 +2,7 @@
 
 English | [한국어](./docs/README.ko.md) | [日本語](./docs/README.ja.md) | [中文](./docs/README.zh.md) | [Polski](./docs/README.pl.md)
 
-Turn any video into multilingual subtitles, locally. Drop in a video, generate an SRT with whisper.cpp, then translate it offline with a downloaded Hy-MT2 model or with free/paid online engines.
+Turn video or audio into multilingual subtitles, locally. Generate an SRT with whisper.cpp, then translate it offline with Hy-MT3 or with an online engine.
 
 > This app creates new subtitles from your video's audio (speech to text). It does not extract embedded subtitle tracks or read on-screen text (no OCR).
 
@@ -21,11 +21,12 @@ Turn any video into multilingual subtitles, locally. Drop in a video, generate a
 
 ## Features
 
-- 100% local speech to text. Your video never leaves your machine, no account, no upload.
-- Offline translation with Hy-MT2 after the initial model download, or online engines (MyMemory, DeepL, OpenAI, Gemini, Claude) with your own keys.
-- Automatic model download. No Python, no manual setup.
-- Sync repair models (large-v2 Sync and Sync Lite) for videos where normal models drift out of sync.
-- Queue, live progress, and local-only job history.
+- Local speech recognition for video and audio; no account or media upload.
+- Offline Hy-MT3 translation after model download, or online engines with your own keys where required.
+- Missed-speech recovery on Windows, including quiet speech and speech over music.
+- Natural cue splitting; Korean, Japanese and Chinese cues omit the final period (ellipses, `?` and `!` stay).
+- Automatic model downloads, queue, live progress and local job history.
+- Sync repair models for timing drift; automatic updates and optional anonymous usage statistics.
 
 ## Getting started
 
@@ -39,25 +40,30 @@ On the release page, choose `WhisperSubTranslate-v<version>-win-x64.zip` under A
 2. For a first check, add a short video (about 10–30 seconds) with clear speech. Keep **Translation → No translation**, choose the spoken language (or Automatic), and leave **Device → Automatic**. The default speech model is `large-v3-turbo`; `tiny`/`base` use less download space for a quick setup check, with lower accuracy.
 3. Click **Start Extraction**. Confirm the selected model download if prompted and keep the internet connected until it finishes. Model download happens once; it is separate from transcription time.
 4. When the job completes, use **Open output folder** to find the `.srt`. By default it is saved beside the source video; existing files are saved under a new name. Check a few lines and their timing in your video player.
-5. To translate, select **Hy-MT2 (local)** and a target language, then start again (or add an existing SRT). The selected translation model downloads separately on first use. After the required models are downloaded, local extraction and local translation work offline without an API key.
+5. To translate, select **Local (Hy-MT3)** and a target language, then start again (or add an existing SRT). The selected translation model downloads separately on first use. After the required models are downloaded, local extraction and local translation work offline without an API key.
+
+#### Output names
+
+Without translation: `video.srt`. With translation: the first target gets `video.srt`, the transcript gets `video.<source-lang>.srt`, and other targets get `video.<lang>.srt`. If the source language is unknown or also selected as a target, the transcript keeps `video.srt` and all translations use language suffixes. Translating an existing SRT creates `name.<lang>.srt` without replacing the input. Existing outputs get a new name unless overwrite is enabled. Audio inputs follow the same rules.
 
 #### Download size and disk space
 
-The Windows ZIP and AI models are **separate downloads**. Approximate decimal sizes for the current release:
+Approximate decimal download sizes from the pinned model manifests. The ZIP size below is the latest published package (2.5.2), not a measured 2.6.0 build. Models download separately; allow extra disk space for the unpacked app and temporary files.
 
-| What you download | Additional download | When needed |
-| --- | ---: | --- |
-| Windows x64 portable ZIP | 2.15 GB | Once per app version |
-| `large-v3-turbo` speech model (default) | 1.62 GB | First extraction with this model |
-| `tiny` / `base` speech model | 77.7 MB / 148 MB | Optional smaller setup check |
-| Hy-MT2 1.8B translation model | 1.13 GB | Only for local translation |
-| Hy-MT2 7B translation model | 6.16 GB | Optional larger local translator |
+| Download                   |             Size |
+| -------------------------- | ---------------: |
+| Windows x64 ZIP (2.5.2)    |          2.15 GB |
+| `large-v3-turbo` (default) |          1.62 GB |
+| `tiny` / `base`            | 77.7 MB / 148 MB |
+| Hy-MT3 1.8B Q4 (default)   |          1.35 GB |
+| Hy-MT3 1.8B Q8             |          1.91 GB |
+| Hy-MT3 7B Q4               |          4.62 GB |
+| Hy-MT3 7B Q6               |          6.16 GB |
+| Hy-MT3 7B Q8               |          8.73 GB |
+| Hy-MT3 30B-A3B IQ2         |         13.08 GB |
+| Hy-MT3 30B-A3B Q4          |         19.50 GB |
 
-ZIP + default speech model is about **3.77 GB of network downloads**; adding Hy-MT2 1.8B makes it about **4.90 GB**. These are not free-disk-space requirements: extraction needs space for both the ZIP and unpacked app, and processing also needs temporary audio, output and download headroom. The unpacked Windows app size is not measured here, so no exact total disk requirement is claimed. Sync models need additional engine/model downloads; see [Speech recognition models](#speech-recognition-models).
-
-Models normally live on the system drive under `%APPDATA%\whispersubtranslate`, even when the EXE is on another drive. For a self-contained installation, create `portable-data` next to the EXE **before first launch**; see [Portable data layout](#portable-data-layout).
-
-If the first job seems stuck, distinguish **model downloading**, **speech extraction**, and **translation** in the log. For unexpectedly slow local translation, check the actual backend shown in the log, then use **Settings → Copy diagnostics**. Speech recognition and translation choose their backends separately; owning an NVIDIA GPU does not prove a translation job used CUDA.
+Sync downloads are listed under [Speech recognition models](#speech-recognition-models). Models use the user data folder; see [Portable data layout](#portable-data-layout).
 
 ### Developers
 
@@ -94,12 +100,19 @@ Build on Windows for normal Windows dependency installation. When cross-building
 
 ## Translation engines
 
-Download a Tencent Hy-MT2 model once to translate subtitles offline, or use free/paid online engines (API keys required where applicable).
+Download a Tencent Hy-MT3 model once to translate subtitles offline, or use free/paid online engines (API keys required where applicable).
+
+Notes list recommended VRAM / RAM. Download size is not runtime memory use.
 
 | Engine                             | Offline | API key | Cost            | Notes                                                                                        |
 | ---------------------------------- | :-----: | :-----: | --------------- | -------------------------------------------------------------------------------------------- |
-| Hy-MT2 1.8B (local, default)       |   Yes   |   No    | Free            | ~1.13GB, VRAM 2GB / RAM 4GB, on-device                                                       |
-| Hy-MT2 7B (local)                  |   Yes   |   No    | Free            | ~6.16GB, VRAM 8GB / RAM 12GB, larger model                                                   |
+| Hy-MT3 1.8B Q4 (local, default)    |   Yes   |   No    | Free            | ~1.35GB, VRAM 2GB / RAM 4GB, on-device                                                       |
+| Hy-MT3 1.8B Q8 (local)             |   Yes   |   No    | Free            | ~1.91GB, VRAM 4GB / RAM 4GB, higher precision                                                |
+| Hy-MT3 7B Q4 (local)               |   Yes   |   No    | Free            | ~4.62GB, VRAM 6GB / RAM 8GB, for 6 GB graphics cards                                         |
+| Hy-MT3 7B Q6 (local)               |   Yes   |   No    | Free            | ~6.16GB, VRAM 8GB / RAM 12GB, for 8 GB+ graphics cards                                       |
+| Hy-MT3 7B Q8 (local)               |   Yes   |   No    | Free            | ~8.73GB, VRAM 12GB / RAM 16GB, for 12 GB+ graphics cards                                     |
+| Hy-MT3 30B-A3B IQ2 (local)         |   Yes   |   No    | Free            | ~13.1GB, VRAM 16GB / RAM 16GB, largest model                                                 |
+| Hy-MT3 30B-A3B Q4 (local)          |   Yes   |   No    | Free            | ~19.5GB, VRAM 24GB / RAM 32GB (Mac: 32GB memory)                                             |
 | MyMemory                           |   No    |   No    | Free            | Daily limits apply                                                                           |
 | DeepL                              |   No    |   Yes   | Varies by plan  | Check your account's current API limits                                                      |
 | OpenAI (configurable model)        |   No    |   Yes   | Paid            | Select or enter a model in Settings                                                          |
@@ -107,59 +120,59 @@ Download a Tencent Hy-MT2 model once to translate subtitles offline, or use free
 | Claude (configurable model)        |   No    |   Yes   | Paid            | Select or enter a model in Settings ([get key](https://console.anthropic.com/settings/keys)) |
 | Custom OpenAI-compatible providers |   No    |   Yes   | Varies          | Bring your own endpoint (OpenRouter, Ollama, vLLM, …)                                        |
 
-Local Hy-MT2 translation needs no API key or network connection after the model download, and has no per-use cost. Subtitle text stays on your machine when using this engine.
+Local Hy-MT translation needs no API key or network connection after the model download, and has no per-use cost. Subtitle text stays on your machine when using this engine.
 
-Hy-MT2 downloads use pinned model revisions and are checked against exact file sizes and SHA-256 digests before installation. Existing models are also hash-checked before loading, with successful checks cached for unchanged files during the app session. A failed integrity check does not delete an existing model.
+Before a local model downloads, the app compares its recommended VRAM and RAM with this PC (the graphics memory node-llama-cpp reports for CUDA, Vulkan or Metal, and the PC's RAM) and warns if the model is likely to run much slower or not load. You can still continue. Hy-MT downloads use pinned model revisions and are checked against exact file sizes and SHA-256 digests before installation. Existing models are also hash-checked before loading, with successful checks cached for unchanged files during the app session. A failed integrity check does not delete an existing model.
 
-Local translation selects its GPU backend automatically; NVIDIA hardware can use Vulkan as well as CUDA, depending on backend availability. This selection is separate from whisper.cpp speech recognition. CPU mode is also available.
+Local translation selects CUDA, Vulkan, Metal or CPU according to availability, separately from speech recognition. Other GPU workloads can slow it down. A timed-out, partly offloaded model can fall back to CPU until restart.
 
 **One at a time** is the default and can still use the GPU. **Automatic** is an opt-in experimental mode that adjusts parallel translation when the model is fully loaded on CUDA and memory permits. It can be slower, especially on short jobs. If problems occur, select One at a time. Recoverable parallel setup or memory failures announce a one-at-a-time retry on the same GPU and record the original cause in `errors.log`; this is separate from device-auto CPU fallback and does not guarantee success.
 
 ### Translation quality (offline engine)
 
-WhisperSubTranslate supports downloading Tencent's Hy-MT2 models (1.8B default, 7B optional). Tencent's official evaluation shows the Hy-MT2 family competing with leading commercial translation APIs, and ahead of several of them on some benchmarks.
+The local engine is Tencent's Hy-MT3 (1.8B default; 7B and 30B-A3B optional). Tencent's [Hy-MT3 report](https://arxiv.org/abs/2611.27673) gives its results on standard machine translation benchmarks; those measure the model itself, not WhisperSubTranslate.
 
-![Hy-MT2 translation benchmark, official Tencent figures](assets/hy-mt2-benchmark.png)
-
-Source: official benchmarks from Tencent: [Hy-MT2 repository](https://github.com/Tencent-Hunyuan/Hy-MT2), [technical report](https://arxiv.org/pdf/2605.22064), [models on HuggingFace](https://huggingface.co/tencent/Hy-MT2-1.8B). The chart is redrawn from Tencent's official Figure 1, with supported-model (1.8B/7B) numbers checked against the paper tables. These figures measure the underlying model on standard machine translation benchmarks (WildMTBench, WMT25, FLORES-200, etc.), not a WhisperSubTranslate-specific benchmark.
-
-For long videos (1hr+), MyMemory's daily limit can cause slowdowns. Use Gemini, DeepL, or a configured GPT model instead.
+MyMemory has daily limits; for longer jobs, consider another engine.
 
 ## Speech recognition models
 
 Models download on demand into `_models/`. NVIDIA GPUs use CUDA, other Vulkan-capable GPUs (AMD, Intel) use Vulkan, and CPU is the fallback. Pick a size that fits your GPU.
 
-| Model                    | Size    | VRAM   | Speed   | Notes                                |
-| ------------------------ | ------- | ------ | ------- | ------------------------------------ |
-| tiny                     | ~75MB   | ~1GB   | Fastest | Basic                                |
-| base                     | ~142MB  | ~1GB   | Fast    | Good                                 |
-| small                    | ~466MB  | ~1GB   | Medium  | Better                               |
-| medium                   | ~1.5GB  | ~2GB   | Medium  | Great                                |
-| large-v3                 | ~3GB    | ~4GB   | Slow    | Best transcription                   |
-| large-v3-turbo (default) | ~1.62GB | ~2GB   | Fast    | Best all-round                       |
-| large-v2 Sync            | ~4.4GB  | ~4.5GB | Slow    | Separate engine; fixes subtitle sync |
-| large-v2 Sync Lite       | shared  | ~3GB   | Slow    | Same file as Sync, int8, lower VRAM  |
+| Model                    | Size    | VRAM   | Speed   | Notes                                        |
+| ------------------------ | ------- | ------ | ------- | -------------------------------------------- |
+| tiny                     | 77.7 MB | ~1GB   | Fastest | Basic                                        |
+| base                     | 148 MB  | ~1GB   | Fast    | Good                                         |
+| small                    | 488 MB  | ~1GB   | Medium  | Better                                       |
+| medium                   | 1.53 GB | ~2GB   | Medium  | Great                                        |
+| large-v3                 | 3.10 GB | ~4GB   | Slow    | Slower than large-v3-turbo but more accurate |
+| large-v3-turbo (default) | ~1.62GB | ~2GB   | Fast    | Best all-round                               |
+| large-v2 Sync            | 4.51 GB | ~4.5GB | Slow    | Separate engine; fixes subtitle sync         |
+| large-v2 Sync Lite       | shared  | ~3GB   | Slow    | Same file as Sync, int8, lower VRAM          |
 
-Sync and Sync Lite use a separate Faster-Whisper engine (auto-downloaded once; engine archive ~1.4GB, model file ~3GB, ~4.4GB combined) and share the same model file, so one download covers both. Use them only when normal models drift out of sync; they are most accurate on non-English video (Japanese, Korean, Chinese). English is usually fine with large-v3-turbo.
+Sync and Sync Lite share one model download and use a separate Faster-Whisper engine: about 1.42 GB for the engine archive plus 3.09 GB for the model (about 4.51 GB total). Use these models when normal recognition drifts out of sync.
+
+The Sync engine does not yet support RTX 50 series GPUs: Sync models run on CPU on these cards. Use `large-v3-turbo` for GPU recognition.
 
 Sizes and memory requirements are approximate. Actual RAM/VRAM use depends on the backend, model and settings; download size is not runtime memory usage.
 
 ## Language support
 
 - UI: Korean, English, Japanese, Chinese, Polish
-- Translation targets (15): ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
+- 15 target languages for translation: ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
 - Audio recognition: 100+ languages via whisper.cpp
 
 ## Data storage
 
-Settings, model files, logs and history are stored locally. Online translation sends subtitle text to the selected service; local Hy-MT2 translation does not.
+Settings, model files, logs and history are stored locally. Online translation sends subtitle text to the selected service; local Hy-MT translation does not.
 
-| Data                | Location                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings & API keys | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                      |
-| Job history         | `%APPDATA%\whispersubtranslate\history.json` (up to 200 entries)                                                                                  |
-| Error logs          | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                   |
-| Models              | `%APPDATA%\whispersubtranslate\_models` (user data folder; non-ASCII Windows accounts fall back to `C:\Users\Public\WhisperSubTranslate\_models`) |
+**Updates and anonymous usage statistics (2.6.0).** The app checks for updates at startup. With **Send anonymous usage statistics** enabled (default), the first successful update check each UTC day sends the app version, OS, CPU architecture, UI language and a random install ID to the project update server. Later checks that day, or checks when the server is unavailable, use GitHub directly without an ID. No file names, paths, subtitles or API keys are sent. Turn it off in **Settings → Updates and statistics** to check GitHub directly without an ID. **Automatically download updates** (default on for Windows portable builds) downloads updates while idle, verifies SHA-256 and replaces the app folder on restart, leaving user data intact. Older 2.5.2 builds must be updated manually.
+
+| Data                | Location                                                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings & API keys | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                                                                                      |
+| Job history         | `%APPDATA%\whispersubtranslate\history.json` (up to 200 entries)                                                                                                                                                  |
+| Error logs          | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                                                                                   |
+| Models              | `%APPDATA%\whispersubtranslate\_models` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\WhisperSubTranslate-<SID>\_models` limited to that account) |
 
 Local translation models are stored in `%APPDATA%\whispersubtranslate\hy-mt-models`. The paths above are Windows defaults; portable mode redirects the user data folder.
 
@@ -173,18 +186,15 @@ By default models, caches, and settings live under `%APPDATA%` (system SSD). To 
 
 ## Contributing
 
+Read the [contributor terms](CONTRIBUTING.md#contributor-terms) before submitting a contribution.
+
 Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for branch
 naming, commit style, the manual test checklist, and the manual whisper.cpp
 build. To add a UI language or translation target, see the
 [Translation Guide](docs/TRANSLATION.md).
 
-Help translate the app UI on
-[Weblate](https://hosted.weblate.org/engage/whispersubtranslate/); translatable
-UI strings live in [`locales/*.json`](locales/).
-
-<a href="https://hosted.weblate.org/engage/whispersubtranslate/">
-  <img src="https://hosted.weblate.org/widget/whispersubtranslate/ui/multi-auto.svg" alt="Translation status" />
-</a>
+The UI translations in [`locales/*.json`](locales/) are maintained by the
+project maintainer.
 
 ## Contributors
 
@@ -192,7 +202,7 @@ Thanks to everyone who helps make WhisperSubTranslate better.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>
-<a href="https://github.com/AtillaTahak"><img src="https://github.com/AtillaTahak.png?size=80" width="80" alt="AtillaTahak" title="AtillaTahak" /></a>
+<a href="https://github.com/AtillaTahak" title="AtillaTahak"><img src="https://github.com/AtillaTahak.png?size=80" width="80" alt="AtillaTahak" /></a>
 
 ## Support
 
@@ -203,7 +213,7 @@ If this project saves you time, supporting it directly helps with bug fixes, mod
 ## Acknowledgments
 
 - whisper.cpp by Georgi Gerganov: [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-- Hy-MT2 by Tencent: [Tencent-Hunyuan/Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2)
+- Hy-MT3 by Tencent: [Tencent-Hunyuan/Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3); Hy-MT3 7B Q4/Q6 quantisation by [Xylolabs](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF)
 - FFmpeg: [ffmpeg.org](https://ffmpeg.org/)
 - Faster-Whisper-XXL: [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win)
 - Silero VAD, `deepl-node`, `node-llama-cpp`, `axios`, and other npm dependencies

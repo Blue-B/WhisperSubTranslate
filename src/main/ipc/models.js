@@ -22,6 +22,9 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
   ipcMain.handle(C.DELETE_WHISPER_MODEL, (_event, modelName) => transcription.deleteWhisperModel(modelName));
   ipcMain.handle(C.DOWNLOAD_SYNC_ENGINE, () => transcription.downloadSyncEngine());
   ipcMain.handle(C.DELETE_SYNC_ENGINE, () => transcription.deleteSyncEngine());
+  ipcMain.handle(C.SPEAKER_DIARIZATION_STATUS, () => transcription.getSpeakerDiarizationStatus());
+  ipcMain.handle(C.DOWNLOAD_SPEAKER_DIARIZATION, () => transcription.downloadSpeakerDiarization());
+  ipcMain.handle(C.CANCEL_SPEAKER_DIARIZATION_DOWNLOAD, () => transcription.cancelSpeakerDiarizationDownload());
   ipcMain.handle(C.OPEN_MODELS_FOLDER, async () => {
     const dir = transcription.getGgmlModelsDir();
     try {
@@ -46,6 +49,9 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
       requirements: meta?.requirements,
     };
   });
+  ipcMain.handle(C.LOCAL_MODEL_FIT, (_event, modelId) =>
+    localTranslator.checkHardwareFit(modelId || localTranslator.DEFAULT_MODEL_ID)
+  );
   ipcMain.handle(C.LOCAL_MODEL_DOWNLOAD, async (event, modelId) => {
     const id = modelId || localTranslator.DEFAULT_MODEL_ID;
     if (localTranslator.isModelInstalled(id)) return { success: true, alreadyInstalled: true };
@@ -77,9 +83,20 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
     return true;
   });
   ipcMain.handle(C.LOCAL_MODEL_DELETE, async (_event, modelId) => {
+    const id = modelId || localTranslator.DEFAULT_MODEL_ID;
+    if (!Object.hasOwn(localTranslator.MODELS, id)) return false;
     await localTranslator.unloadModel();
-    localTranslator.deleteModel(modelId || localTranslator.DEFAULT_MODEL_ID);
+    localTranslator.deleteModel(id);
     return true;
+  });
+  ipcMain.handle(C.LOCAL_HY_MT2_FILES, () => localTranslator.findHyMt2Files().map((file) => file.sizeBytes));
+  ipcMain.handle(C.LOCAL_HY_MT2_DELETE, () => {
+    try {
+      localTranslator.deleteHyMt2Files();
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
   });
 }
 

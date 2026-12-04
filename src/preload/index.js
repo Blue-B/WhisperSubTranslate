@@ -38,6 +38,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadSyncEngine: () => ipcRenderer.invoke('download-sync-engine'),
   deleteSyncEngine: () => ipcRenderer.invoke('delete-sync-engine'),
 
+  // 화자 변경 '-' 표시(실험 기능) 엔진 상태 / 다운로드 / 그 다운로드만 취소.
+  speakerDiarizationStatus: () => ipcRenderer.invoke('speaker-diarization-status'),
+  downloadSpeakerDiarization: () => ipcRenderer.invoke('download-speaker-diarization'),
+  cancelSpeakerDiarizationDownload: () => ipcRenderer.invoke('cancel-speaker-diarization-download'),
+
   // Whisper 다운로드 진행률 구독
   onWhisperModelProgress: (callback) => {
     const handler = (_event, data) => callback(data);
@@ -118,6 +123,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
   openErrorLogLocation: () => ipcRenderer.invoke('open-error-log-location'),
 
+  // 내려받아 둔 업데이트로 다시 시작
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+
   // 현재 버전 가져오기
   getCurrentVersion: () => {
     return ipcRenderer.invoke('get-current-version');
@@ -159,12 +167,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return file.name; // 최소한 파일명은 반환
   },
 
-  // Local Hy-MT2 model
+  // Local Hy-MT model
   localModelList: () => ipcRenderer.invoke('local-model-list'),
   localModelStatus: (modelId) => ipcRenderer.invoke('local-model-status', modelId),
   localModelDownload: (modelId) => ipcRenderer.invoke('local-model-download', modelId),
   localModelCancel: (modelId) => ipcRenderer.invoke('local-model-cancel', modelId),
   localModelDelete: (modelId) => ipcRenderer.invoke('local-model-delete', modelId),
+  localHyMt2Files: () => ipcRenderer.invoke('local-hy-mt2-files'),
+  localHyMt2Delete: () => ipcRenderer.invoke('local-hy-mt2-delete'),
+  localModelFit: (modelId) => ipcRenderer.invoke('local-model-fit', modelId),
   onLocalModelProgress: (callback) => {
     const handler = (_event, data) => callback(data);
     ipcRenderer.on('local-model-progress', handler);

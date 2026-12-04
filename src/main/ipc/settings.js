@@ -1,31 +1,76 @@
 const path = require('path');
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 const axios = require('axios');
 const C = require('../../shared/ipc-channels');
 const EnhancedSubtitleTranslator = require('../services/translator');
+const appUpdater = require('../services/app-updater');
+const { writeFileAtomic } = require('../services/file-safety');
 const { isAllowedExternalUrl } = require('./files');
 
 const CURRENT_VERSION = require('../../../package.json').version;
 const GITHUB_REPO = 'blue-b/WhisperSubTranslate';
+// Base URL of the update worker in infra/update-worker (e.g. https://wst-update.example.workers.dev).
+// Empty: the update check asks the GitHub API directly and no install id is sent.
+const UPDATE_ENDPOINT = 'https://wst-update.foliyo.workers.dev';
+const USAGE_ID_FILE = 'usage-id.json';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ALLOWED_AUDIO_FILES = new Set(['nya.wav']);
 const AUDIO_DIR = 'assets';
 const SOURCE_ROOT = path.resolve(__dirname, '../../..');
 
-function compareVersions(first, second) {
-  const a = first.split('.').map(Number);
-  const b = second.split('.').map(Number);
-  for (let index = 0; index < Math.max(a.length, b.length); index++) {
-    if ((a[index] || 0) > (b[index] || 0)) return 1;
-    if ((a[index] || 0) < (b[index] || 0)) return -1;
+// The anonymous usage count: one worker request per UTC day with a random install id kept in userData.
+// Returns null (ask GitHub without an id) when statistics are off, the endpoint is unset, today was
+// already counted, or the id cannot be stored.
+async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now) {
+  if (!endpoint || settings.usageStats === false || !userDataDir) return null;
+  const file = path.join(userDataDir, USAGE_ID_FILE);
+  let usage = {};
+  try {
+    usage = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (_error) {}
+  const day = now.toISOString().slice(0, 10);
+  if (usage.lastReportDay === day) return null;
+  try {
+    if (!UUID_PATTERN.test(usage.installId)) {
+      usage = { installId: randomUUID() };
+      writeFileAtomic(file, JSON.stringify(usage));
+    }
+    const query = new URLSearchParams({
+      v: CURRENT_VERSION,
+      os: process.platform,
+      arch: process.arch,
+      lang: settings.uiLanguage || 'ko',
+      id: usage.installId,
+    });
+    const response = await axios.get(`${endpoint}/v1/update?${query}`, { timeout: 10000 });
+    if (typeof response.data?.tag_name !== 'string') throw new Error('Update worker returned no release');
+    writeFileAtomic(file, JSON.stringify({ ...usage, lastReportDay: day }));
+    return response.data;
+  } catch (error) {
+    console.warn('[Update] Update worker unavailable, asking GitHub:', error.message);
+    return null;
   }
-  return 0;
 }
 
-async function checkForUpdates() {
+async function checkForUpdates(settings = {}, options = {}) {
+  const {
+    endpoint = UPDATE_ENDPOINT,
+    userDataDir = require('electron').app?.getPath('userData'),
+    now = new Date(),
+  } = options;
   try {
-    const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, { timeout: 10000 });
-    const latestVersion = response.data.tag_name.replace(/^v/, '');
-    let releaseUrl = response.data.html_url;
+    const release =
+      (await fetchFromUpdateWorker(settings, endpoint, userDataDir, now)) ||
+      (
+        await axios.get(
+          `${appUpdater.UPDATE_TEST_ORIGIN || 'https://api.github.com'}/repos/${GITHUB_REPO}/releases/latest`,
+          { timeout: 10000 }
+        )
+      ).data;
+    const latestVersion = release.tag_name.replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(latestVersion)) return { hasUpdate: false, error: 'Invalid release version' };
+    let releaseUrl = release.html_url;
     try {
       const parsed = new URL(releaseUrl);
       parsed.search = '';
@@ -34,11 +79,12 @@ async function checkForUpdates() {
     } catch (_error) {}
     if (!isAllowedExternalUrl(releaseUrl)) return { hasUpdate: false, error: 'Invalid release URL' };
     return {
-      hasUpdate: compareVersions(latestVersion, CURRENT_VERSION) > 0,
+      hasUpdate: appUpdater.compareVersions(latestVersion, CURRENT_VERSION) > 0,
       currentVersion: CURRENT_VERSION,
       latestVersion,
       releaseUrl,
-      releaseName: response.data.name || `v${latestVersion}`,
+      releaseName: release.name || `v${latestVersion}`,
+      windowsAssets: appUpdater.pickWindowsAssets(release, latestVersion),
     };
   } catch (error) {
     return { hasUpdate: false, error: error.message };
@@ -76,6 +122,7 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     try {
       const result = translator.saveApiKeys(keys);
       if (keys && 'selectedDevice' in keys) transcription.applyGpuSelection(keys.selectedDevice);
+      if (result && keys?.autoDownloadUpdates === false) appUpdater.disable();
       return { success: !!result, insecure: !!result?.insecure };
     } catch (error) {
       return { success: false, error: error.message };
@@ -123,6 +170,12 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
   });
 
   ipcMain.handle(C.GET_CURRENT_VERSION, () => CURRENT_VERSION);
+  ipcMain.handle(C.INSTALL_UPDATE, async () => {
+    if (appUpdater.isBusy()) return { success: false, busy: true };
+    if (!(await appUpdater.applyUpdate(true))) return { success: false };
+    app.quit();
+    return { success: true };
+  });
   ipcMain.handle(C.GET_GPU_INFO, () => transcription.getGpuStatus());
   ipcMain.handle(C.GET_AUDIO_DATA, (_event, filename) => {
     try {

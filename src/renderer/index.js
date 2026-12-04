@@ -376,11 +376,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // 현재 표시 중인 업데이트 정보 저장 (언어 변경 시 배너 텍스트 업데이트용)
 let currentUpdateInfo = null;
+// "나중에"를 누른 상태. 다운로드가 끝나 다시 시작할 수 있게 되면 한 번 더 보여 준다.
+let updateBannerDismissedState = null;
 
 function initUpdateListener() {
-  // main process에서 'update-available' 이벤트를 받아 배너 표시
+  // main process에서 'update-available' 이벤트(상태 변화 포함)를 받아 배너 표시
   window.electronAPI.onUpdateAvailable((updateInfo) => {
-    console.log('[Update] Received update-available from main:', updateInfo);
     if (updateInfo && updateInfo.hasUpdate) {
       showUpdateBanner(updateInfo);
     }
@@ -388,39 +389,65 @@ function initUpdateListener() {
   console.log('[Update] Update listener initialized');
 }
 
-function showUpdateBanner(updateInfo) {
-  const banner = document.getElementById('updateBanner');
+function renderUpdateBanner() {
+  const info = currentUpdateInfo;
   const message = document.getElementById('updateMessage');
   const downloadBtn = document.getElementById('updateDownloadBtn');
   const laterBtn = document.getElementById('updateLaterBtn');
-
-  if (!banner || !message) return;
-
-  // 업데이트 정보 저장 (언어 변경 시 사용)
-  currentUpdateInfo = updateInfo;
-
-  // I18N 텍스트 설정
+  if (!info || !message) return;
   const t = I18N[currentUiLang] || I18N.ko;
-  message.textContent = t.updateMessage(updateInfo.latestVersion);
-  if (downloadBtn) downloadBtn.textContent = t.updateDownload;
+  const version = info.latestVersion;
+  const texts = {
+    downloading: () => t.updateDownloading(version, info.percent || 0),
+    extracting: () => `${t.updateMessage(version)} · ${t.downloadStage.extracting}`,
+    paused: () => t.updatePaused(version),
+    ready: () => (info.busy ? t.updateBusy : t.updateReady(version)),
+    'disk-space': () => t.updateNoSpace(version, info.needGB),
+  };
+  message.textContent = (texts[info.state] || (() => t.updateMessage(version)))();
+  if (downloadBtn) {
+    downloadBtn.textContent = info.state === 'ready' ? t.updateRestart : t.updateDownload;
+    // 내려받는 동안에는 릴리스 페이지 버튼을 숨긴다.
+    downloadBtn.style.display = ['downloading', 'extracting', 'paused'].includes(info.state) ? 'none' : '';
+  }
   if (laterBtn) laterBtn.textContent = t.updateLater;
+}
 
-  // 배너 표시
+function showUpdateBanner(updateInfo) {
+  const banner = document.getElementById('updateBanner');
+  const downloadBtn = document.getElementById('updateDownloadBtn');
+  const laterBtn = document.getElementById('updateLaterBtn');
+  if (!banner) return;
+
+  currentUpdateInfo = updateInfo;
+  renderUpdateBanner();
+  if (updateBannerDismissedState && !(updateInfo.state === 'ready' && updateBannerDismissedState !== 'ready')) return;
+  updateBannerDismissedState = null;
   banner.style.display = 'flex';
   document.body.classList.add('has-update-banner');
 
-  // 다운로드 버튼 클릭
   if (downloadBtn) {
-    downloadBtn.onclick = () => {
-      window.electronAPI.openExternal(updateInfo.releaseUrl);
+    downloadBtn.onclick = async () => {
+      if (currentUpdateInfo?.state !== 'ready') {
+        window.electronAPI.openExternal(currentUpdateInfo.releaseUrl);
+        return;
+      }
+      const result = await window.electronAPI.installUpdate();
+      if (result?.busy) {
+        currentUpdateInfo = { ...currentUpdateInfo, busy: true };
+        renderUpdateBanner();
+      } else if (!result?.success) {
+        currentUpdateInfo = { ...currentUpdateInfo, state: 'failed' };
+        renderUpdateBanner();
+      }
     };
   }
 
-  // 나중에 버튼 클릭
+  // 나중에: 배너만 닫는다. 준비된 업데이트는 다음 정상 종료 때 적용된다.
   if (laterBtn) {
     laterBtn.onclick = () => {
+      updateBannerDismissedState = currentUpdateInfo?.state || 'available';
       hideUpdateBanner();
-      // 세션 동안 다시 표시하지 않음 (localStorage 사용하지 않음 - 매번 알림)
     };
   }
 }
@@ -429,24 +456,7 @@ function showUpdateBanner(updateInfo) {
 function updateBannerLanguage() {
   const banner = document.getElementById('updateBanner');
   if (!banner || banner.style.display === 'none') return;
-
-  // main process의 update event에서 설정한 window.currentUpdateInfo 또는 renderer의 currentUpdateInfo 사용
-  const updateInfo = window.currentUpdateInfo || currentUpdateInfo;
-  if (!updateInfo) {
-    console.log('[Update] No update info available for language change');
-    return;
-  }
-
-  const message = document.getElementById('updateMessage');
-  const downloadBtn = document.getElementById('updateDownloadBtn');
-  const laterBtn = document.getElementById('updateLaterBtn');
-
-  const t = I18N[currentUiLang] || I18N.ko;
-  if (message) message.textContent = t.updateMessage(updateInfo.latestVersion);
-  if (downloadBtn) downloadBtn.textContent = t.updateDownload;
-  if (laterBtn) laterBtn.textContent = t.updateLater;
-
-  console.log('[Update] Banner language updated to:', currentUiLang);
+  renderUpdateBanner();
 }
 
 function hideUpdateBanner() {

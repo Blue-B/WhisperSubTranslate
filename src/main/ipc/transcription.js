@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const C = require('../../shared/ipc-channels');
-const { applySrtCleanup, wrapCuesForDisplay } = require('../services/srt-cleanup');
+const { applySrtCleanup, removeTrailingPeriods, wrapCuesForDisplay } = require('../services/srt-cleanup');
 const { outputDestination, writeFileAtomic } = require('../services/file-safety');
 
 function registerTranscriptionHandlers(ipcMain, transcription) {
@@ -41,15 +41,19 @@ function registerTranscriptionHandlers(ipcMain, transcription) {
         const raw = fs.readFileSync(srtPath, 'utf8');
         let content = raw;
         if (cleanup && (cleanup.removeSpeakerTags || cleanup.removeSDH)) {
-          const cleaned = applySrtCleanup(raw, cleanup);
+          const cleaned = applySrtCleanup(raw, { ...cleanup, speakerDashes: payload.speakerDashes === true });
           if (!cleaned.trim() && raw.trim())
             send(C.OUTPUT_UPDATE, 'Output cleanup skipped (would remove all lines).\n');
           else content = cleaned;
         }
+        // Language of the transcript: the user's choice, or what whisper detected with Auto (null if unknown).
+        const transcriptLang =
+          language && language !== 'auto' ? language : transcription.getDetectedLanguage?.() || null;
+        content = removeTrailingPeriods(content, transcriptLang);
         content = wrapCuesForDisplay(content) || content;
         if (transcription.isStopped()) throw new Error('Stopped by user');
         const saved = writeFileAtomic(destination.path, content, destination.policy);
-        results.push({ source: currentFile, srtPath: saved, skipped: !saved });
+        results.push({ source: currentFile, srtPath: saved, skipped: !saved, language: transcriptLang });
         if (saved) send(C.OUTPUT_UPDATE, `Completed: ${path.basename(currentFile)}\n`);
       } catch (error) {
         const message = error?.message || String(error);

@@ -29,7 +29,7 @@ function rebuildLanguageSelectOptions(lang) {
   const sel = document.getElementById('languageSelect');
   if (!sel) return;
   const originalValue = sel.value;
-  const codes = ['auto', 'ko', 'en', 'ja', 'zh', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'hu', 'ar', 'pl'];
+  const codes = ['auto', 'ko', 'en', 'ja', 'zh', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'hu', 'ar', 'pl', 'uk'];
   sel.replaceChildren();
   codes.forEach((code) => {
     const opt = document.createElement('option');
@@ -128,7 +128,10 @@ async function checkGpuCompatibility() {
     computeCap: info.computeCap,
     backend: info.cudaCompatible ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
     legacyNvidia: !!(info.available && !info.cudaCompatible),
+    syncCpuOnly: !!info.syncCpuOnly,
+    syncUnsupported: info.syncUnsupported || [],
   };
+  updateSyncModelUI();
   const deviceStatus = document.getElementById('deviceStatus');
   if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
 
@@ -139,6 +142,7 @@ async function checkGpuCompatibility() {
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
   sel.addEventListener('change', () => {
     if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
+    updateSyncModelUI();
   });
   if (_savedDevice && sel.querySelector(`option[value="${_savedDevice}"]`)) {
     sel.value = _savedDevice;
@@ -430,6 +434,9 @@ function applyI18n(lang) {
   document.querySelectorAll('.model-refresh').forEach((btn) => {
     btn.title = d.modelRefreshTitle || '';
   });
+  document.querySelectorAll('.combo-btn').forEach((btn) => {
+    btn.title = d.comboSelectTitle || '';
+  });
   setText('customProvidersHint', d.customProvidersHint);
   // placeholders & help
   const deeplInput = document.getElementById('deeplApiKey');
@@ -483,12 +490,75 @@ function applyI18n(lang) {
 // 싱크 우선 엔진(Faster-Whisper large-v2)이 선택되면 장치 카드에 동작 힌트를 띄운다.
 // 장치 선택은 일반 모델과 동일하게 따른다: CPU=CPU만, GPU=GPU만, 자동=GPU 먼저 후 CPU 폴백.
 // 모델 변경/설정 로드/모델목록 재구성 후 호출.
+// 화자 변경 '-' 표시(실험 기능). 켤 때 필요한 파일이 없으면 받아 두고, 실패·취소면 다시 끈다.
+let speakerDashesDownloading = false;
+async function refreshSpeakerDashesSetting() {
+  const checkbox = document.getElementById('speakerDashesCheckbox');
+  if (!checkbox || speakerDashesDownloading) return;
+  const state = await window.electronAPI?.speakerDiarizationStatus?.().catch(() => null);
+  const supported = !!state?.supported;
+  checkbox.disabled = !supported;
+  const on = supported && localStorage.getItem('speakerDashes') === 'true';
+  // 파일이 없거나 검증에 실패했으면 켜진 것으로 두지 않는다(받아쓰기마다 건너뛴다). 다시 켜면 내려받는다.
+  if (on && !state.installed) localStorage.setItem('speakerDashes', 'false');
+  checkbox.checked = on && state.installed;
+  document.getElementById('speakerDashesUnsupported').hidden = supported;
+}
+
+async function toggleSpeakerDashes(checkbox) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  if (!checkbox.checked) {
+    localStorage.setItem('speakerDashes', 'false');
+    if (speakerDashesDownloading) await window.electronAPI.cancelSpeakerDiarizationDownload();
+    return;
+  }
+  if (speakerDashesDownloading) return;
+  const state = await window.electronAPI.speakerDiarizationStatus().catch(() => null);
+  if (!state?.supported) {
+    checkbox.checked = false;
+    return;
+  }
+  if (!state.installed) {
+    if (!confirm(`${d.speakerDashesLabel} (~276 MB) — ${d.confirmDownloadModel}`)) {
+      checkbox.checked = false;
+      return;
+    }
+    const status = document.getElementById('speakerDashesStatus');
+    speakerDashesDownloading = true;
+    status.textContent = `${d.speakerDashesDownloading} 0%`;
+    status.hidden = false;
+    let result;
+    try {
+      result = await window.electronAPI.downloadSpeakerDiarization();
+    } catch (error) {
+      result = { success: false, error: error?.message || String(error) };
+    } finally {
+      speakerDashesDownloading = false;
+      status.hidden = true;
+    }
+    if (!result?.success) {
+      checkbox.checked = false;
+      localStorage.setItem('speakerDashes', 'false');
+      if (!result?.userStopped) alert(`${d.toastDownloadFailed}: ${getLocalizedError(result?.error)}`);
+      return;
+    }
+  }
+  localStorage.setItem('speakerDashes', String(checkbox.checked));
+}
+
 function updateSyncModelUI() {
   const _mv = document.getElementById('modelSelect')?.value;
   const isSync = _mv === 'large-v2-sync' || _mv === 'large-v2-sync-lite';
   // 장치 카드에 싱크 엔진 장치 선택 힌트(잠금 아님)를 표시. 싱크 모델일 때만 표시.
   const deviceNote = document.getElementById('deviceSyncLockNote');
   if (deviceNote) deviceNote.style.display = isSync ? '' : 'none';
+  // RTX 50(Blackwell): 싱크 엔진이 이 GPU를 못 써서 CPU로 돈다(transcription.js SYNC_UNSUPPORTED_COMPUTE).
+  // 'cuda:N'을 골랐으면 그 GPU만, 아니면 어느 GPU라도(실행 때와 같은 기준).
+  const gpuIndex = /^cuda:(\d+)$/.exec(document.getElementById('deviceSelect')?.value || '')?.[1];
+  const syncOnCpu =
+    gpuIndex === undefined ? _gpuStatusData?.syncCpuOnly : _gpuStatusData?.syncUnsupported[Number(gpuIndex)];
+  const blackwellNote = document.getElementById('deviceSyncBlackwellNote');
+  if (blackwellNote) blackwellNote.style.display = isSync && syncOnCpu ? '' : 'none';
 }
 
 // updateModelSelect를 현지화 지원하도록 보강
@@ -714,30 +784,29 @@ function initTranslationSelect() {
     }
     // Per-method unsupported target languages
     // DeepL: 페르시아어 미지원
-    // Local (Hy-MT2 기반): 헝가리어 미지원 → 드롭다운에서 아예 숨김 + 클라우드 엔진으로 아내
     const unsupportedByMethod = {
       deepl: ['fa'],
-      local: ['hu'],
     };
     if (targetLanguageList) {
       const unsupported = new Set(unsupportedByMethod[method] || []);
+      let unticked = false;
       targetLanguageList.querySelectorAll('.lang-check').forEach((lab) => {
         const cb = lab.querySelector('input');
         if (!cb) return;
         const isUnsupported = unsupported.has(cb.value);
         cb.disabled = isUnsupported;
         lab.style.display = isUnsupported ? 'none' : '';
+        if (isUnsupported && cb.checked) unticked = true;
         if (isUnsupported) cb.checked = false; // 미지원 언어는 자동 선택 해제
       });
+      // 자동으로 해제한 언어가 저장된 목록에 남지 않게 한다.
+      if (unticked) saveTargetLangs();
       const note = document.getElementById('targetLangNote');
       if (note) {
         // 엔진별 미지원 언어 안내는 locales/*.json 의 engineSupportNote 로 이동.
         const localized = I18N[currentUiLang].engineSupportNote || I18N.en.engineSupportNote;
         // 다국어 체크박스 모드: 해당 엔진이 미지원 언어(숨김)를 가질 때 안내를 표시.
-        if (method === 'local') {
-          note.textContent = localized.local;
-          note.dataset.methodOverride = '1';
-        } else if (method === 'deepl') {
+        if (method === 'deepl') {
           note.textContent = localized.deepl;
           note.dataset.methodOverride = '1';
         } else {
@@ -1427,10 +1496,32 @@ function initSettingsModal() {
       localStorage.setItem('reduceRepetition', reduceRepetitionCheckbox.checked.toString());
     });
   }
+  const speakerDashesCheckbox = document.getElementById('speakerDashesCheckbox');
+  if (speakerDashesCheckbox) {
+    speakerDashesCheckbox.addEventListener('change', () => toggleSpeakerDashes(speakerDashesCheckbox));
+  }
+  window.electronAPI?.onWhisperModelProgress?.(({ modelName, percent, stage }) => {
+    const status = document.getElementById('speakerDashesStatus');
+    if (modelName !== 'speaker-diarization' || !status || !speakerDashesDownloading) return;
+    const d = I18N[currentUiLang] || I18N.ko;
+    status.textContent = (stage && d.downloadStage[stage]) || `${d.speakerDashesDownloading} ${percent}%`;
+  });
   const autoRetryCheckbox = document.getElementById('autoRetryCheckbox');
   if (autoRetryCheckbox) {
     autoRetryCheckbox.addEventListener('change', () => {
       localStorage.setItem('autoRetryFailed', autoRetryCheckbox.checked.toString());
+    });
+  }
+  // The main process reads these two at startup, so they live in the saved config, not localStorage.
+  for (const [id, key] of [
+    ['autoUpdateCheckbox', 'autoDownloadUpdates'],
+    ['usageStatsCheckbox', 'usageStats'],
+  ]) {
+    const checkbox = document.getElementById(id);
+    checkbox?.addEventListener('change', () => {
+      window.electronAPI.saveApiKeys({ [key]: checkbox.checked }).catch((error) => {
+        console.error(`[Settings] Failed to save ${key}:`, error.message);
+      });
     });
   }
 
@@ -1531,6 +1622,7 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
     const reduceRepetitionCheckbox = document.getElementById('reduceRepetitionCheckbox');
     if (reduceRepetitionCheckbox)
       reduceRepetitionCheckbox.checked = localStorage.getItem('reduceRepetition') !== 'false';
+    refreshSpeakerDashesSetting();
     updateSyncModelUI();
     const outputOptions = getOutputOptions();
     document.getElementById('outputDirectory').value = outputOptions.directory;
@@ -1602,6 +1694,8 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
           setValue('claudeBaseUrl', res.keys.claudeBaseUrl);
           // 저장된 값이 없으면 기본 프롬프트를 보여 준다 (적용은 동일).
           setValue('translationPrompt', res.keys.translationPrompt || cachedDefaultPrompt);
+          document.getElementById('autoUpdateCheckbox').checked = res.keys.autoDownloadUpdates !== false;
+          document.getElementById('usageStatsCheckbox').checked = res.keys.usageStats !== false;
           renderCustomProviders(res.keys.customProviders || []);
           updateProviderTabBadges();
           // 알려진 모델 목록을 채워 키 없이도 드롭다운에서 고를 수 있게 한다.

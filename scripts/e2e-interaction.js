@@ -16,9 +16,9 @@
  */
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+const { createE2eUserData } = require('./e2e-user-data');
 
 let playwright;
 try {
@@ -38,7 +38,7 @@ const fail = (m) => {
 async function run() {
   const consoleErrors = [];
   const pageErrors = [];
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-e2e-interaction-'));
+  const userData = createE2eUserData('interaction');
 
   const app = await electron.launch({
     args: ['.'],
@@ -156,6 +156,9 @@ async function run() {
             'C:\\app\\resources\\whisper-cpp\\whisper-cli.exe. A dependent library ' +
             '(whisper.dll or ggml*.dll) in the same folder is missing or blocked.'
         ),
+        modelIntegrity: getLocalizedError(
+          'LOCAL_MODEL_INTEGRITY: SHA-256 verification failed (7b); the file was removed and will be downloaded again'
+        ),
         whisper127: getLocalizedError(
           'whisper-cli.exe started but stopped with exit code 127. A dependent library ' +
             'in the whisper-cpp folder is missing or blocked (antivirus quarantine is the usual cause).'
@@ -182,6 +185,9 @@ async function run() {
       if (text.includes('C:\\app') || text.includes('whisper-cpp folder')) {
         fail(`Locale '${lang}': ${key} was not localized: ${text}`);
       }
+    }
+    if (!localized.modelIntegrity || localized.modelIntegrity.includes('LOCAL_MODEL_INTEGRITY')) {
+      fail(`Locale '${lang}': corrupt local model error was not localized: ${localized.modelIntegrity}`);
     }
     if (localized.whisperMissing === localized.whisperBlocked) {
       fail(`Locale '${lang}': missing and blocked whisper errors collapsed into one message`);
@@ -216,6 +222,75 @@ async function run() {
   }
   await w.evaluate(() => hideSettingsModal());
   ok('Navigation rail/keyboard and provider tab controls switch visible views');
+
+  // The Models card and the line under the local model dropdown name the same speed for each Hy-MT model.
+  const speeds = await w.evaluate(async () => {
+    const lang = window.__E2E_HOOK__.getCurrentUiLang();
+    window.__E2E_HOOK__.setUiLang('ko');
+    await renderModels();
+    const models = await window.electronAPI.localModelList();
+    const result = models.map((model) => ({
+      id: model.id,
+      line: model.requirements.speed,
+      card: document.querySelector(
+        `.model-card[data-card-id="hy-mt-${model.id}"] .model-card-meta-item:last-child .model-card-meta-value`
+      )?.textContent,
+    }));
+    window.__E2E_HOOK__.setUiLang(lang);
+    return result;
+  });
+  for (const { id, line, card } of speeds) {
+    if (!card || !line.startsWith(card)) fail(`Model card speed for ${id} is "${card}", the dropdown says "${line}"`);
+  }
+  ok('Hy-MT model cards and the model dropdown agree on speed');
+
+  // Hy-MT3 supports Hungarian: switching to local must preserve the selected and saved targets.
+  const targets = await w.evaluate(() => {
+    const select = document.getElementById('translationSelect');
+    const list = document.getElementById('targetLanguageList');
+    const boxes = [...list.querySelectorAll('input')];
+    const original = { method: select.value, checked: boxes.map((box) => box.checked) };
+    const pick = (method) => {
+      select.value = method;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const tick = (values) => {
+      boxes.forEach((box) => (box.checked = values.includes(box.value)));
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pick('mymemory');
+    tick(['ko', 'hu']);
+    const before = localStorage.getItem('targetLangs');
+    pick('local');
+    const locales = [];
+    const originalLang = currentUiLang;
+    for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
+      window.__E2E_HOOK__.setUiLang(lang);
+      pick('local');
+      const hu = boxes.find((box) => box.value === 'hu');
+      locales.push({
+        lang,
+        enabled: !hu.disabled,
+        visible: hu.closest('label').style.display !== 'none',
+        methodNote: document.getElementById('targetLangNote').dataset.methodOverride,
+      });
+    }
+    window.__E2E_HOOK__.setUiLang(originalLang);
+    const result = { before, saved: localStorage.getItem('targetLangs'), sent: getSelectedTargetLangs(), locales };
+    pick(original.method);
+    boxes.forEach((box, index) => (box.checked = original.checked[index]));
+    list.dispatchEvent(new Event('change', { bubbles: true }));
+    return result;
+  });
+  if (
+    targets.before !== '["ko","hu"]' ||
+    targets.saved !== '["ko","hu"]' ||
+    targets.sent.join() !== 'ko,hu' ||
+    targets.locales.some(({ enabled, visible, methodNote }) => !enabled || !visible || methodNote)
+  ) {
+    fail(`Supported Hungarian target was hidden, removed or warned about: ${JSON.stringify(targets)}`);
+  }
+  ok('Local Hy-MT3: Hungarian stays selected and saved, visible without an unsupported notice in all five locales');
 
   // -------------------------------------------------------------------------
   // 7. Settings unsaved-change guard
@@ -428,6 +503,146 @@ async function run() {
     fail(`Stress: ${pageErrors.length - stressBefore} page errors from 50 rapid toggles`);
   ok('Stress: 50 rapid translation-method toggles, no recursion/error');
 
+  // Audio files are queued and run like videos, in any letter case, next to a video and an SRT.
+  const audioQueue = await w.evaluate(() => {
+    clearQueue();
+    addToQueueBatch(['C:/fake/movie.mp4', ...AUDIO_EXTENSIONS.map((ext) => `C:/fake/talk${ext.toUpperCase()}`)]);
+    updateQueueDisplayImmediate();
+    const unsupported = I18N[currentUiLang].qUnsupported;
+    const result = {
+      notMedia: fileQueue.filter((file) => !isVideoFile(file.path)).map((file) => file.path),
+      unsupportedRows: [...document.querySelectorAll('#queueList .file-status')].filter((el) =>
+        el.textContent.includes(unsupported)
+      ).length,
+      mixed: !!document.getElementById('mixedFileWarning'),
+      modelHidden: document.getElementById('modelSelect')?.closest('.setting-card')?.style.display === 'none',
+    };
+    addToQueue('C:/fake/sub.srt');
+    result.mixedWithSrt = !!document.getElementById('mixedFileWarning');
+    clearQueue();
+    return result;
+  });
+  if (audioQueue.notMedia.length || audioQueue.unsupportedRows || audioQueue.mixed || audioQueue.modelHidden) {
+    fail(`Audio input not treated like video: ${JSON.stringify(audioQueue)}`);
+  }
+  if (!audioQueue.mixedWithSrt) fail('Audio + SRT queue did not show the mixed-file warning');
+  ok('Audio input: every audio extension (upper case) queues like a video, also next to video and SRT');
+
+  // The log follows new lines only at the bottom; a scrolled-up view stays put, also through pruning
+  // and the in-place translating line.
+  const logScroll = await w.evaluate(async () => {
+    const output = document.getElementById('output');
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const atBottom = () => output.scrollHeight - output.scrollTop - output.clientHeight <= 1;
+    // Alternate categories: consecutive lines of one category fold into a single group line.
+    const add = (from, count) => {
+      for (let i = from; i < from + count; i++) {
+        window.__E2E_HOOK__.addOutput(i % 2 ? `Added: log check ${i}\n` : `Log check ${i}: ${'x'.repeat(i % 40)}\n`);
+      }
+    };
+    const firstVisible = () => {
+      const top = output.getBoundingClientRect().top;
+      const line = [...output.children].find((el) => el.getBoundingClientRect().bottom > top + 1);
+      return { text: line.textContent, offset: line.getBoundingClientRect().top - top };
+    };
+    const same = (a, b) => a.text === b.text && Math.abs(a.offset - b.offset) <= 1;
+    window.__E2E_HOOK__.clearOutput();
+    add(0, 520); // past the 500-line cap, so every new line also prunes one above the view
+    await frame();
+    const r = { overflow: output.scrollHeight > output.clientHeight * 2, followedFill: atBottom() };
+    output.scrollTop = Math.floor(output.scrollHeight / 2);
+    await frame();
+    const view = firstVisible();
+    add(520, 30);
+    await frame();
+    r.heldOnAppendAndPrune = output.children.length === 500 && same(view, firstVisible());
+    updateTranslatingLine('Translating... 1/50');
+    updateTranslatingLine('Translating... 2/50');
+    await frame();
+    r.heldOnTranslating = same(view, firstVisible());
+    output.scrollTop = output.scrollHeight;
+    await frame();
+    add(550, 10);
+    await frame();
+    r.followsAgain = atBottom();
+    window.__E2E_HOOK__.clearOutput();
+    add(0, 60);
+    updateTranslatingLine('Translating... 3/50');
+    await frame();
+    updateTranslatingLine(`Translating... 4/50 · "${'long line '.repeat(30)}"`);
+    await frame();
+    r.followsTranslating = atBottom() && output.lastElementChild.textContent.startsWith('Translating... 4/50');
+    window.__E2E_HOOK__.clearOutput();
+    return r;
+  });
+  if (Object.values(logScroll).some((value) => value !== true)) fail(`Log scroll: ${JSON.stringify(logScroll)}`);
+  ok('Log: scrolled-up view holds through new lines, translating updates and pruning; follows at the bottom');
+
+  // Model cards show the whole description and stats in every UI language; cards in one row keep
+  // their stats row and buttons level. Wide window, then the minimum Windows client area.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setMinimumSize(0, 0));
+  for (const [size, width, height] of [
+    ['wide', 1600, 1000],
+    ['narrow', 982, 713],
+  ]) {
+    await app.evaluate(
+      ({ BrowserWindow }, [cw, ch]) => BrowserWindow.getAllWindows()[0].setContentSize(cw, ch),
+      [width, height]
+    );
+    for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
+      const cards = await w.evaluate(async (L) => {
+        const uiLanguage = document.getElementById('uiLanguageSelect');
+        uiLanguage.value = L;
+        uiLanguage.dispatchEvent(new Event('change', { bubbles: true }));
+        setView('models');
+        await renderModels();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const clipped = [...document.querySelectorAll('.model-card-desc, .model-card-meta-value')]
+          .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.textContent);
+        const rows = new Map();
+        for (const card of document.querySelectorAll('.model-card')) {
+          const key = `${card.closest('.model-section-grid').parentElement.className}|${Math.round(card.getBoundingClientRect().top)}`;
+          if (!rows.has(key)) rows.set(key, []);
+          rows.get(key).push(card);
+        }
+        const uneven = [];
+        let rowsWithTwoOrMore = 0;
+        for (const row of rows.values()) {
+          if (row.length > 1) rowsWithTwoOrMore++;
+          for (const part of ['.model-card-meta', '.model-card-actions']) {
+            const tops = row.map((card) => Math.round(card.querySelector(part).getBoundingClientRect().top));
+            if (Math.max(...tops) - Math.min(...tops) > 1) uneven.push(`${part}: ${tops.join(',')}`);
+          }
+        }
+        return { clipped, uneven, rowsWithTwoOrMore };
+      }, lang);
+      if (cards.clipped.length) fail(`Model cards clip text (${lang}/${size}): ${cards.clipped.join(' | ')}`);
+      if (cards.uneven.length) fail(`Model card rows uneven (${lang}/${size}): ${cards.uneven.join(' ; ')}`);
+      if (!cards.rowsWithTwoOrMore) fail(`Model cards (${lang}/${size}) never share a row, alignment untested`);
+      if (process.env.E2E_SCREENSHOT_DIR) {
+        fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
+        // Viewport shots down the scrolling models pane; a section can be taller than the window.
+        await w.evaluate(() => {
+          for (let el = document.getElementById('modelsGrid'); el; el = el.parentElement) el.scrollTop = 0;
+        });
+        for (let shot = 1, more = true; more; shot++) {
+          await w.screenshot({ path: path.join(process.env.E2E_SCREENSHOT_DIR, `models-${lang}-${size}-${shot}.png`) });
+          more = await w.evaluate(() => {
+            let pane = document.getElementById('modelsGrid');
+            while (pane && pane.scrollHeight <= pane.clientHeight + 1) pane = pane.parentElement;
+            if (!pane) return false;
+            const before = pane.scrollTop;
+            pane.scrollTop += pane.clientHeight * 0.8;
+            return pane.scrollTop > before;
+          });
+        }
+      }
+    }
+  }
+  await w.evaluate(() => setView('workspace'));
+  ok('Model cards: full descriptions and stats, level rows in all five locales at wide and narrow widths');
+
   // Match the client area of the supported minimum Windows window (1000x760).
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];
@@ -446,9 +661,11 @@ async function run() {
           const uiLanguage = document.getElementById('uiLanguageSelect');
           uiLanguage.value = lang;
           uiLanguage.dispatchEvent(new Event('change', { bubbles: true }));
+          if ([...document.querySelectorAll('.combo-btn')].some((btn) => btn.title !== I18N[lang].comboSelectTitle))
+            throw new Error(`Stale list tooltip in ${lang}`);
           if (method === 'local') {
             const note = document.getElementById('targetLangNote').textContent;
-            if (note !== I18N[lang].engineSupportNote.local) throw new Error(`Stale engine guidance in ${lang}`);
+            if (note !== I18N[lang].targetLangNote) throw new Error(`Stale target guidance in ${lang}`);
           }
         },
         { lang, method }
@@ -624,11 +841,41 @@ async function run() {
   if (JSON.stringify(calls) !== JSON.stringify(['ko', 'ja', 'ja'])) fail(`Wrong retry languages: ${calls}`);
   const historyResult = await w.evaluate(() => loadHistory().filter((item) => item.name === 'retry.srt'));
   if (historyResult.length !== 1 || historyResult[0].status !== 'success') fail('Retry history not updated');
-  if (fs.existsSync(path.join(userData, 'retry_ko (1).srt'))) fail('Successful language was translated again');
+  if (fs.existsSync(path.join(userData, 'retry.ko (1).srt'))) fail('Successful language was translated again');
   ok('Partial queue result → Retry button → only failed language runs; one successful history entry');
 
+  // A whole-file SRT failure whose 'error' event arrives after the invoke result: the file fails, the queue moves on.
+  await app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0].webContents;
+    const send = contents.send.bind(contents);
+    contents.send = (channel, data, ...rest) =>
+      channel === 'translation-progress' && data?.stage === 'error'
+        ? setTimeout(() => send(channel, data, ...rest), 300)
+        : send(channel, data, ...rest);
+  });
+  const nextInput = path.join(userData, 'next.srt');
+  fs.writeFileSync(nextInput, '1\n00:00:01,000 --> 00:00:02,000\nHello there\n');
+  await w.evaluate(
+    ([missing, next]) => {
+      for (const checkbox of document.querySelectorAll('#targetLanguageList input')) {
+        checkbox.checked = checkbox.value === 'ko';
+      }
+      clearQueue();
+      addToQueue(missing);
+      addToQueue(next);
+      updateQueueDisplayImmediate();
+    },
+    [path.join(userData, 'missing.srt'), nextInput]
+  );
+  await w.locator('#runBtn').click();
+  await w.waitForFunction(
+    () => !isProcessing && fileQueue[0]?.status === 'error' && fileQueue[1]?.status === 'completed',
+    null,
+    { timeout: 20000 }
+  );
+  ok('Failed SRT with a late error event → marked failed, next file processed');
+
   await app.close();
-  fs.rmSync(userData, { recursive: true, force: true });
 
   console.log(`\n[e2e-interaction] consoleErrors=${consoleErrors.length} pageErrors=${pageErrors.length}`);
   if (consoleErrors.length) console.error('console errors:', consoleErrors);

@@ -1,10 +1,10 @@
-// ── Local Hy-MT2 Model UI ────────────────────────────────────────────────────
+// ── Local Hy-MT Model UI ─────────────────────────────────────────────────────
 let _localDownloading = false;
 let _localModelList = null; // 캐시
 
 function getSelectedLocalModelId() {
   const sel = document.getElementById('localModelSelect');
-  return sel?.value || '1.8b';
+  return sel?.value || 'mt3-1.8b';
 }
 
 async function rebuildLocalModelSelect() {
@@ -18,16 +18,21 @@ async function rebuildLocalModelSelect() {
     }
   }
   const d = I18N[currentUiLang] || I18N.ko;
+  const labels = {
+    'mt3-1.8b': d.localModelMt3_18bLabel,
+    'mt3-1.8b-q8': d.localModelMt3_18bQ8Label,
+    'mt3-7b-q4': d.localModelMt3_7bQ4Label,
+    'mt3-7b-q6': d.localModelMt3_7bQ6Label,
+    'mt3-7b-q8': d.localModelMt3_7bQ8Label,
+    'mt3-30b-iq2': d.localModelMt3_30bIq2Label,
+    'mt3-30b-q4': d.localModelMt3_30bQ4Label,
+  };
   Array.from(sel.options).forEach((opt) => {
     const meta = (_localModelList || []).find((m) => m.id === opt.value);
     if (!meta) return;
     const installed = meta.installed ? ' ✓' : '';
     const sizeGb = (meta.sizeBytes / 1024 / 1024 / 1024).toFixed(1);
-    if (opt.value === '1.8b') {
-      opt.textContent = (d.localModel18bLabel || 'Hy-MT2 1.8B · Fast') + ` (${sizeGb} GB${installed})`;
-    } else if (opt.value === '7b') {
-      opt.textContent = (d.localModel7bLabel || 'Hy-MT2 7B · High quality') + ` (${sizeGb} GB${installed})`;
-    }
+    opt.textContent = (labels[opt.value] || meta.displayName) + ` (${sizeGb} GB${installed})`;
   });
 }
 
@@ -57,6 +62,24 @@ function renderLocalModelRequirements(modelId) {
   );
 }
 
+// The localized warning shown before a download when this PC has less memory than the model recommends, '' otherwise.
+async function localModelFitWarning(modelId) {
+  let fit;
+  try {
+    fit = await window.electronAPI.localModelFit(modelId);
+  } catch (_e) {
+    return '';
+  }
+  const d = I18N[currentUiLang] || I18N.ko;
+  const fill = (text, have, need) => text.replace('{have}', String(Math.round(have))).replace('{need}', String(need));
+  return [
+    fit?.lowVram && fill(d.localModelFitLowVram, fit.vramGB, fit.needVramGB),
+    fit?.lowRam && fill(d.localModelFitLowRam, fit.ramGB, fit.needRamGB),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 async function updateLocalModelStatus() {
   const statusEl = document.getElementById('translationStatus');
   if (!statusEl) return;
@@ -70,7 +93,7 @@ async function updateLocalModelStatus() {
   const trSel = document.getElementById('translationSelect');
   if (grp) grp.style.display = trSel?.value === 'local' ? 'block' : 'none';
 
-  // Translation method가 local이 아니면 상태 바를 덮어쓰지 않음 (Gemini/DeepL 등 선택 시 Hy-MT2가 잘못 리턴하는 버그 방지)
+  // Translation method가 local이 아니면 상태 바를 덮어쓰지 않음 (Gemini/DeepL 등 선택 시 Hy-MT가 잘못 리턴하는 버그 방지)
   if (trSel?.value !== 'local') return;
 
   const info = await window.electronAPI.localModelStatus(modelId);
@@ -80,12 +103,12 @@ async function updateLocalModelStatus() {
   if (info.installed) {
     setSafeHtml(
       statusEl,
-      `<span style="color:var(--accent)">${d.localModelInstalledHtml || '&#10003; Hy-MT2 model installed'}${sizeText}</span>`
+      `<span style="color:var(--accent)">${d.localModelInstalledHtml || '&#10003; Hy-MT model installed'}${sizeText}</span>`
     );
   } else if (_localDownloading) {
     setSafeHtml(
       statusEl,
-      `<div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">${d.localModelDownloadingHtml || 'Downloading Hy-MT2 Q4...'} <span id="localDlPercent">0%</span></div>
+      `<div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">${d.localModelDownloadingHtml || 'Downloading Hy-MT...'} <span id="localDlPercent">0%</span></div>
       <div style="height:4px;background:var(--bg-tertiary);border-radius:2px;overflow:hidden;width:100%">
         <div id="localDlBar" style="height:100%;width:0%;background:var(--accent);transition:width 0.3s;"></div>
       </div>`
@@ -93,7 +116,7 @@ async function updateLocalModelStatus() {
   } else {
     setSafeHtml(
       statusEl,
-      `<span style="color:var(--text-muted);font-size:11px">${d.localModelMissingHtml || '⚠ Hy-MT2 model not installed — auto-downloads on start'}${sizeText}</span>`
+      `<span style="color:var(--text-muted);font-size:11px">${d.localModelMissingHtml || '⚠ Hy-MT model not installed — auto-downloads on start'}${sizeText}</span>`
     );
   }
 }
@@ -112,7 +135,7 @@ if (window.electronAPI?.onLocalModelProgress) {
     if (!bar || !pct) {
       setSafeHtml(
         statusEl,
-        `<div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">${I18N[currentUiLang].localModelDownloadingHtml || 'Downloading Hy-MT2 Q4...'} <span id="localDlPercent">${percent}%</span></div>
+        `<div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">${I18N[currentUiLang].localModelDownloadingHtml || 'Downloading Hy-MT...'} <span id="localDlPercent">${percent}%</span></div>
         <div style="height:4px;background:var(--bg-tertiary);border-radius:2px;overflow:hidden;width:100%">
           <div id="localDlBar" style="height:100%;width:${percent}%;background:var(--accent);transition:width 0.3s;"></div>
         </div>`
@@ -139,13 +162,13 @@ function _wireModelProgress() {
   _modelProgressWired = true;
   // Whisper downloads
   if (window.electronAPI?.onWhisperModelProgress) {
-    window.electronAPI.onWhisperModelProgress(({ modelName, percent }) => {
-      _updateModelCardProgress(`whisper-${modelName}`, percent);
+    window.electronAPI.onWhisperModelProgress(({ modelName, percent, stage }) => {
+      _updateModelCardProgress(`whisper-${modelName}`, percent, stage);
       // 정밀/라이트는 같은 다운로드를 공유하므로 진행률을 두 카드에 함께 표시한다.
-      if (modelName === 'large-v2-sync') _updateModelCardProgress('whisper-large-v2-sync-lite', percent);
+      if (modelName === 'large-v2-sync') _updateModelCardProgress('whisper-large-v2-sync-lite', percent, stage);
     });
   }
-  // Hy-MT2 (local translator) downloads. Map filename → card id.
+  // Hy-MT (local translator) downloads. Map model id → card id.
   if (window.electronAPI?.onLocalModelProgress) {
     window.electronAPI.onLocalModelProgress((progress) => {
       if (!progress) return;
@@ -163,9 +186,7 @@ function _wireModelProgress() {
           )
         )
       );
-      const id = String(progress.modelId || '').toLowerCase();
-      if (id.includes('7')) _updateModelCardProgress('hy-mt-7b', pct);
-      else _updateModelCardProgress('hy-mt-1.8b', pct);
+      _updateModelCardProgress(`hy-mt-${progress.modelId}`, pct);
     });
   }
 }
@@ -178,7 +199,8 @@ function isCancelledDownloadResult(result) {
   return result?.success === false && (result.userStopped || /cancel(?:l)?ed/i.test(String(result.error || '')));
 }
 
-function _updateModelCardProgress(cardId, percent) {
+// stage('extracting'/'verifying'): 퍼센트가 멈추는 단계에서는 퍼센트 대신 단계 이름(downloadStage)을 보여 준다.
+function _updateModelCardProgress(cardId, percent, stage) {
   const card = document.querySelector(`.model-card[data-card-id="${cardId}"]`);
   if (!card) return;
   let bar = card.querySelector('.model-card-progress');
@@ -192,7 +214,7 @@ function _updateModelCardProgress(cardId, percent) {
   const fill = bar.querySelector('.model-card-progress-fill');
   const text = bar.querySelector('.model-card-progress-text');
   if (fill) fill.style.width = `${percent}%`;
-  if (text) text.textContent = `${percent}%`;
+  if (text) text.textContent = (stage && (I18N[currentUiLang] || I18N.ko).downloadStage[stage]) || `${percent}%`;
   if (percent >= 100) {
     setTimeout(() => {
       try {
@@ -208,26 +230,88 @@ async function renderModels() {
   const grid = document.getElementById('modelsGrid');
   if (!grid) return;
 
-  // Models metadata: 2 translation (Hy-MT2) + 6 ASR (Whisper) = 8 total
+  // Models metadata: translation (Hy-MT3; hyId = local-translator MODELS key) + ASR (Whisper)
   const models = [
     {
-      id: 'hy-mt-1.8b',
+      id: 'hy-mt-mt3-1.8b',
+      hyId: 'mt3-1.8b',
       whisperKey: null,
-      name: 'Hy-MT2 · 1.8B',
-      desc: 'Fast lightweight local translator.',
-      size: '1.13 GB',
-      vram: '~2.5 GB',
+      name: 'Hy-MT3 · 1.8B Q4',
+      desc: 'Default local translator.',
+      size: '1.35 GB',
+      vram: '2 GB',
       speedKey: 'fast',
       category: 'translation',
       tag: 'MT',
     },
     {
-      id: 'hy-mt-7b',
+      id: 'hy-mt-mt3-1.8b-q8',
+      hyId: 'mt3-1.8b-q8',
       whisperKey: null,
-      name: 'Hy-MT2 · 7B',
-      desc: 'High-quality local translator.',
+      name: 'Hy-MT3 · 1.8B Q8',
+      desc: '1.8B at higher precision, for 4 GB+ GPUs.',
+      size: '1.91 GB',
+      vram: '4 GB',
+      speedKey: 'fast',
+      category: 'translation',
+      tag: 'MT',
+    },
+    {
+      id: 'hy-mt-mt3-7b-q4',
+      hyId: 'mt3-7b-q4',
+      whisperKey: null,
+      name: 'Hy-MT3 · 7B Q4',
+      desc: '7B for 6 GB GPUs.',
+      size: '4.62 GB',
+      vram: '6 GB',
+      speedKey: 'medium',
+      category: 'translation',
+      tag: 'MT',
+    },
+    {
+      id: 'hy-mt-mt3-7b-q6',
+      hyId: 'mt3-7b-q6',
+      whisperKey: null,
+      name: 'Hy-MT3 · 7B Q6',
+      desc: '7B for 8 GB+ GPUs.',
       size: '6.16 GB',
-      vram: '~8 GB',
+      vram: '8 GB',
+      speedKey: 'slow',
+      category: 'translation',
+      tag: 'MT',
+    },
+    {
+      id: 'hy-mt-mt3-7b-q8',
+      hyId: 'mt3-7b-q8',
+      whisperKey: null,
+      name: 'Hy-MT3 · 7B Q8',
+      desc: 'High-precision 7B for 12 GB+ GPUs.',
+      size: '8.73 GB',
+      vram: '12 GB',
+      speedKey: 'slow',
+      category: 'translation',
+      tag: 'MT',
+    },
+    {
+      id: 'hy-mt-mt3-30b-iq2',
+      hyId: 'mt3-30b-iq2',
+      whisperKey: null,
+      name: 'Hy-MT3 · 30B-A3B IQ2',
+      desc: 'Largest model, strongly compressed, for 16 GB+ GPUs.',
+      size: '13.1 GB',
+      vram: '16 GB',
+      speedKey: 'medium',
+      category: 'translation',
+      tag: 'MT',
+    },
+    {
+      id: 'hy-mt-mt3-30b-q4',
+      hyId: 'mt3-30b-q4',
+      whisperKey: null,
+      name: 'Hy-MT3 · 30B-A3B Q4',
+      desc: 'Largest model at Q4, for 24 GB+ GPUs or 32 GB+ Macs.',
+      size: '19.5 GB',
+      vram: '24 GB',
       speedKey: 'medium',
       category: 'translation',
       tag: 'MT',
@@ -291,7 +375,7 @@ async function renderModels() {
       id: 'whisper-large-v3',
       whisperKey: 'large-v3',
       name: 'Whisper · Large v3',
-      desc: 'Most accurate ASR model (F16, slower).',
+      desc: 'Slower than large-v3-turbo but more accurate.',
       size: '~3.1 GB',
       vram: '~4 GB',
       speedKey: 'slow',
@@ -307,7 +391,7 @@ async function renderModels() {
       desc: 'Best subtitle sync. GPU auto, separate engine.',
       size: '~4.4 GB',
       vram: '~4.5 GB',
-      speedKey: 'medium',
+      speedKey: 'verySlow',
       category: 'asr',
       tag: 'ASR',
     },
@@ -322,7 +406,7 @@ async function renderModels() {
       sizeKey: 'shared',
       size: '~4.4 GB',
       vram: '~3 GB',
-      speedKey: 'medium',
+      speedKey: 'slow',
       category: 'asr',
       tag: 'ASR',
     },
@@ -332,17 +416,13 @@ async function renderModels() {
   let installedSet = new Set();
   try {
     if (window.electronAPI?.localModelStatus) {
-      try {
-        const r18 = await window.electronAPI.localModelStatus('1.8b');
-        if (r18?.installed || r18?.exists) installedSet.add('hy-mt-1.8b');
-      } catch (e) {
-        console.warn('[renderModels] 1.8b status:', e);
-      }
-      try {
-        const r7 = await window.electronAPI.localModelStatus('7b');
-        if (r7?.installed || r7?.exists) installedSet.add('hy-mt-7b');
-      } catch (e) {
-        console.warn('[renderModels] 7b status:', e);
+      for (const m of models.filter((x) => x.hyId)) {
+        try {
+          const r = await window.electronAPI.localModelStatus(m.hyId);
+          if (r?.installed || r?.exists) installedSet.add(m.id);
+        } catch (e) {
+          console.warn(`[renderModels] ${m.hyId} status:`, e);
+        }
       }
     }
     // Whisper models — re-fetch fresh status each time AND fall back to
@@ -371,6 +451,17 @@ async function renderModels() {
   } catch (_e) {
     /* ignore */
   }
+
+  // Hy-MT2 files left by an earlier version: offered for removal, never deleted automatically.
+  let hyMt2Sizes = [];
+  try {
+    hyMt2Sizes = (await window.electronAPI?.localHyMt2Files?.()) || [];
+  } catch (_e) {}
+  const hyMt2Gb = (hyMt2Sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 3).toFixed(1);
+  const hyMt2Row = hyMt2Sizes.length
+    ? `<div class="model-section-hint">${_esc(D.hyMt2FilesNote || 'Hy-MT2 model files from an earlier version are still on disk')} (${hyMt2Gb} GB)
+        <button class="model-card-btn ghost" data-model-action="delete-hy-mt2">${_esc(D.hyMt2FilesDeleteBtn || 'Remove Hy-MT2 files')}</button></div>`
+    : '';
 
   // Build card HTML helper
   const cardHtml = (m) => {
@@ -441,6 +532,7 @@ async function renderModels() {
         </div>
         <span class="model-section-count">${translationModels.filter((m) => installedSet.has(m.id)).length} / ${translationModels.length}</span>
       </header>
+      ${hyMt2Row}
       <div class="model-section-grid">${translationModels.map(cardHtml).join('')}</div>
     </section>
     <section class="model-section">
@@ -466,9 +558,10 @@ async function renderModels() {
       if (_downloadingModels.has(m.id)) return;
       if (m.category === 'translation') {
         if (window.electronAPI?.localModelDownload) {
-          const hyId = m.id === 'hy-mt-7b' ? '7b' : '1.8b';
           const D2 = I18N[currentUiLang] || I18N.ko;
-          if (!confirm(`${m.name} (${m.size}) — ${D2.confirmDownloadModel || 'Start download?'}`)) return;
+          const warning = await localModelFitWarning(m.hyId);
+          const question = `${m.name} (${m.size}) — ${D2.confirmDownloadModel || 'Start download?'}`;
+          if (!confirm(warning ? `${warning}\n\n${question}` : question)) return;
           _downloadingModels.add(m.id);
           // 카드 재렌더 하여 취소 버튼 노출
           try {
@@ -476,7 +569,7 @@ async function renderModels() {
           } catch (_e) {}
           try {
             _updateModelCardProgress(m.id, 0);
-            const result = await window.electronAPI.localModelDownload(hyId);
+            const result = await window.electronAPI.localModelDownload(m.hyId);
             if (isCancelledDownloadResult(result)) return;
             if (result?.success === false) throw new Error(result.error || 'failed');
           } catch (e) {
@@ -541,6 +634,14 @@ async function renderModels() {
     });
   });
 
+  grid.querySelector('[data-model-action="delete-hy-mt2"]')?.addEventListener('click', async (event) => {
+    if (!confirm(D.hyMt2FilesConfirm || 'Remove the Hy-MT2 model files?')) return;
+    event.currentTarget.disabled = true;
+    const result = await window.electronAPI.localHyMt2Delete();
+    if (result?.success === false) alert(`${D.toastDeleteFailed || 'Delete failed'}: ${result.error}`);
+    renderModels();
+  });
+
   // Bind cancel-download actions
   grid.querySelectorAll('[data-model-action="cancel-download"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -550,7 +651,7 @@ async function renderModels() {
       try {
         btn.disabled = true;
         if (m.category === 'translation' && window.electronAPI?.localModelCancel) {
-          await window.electronAPI.localModelCancel(m.id === 'hy-mt-7b' ? '7b' : '1.8b');
+          await window.electronAPI.localModelCancel(m.hyId);
         } else if ((m.whisperKey || m.syncEngine) && window.electronAPI?.whisperModelCancel) {
           await window.electronAPI.whisperModelCancel();
         }
@@ -571,7 +672,7 @@ async function renderModels() {
         btn.disabled = true;
         btn.textContent = (I18N[currentUiLang] || I18N.ko).btnDeleting || 'Deleting…';
         if (m.category === 'translation' && window.electronAPI?.localModelDelete) {
-          await window.electronAPI.localModelDelete(m.id === 'hy-mt-7b' ? '7b' : '1.8b');
+          await window.electronAPI.localModelDelete(m.hyId);
         } else if (m.syncEngine && window.electronAPI?.deleteSyncEngine) {
           await window.electronAPI.deleteSyncEngine();
           // 공유 파일 삭제 → 정밀/라이트 둘 다 불가 상태로.

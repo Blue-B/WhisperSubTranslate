@@ -36,21 +36,42 @@ try {
 // modules resolve their persistent paths during initialization.
 const transcription = require('./services/transcription');
 const errLogger = require('./services/error-logger');
-const { createWindow } = require('./window');
+const { createWindow, isTrustedIpcSender } = require('./window');
 const { registerTranscriptionHandlers } = require('./ipc/transcription');
 const { registerTranslationHandlers } = require('./ipc/translation');
 const { registerModelHandlers, cleanupModels } = require('./ipc/models');
 const { registerFileHandlers } = require('./ipc/files');
 const { registerHistoryHandlers } = require('./ipc/history');
 const { checkForUpdates, registerSettingsHandlers } = require('./ipc/settings');
+const appUpdater = require('./services/app-updater');
+const C = require('../shared/ipc-channels');
+
+// Work that pauses the background update download until the app is idle again.
+const JOB_CHANNELS = new Set([
+  C.EXTRACT_SUBTITLES,
+  C.TRANSLATE_SUBTITLE,
+  C.DOWNLOAD_MODEL,
+  C.DOWNLOAD_SYNC_ENGINE,
+  C.DOWNLOAD_SPEAKER_DIARIZATION,
+  C.LOCAL_MODEL_DOWNLOAD,
+]);
+
+// 모든 IPC 핸들러는 앱 창의 렌더러가 보낸 요청만 처리한다.
+const trustedIpcMain = {
+  handle: (channel, handler) =>
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isTrustedIpcSender(event, mainWindow)) throw new Error(`Blocked IPC from untrusted sender: ${channel}`);
+      return JOB_CHANNELS.has(channel) ? appUpdater.runJob(() => handler(event, ...args)) : handler(event, ...args);
+    }),
+};
 
 errLogger.setElectronApp(app);
-registerTranscriptionHandlers(ipcMain, transcription);
-registerTranslationHandlers(ipcMain, transcription.translator);
-registerModelHandlers(ipcMain, transcription, () => mainWindow);
-registerFileHandlers(ipcMain, () => mainWindow);
-registerHistoryHandlers(ipcMain, app);
-registerSettingsHandlers(ipcMain, app, transcription);
+registerTranscriptionHandlers(trustedIpcMain, transcription);
+registerTranslationHandlers(trustedIpcMain, transcription.translator);
+registerModelHandlers(trustedIpcMain, transcription, () => mainWindow);
+registerFileHandlers(trustedIpcMain, () => mainWindow);
+registerHistoryHandlers(trustedIpcMain, app);
+registerSettingsHandlers(trustedIpcMain, app, transcription);
 
 process.on('uncaughtException', (error) => {
   errLogger.logError('main:uncaughtException', error?.message || String(error), error);
@@ -72,8 +93,8 @@ app.whenReady().then(async () => {
   if (!app.isPackaged) {
     app.commandLine.appendSwitch('js-flags', '--expose-gc');
     try {
+      // Dev runs only drop the HTTP cache (stale renderer files); clearing storage wiped the developer's settings.
       await session.defaultSession.clearCache();
-      await session.defaultSession.clearStorageData();
     } catch (error) {
       console.log('[Cache] Failed to clear cache:', error.message);
     }
@@ -85,6 +106,9 @@ app.whenReady().then(async () => {
     console.warn('[GPU] Failed to apply saved GPU selection:', error.message);
   }
   openMainWindow();
+  if (process.platform === 'win32' && app.isPackaged) {
+    appUpdater.cleanupLeftovers(path.dirname(process.execPath)).catch(() => {});
+  }
 });
 
 app.on('window-all-closed', () => {
@@ -105,7 +129,12 @@ app.on('before-quit', (event) => {
   if (cleaningUp) return;
   cleaningUp = true;
   transcription.stop();
-  Promise.allSettled([cleanupModels(), transcription.forceMemoryCleanup('cuda', true)]).finally(() => {
+  Promise.allSettled([
+    cleanupModels(),
+    transcription.forceMemoryCleanup('cuda', true),
+    // A downloaded update the user did not restart for is swapped in after this normal exit.
+    appUpdater.applyUpdate(false),
+  ]).finally(() => {
     cleaningUp = false;
     quitRequested = true;
     app.quit();

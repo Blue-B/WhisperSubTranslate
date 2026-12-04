@@ -1,13 +1,25 @@
 const path = require('path');
-const { pathToFileURL } = require('url');
+const { fileURLToPath, pathToFileURL } = require('url');
 const { BrowserWindow, Menu, dialog, shell } = require('electron');
 const C = require('../shared/ipc-channels');
 const { isAllowedExternalUrl } = require('./ipc/files');
+const appUpdater = require('./services/app-updater');
 const errLogger = require('./services/error-logger');
 
 const SOURCE_ROOT = path.resolve(__dirname, '../..');
 const RENDERER_FILE = path.join(SOURCE_ROOT, 'src', 'renderer', 'index.html');
 let rendererReloadTimes = [];
+
+// 권한 있는 IPC는 앱 창의 최상위 프레임에 로드된 앱 렌더러(index.html)에서 온 것만 받는다.
+function isTrustedIpcSender(event, window) {
+  const frame = event?.senderFrame;
+  if (!window || window.isDestroyed() || event.sender !== window.webContents || !frame || frame.parent) return false;
+  try {
+    return path.relative(RENDERER_FILE, fileURLToPath(frame.url)) === '';
+  } catch (_error) {
+    return false;
+  }
+}
 
 function createWindow(app, transcription, checkForUpdates) {
   const window = new BrowserWindow({
@@ -75,14 +87,13 @@ function createWindow(app, transcription, checkForUpdates) {
   window.webContents.on('did-finish-load', async () => {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
-      const result = await checkForUpdates();
+      const settings = transcription.translator.apiKeys || {};
+      const result = await checkForUpdates(settings);
       if (result?.hasUpdate && !window.isDestroyed()) {
-        window.webContents.send(C.UPDATE_AVAILABLE, {
-          hasUpdate: true,
-          latestVersion: result.latestVersion,
-          releaseUrl: result.releaseUrl,
-          releaseName: result.releaseName,
-        });
+        const send = (status) => {
+          if (!window.isDestroyed()) window.webContents.send(C.UPDATE_AVAILABLE, status);
+        };
+        send(appUpdater.offer(result, settings.autoDownloadUpdates !== false, send));
       }
     } catch (error) {
       console.error('[Update] Auto-check failed:', error.message);
@@ -128,4 +139,4 @@ function createWindow(app, transcription, checkForUpdates) {
   return window;
 }
 
-module.exports = { createWindow };
+module.exports = { createWindow, isTrustedIpcSender };

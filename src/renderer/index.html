@@ -2,6 +2,11 @@
 <html>
   <head>
     <meta charset="UTF-8" />
+    <!-- src/main/window.js의 CSP 헤더와 같은 정책. file:// 로드에도 적용되도록 meta로도 둔다(frame-ancestors는 meta에서 무시됨). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'"
+    />
     <title>WhisperSubTranslate</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -215,6 +220,7 @@
               <option value="hu">헝가리어</option>
               <option value="ar">아랍어</option>
               <option value="pl">폴란드어</option>
+              <option value="uk">우크라이나어</option>
             </select>
             <div id="langStatusInfo" class="setting-hint"></div>
           </div>
@@ -250,6 +256,12 @@
             >
               large-v2 싱크 모델은 GPU가 있으면 자동으로 GPU 가속을 사용합니다 (자동/GPU 선택 시, 없으면 CPU)
             </div>
+            <div
+              id="deviceSyncBlackwellNote"
+              class="setting-hint sync-lock-note"
+              data-i18n="deviceSyncBlackwellNote"
+              style="display: none"
+            ></div>
           </div>
 
           <!-- Translation -->
@@ -289,8 +301,25 @@
                   <span id="labelLocalModel">로컬 모델</span>
                 </label>
                 <select id="localModelSelect" class="setting-select">
-                  <option value="1.8b" data-i18n="localModel18bOption">Hy-MT2 1.8B · 빠름 (권장)</option>
-                  <option value="7b" data-i18n="localModel7bOption">Hy-MT2 7B · 고품질</option>
+                  <option value="mt3-1.8b" data-i18n="localModelMt3_18bLabel">Hy-MT3 1.8B Q4 · 빠름 (권장)</option>
+                  <option value="mt3-1.8b-q8" data-i18n="localModelMt3_18bQ8Label">
+                    Hy-MT3 1.8B Q8 · 4GB 이상 GPU
+                  </option>
+                  <option value="mt3-7b-q4" data-i18n="localModelMt3_7bQ4Label">
+                    Hy-MT3 7B Q4 · 고품질 (6GB GPU용)
+                  </option>
+                  <option value="mt3-7b-q6" data-i18n="localModelMt3_7bQ6Label">
+                    Hy-MT3 7B Q6 · 고품질 (8GB 이상 GPU)
+                  </option>
+                  <option value="mt3-7b-q8" data-i18n="localModelMt3_7bQ8Label">
+                    Hy-MT3 7B Q8 · 고정밀 (12GB 이상 GPU)
+                  </option>
+                  <option value="mt3-30b-iq2" data-i18n="localModelMt3_30bIq2Label">
+                    Hy-MT3 30B-A3B IQ2 · 대형 모델 (16GB 이상 GPU)
+                  </option>
+                  <option value="mt3-30b-q4" data-i18n="localModelMt3_30bQ4Label">
+                    Hy-MT3 30B-A3B Q4 · 최고 품질 (24GB 이상 GPU / Mac 32GB 이상)
+                  </option>
                 </select>
                 <div id="localModelRequirements" class="setting-hint"></div>
               </div>
@@ -338,7 +367,7 @@
               <label class="lang-check"><input type="checkbox" value="hu" /><span>헝가리어 (hu)</span></label>
               <label class="lang-check"><input type="checkbox" value="ar" /><span>아랍어 (ar)</span></label>
               <label class="lang-check"><input type="checkbox" value="pl" /><span>폴란드어 (pl)</span></label>
-              <label class="lang-check"><input type="checkbox" value="tr" /><span>터키어 (tr)</span></label>
+              <label class="lang-check"><input value="tr" type="checkbox" /><span>터키어 (tr)</span></label>
               <label class="lang-check"><input type="checkbox" value="fa" /><span>페르시아어 (fa)</span></label>
             </div>
             <div id="targetLangNote" class="setting-hint"></div>
@@ -687,6 +716,29 @@
               [music]·(applause)·♪ 처럼 소리를 설명하는 자막을 삭제해요. 줄 전체가 소리 설명일 때만 지우고, 대사 중간에
               들어간 괄호는 건드리지 않아요.
             </p>
+            <div class="sound-settings-row">
+              <label class="toggle-label">
+                <input type="checkbox" id="speakerDashesCheckbox" />
+                <span class="toggle-slider"></span>
+                <span id="speakerDashesLabel" class="toggle-text" data-i18n="speakerDashesLabel"
+                  >화자가 바뀔 때 ‘-’ 표시 (실험 기능)</span
+                >
+              </label>
+            </div>
+            <p id="speakerDashesDesc" class="settings-hint cleanup-desc" data-i18n="speakerDashesDesc">
+              말하는 사람이 바뀐 자막 줄 앞에 ‘-’를 붙여요(이름은 붙이지 않아요). 정확도는 약 86%라 7줄에 1줄꼴로 틀릴
+              수 있어요. 음성 1시간마다 CPU 시간이 7~8분 정도 더 들고, 처음 켤 때 약 276MB를 내려받아요(공식 배포처에서
+              받고 해시로 검증).
+            </p>
+            <p
+              id="speakerDashesUnsupported"
+              class="settings-hint cleanup-desc"
+              data-i18n="speakerDashesUnsupported"
+              hidden
+            >
+              Windows(64비트)에서만 사용할 수 있어요.
+            </p>
+            <p id="speakerDashesStatus" class="settings-hint cleanup-desc" hidden></p>
           </div>
 
           <!-- Processing Section -->
@@ -715,6 +767,27 @@
               큐 처리가 끝난 뒤 실패한 파일을 자동으로 다시 시도해요(최대 2회). 긴 작업을 켜두고 자리를 비울 때
               유용해요.
             </p>
+          </div>
+
+          <!-- Updates Section -->
+          <div class="settings-section">
+            <h4 class="settings-section-title" data-i18n="updatesSectionTitle">업데이트와 통계</h4>
+            <div class="sound-settings-row">
+              <label class="toggle-label">
+                <input type="checkbox" id="autoUpdateCheckbox" checked />
+                <span class="toggle-slider"></span>
+                <span class="toggle-text" data-i18n="autoUpdateLabel">업데이트 자동 내려받기</span>
+              </label>
+            </div>
+            <p class="settings-hint cleanup-desc" data-i18n="autoUpdateDesc"></p>
+            <div class="sound-settings-row">
+              <label class="toggle-label">
+                <input type="checkbox" id="usageStatsCheckbox" checked />
+                <span class="toggle-slider"></span>
+                <span class="toggle-text" data-i18n="usageStatsLabel">익명 사용 통계 보내기</span>
+              </label>
+            </div>
+            <p class="settings-hint cleanup-desc" data-i18n="usageStatsDesc"></p>
           </div>
 
           <div class="settings-section">

@@ -48,7 +48,7 @@ function logError(scope, message, err) {
   const text = `${message || ''} ${err?.message || ''}`;
   lastFailure = /ENOSPC|disk space/i.test(text)
     ? 'disk-space'
-    : /EMPTY_TRANSLATION|PASSTHROUGH/.test(text)
+    : /EMPTY_TRANSLATION|PASSTHROUGH|NO_DIALOGUE/.test(text)
       ? 'translation-content'
       : /quota|429/i.test(text)
         ? 'quota'

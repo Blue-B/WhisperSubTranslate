@@ -4,6 +4,13 @@ Thanks for helping out. This guide covers the code layout, development checks,
 branching, commit style, and manual testing. To add a UI language or
 translation target, see the [Translation Guide](docs/TRANSLATION.md).
 
+## Contributor terms
+
+By submitting a contribution (code, documentation, translations or other
+material) you license it to the maintainer under GPL-3.0, and you also grant the
+maintainer the right to relicense it under other terms, including in commercial
+or closed-source editions. You keep the copyright in your contribution.
+
 ## Branching model
 
 Single-trunk: `main` is the only long-lived branch. Changes normally go through
@@ -137,7 +144,7 @@ ZIP, including its native backends. A build or a boot-only test is not enough.
 | Extraction + translation | End-to-end result and final SRT naming                    |
 | Model download           | Missing model path; cancel/stop mid-download              |
 | I18N switch              | Target-language label and modal texts update correctly    |
-| Translation engines      | MyMemory (no key), DeepL/OpenAI (with keys), local Hy-MT2 |
+| Translation engines      | MyMemory (no key), DeepL/OpenAI (with keys), local Hy-MT3 |
 | Build                    | `npm run build-win` completes                             |
 
 ## Pull Request checklist

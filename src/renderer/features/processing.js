@@ -5,6 +5,8 @@ function applyTranslationResult(file, result) {
   file.outputs = { ...file.outputs, ...result.outputs };
   file.outputPaths = [...new Set([...(file.outputPaths || []), ...(result.outputPaths || [])])];
   if (result.outputPath) file.outputPath = result.outputPath;
+  if (result.transcriptPath) file.translationInput = result.transcriptPath; // retry reads the moved transcript
+  file.lastError = result.error || result.errorMessage || null;
   file.status = result.userStopped
     ? 'stopped'
     : result.success === false || result.stage === 'error' || file.failedLangs.length
@@ -16,17 +18,25 @@ function applyTranslationResult(file, result) {
   saveFileToHistory(file, result.error || result.errorMessage);
 }
 
-function translationRequest(file, input, method, language) {
+// transcript: the extraction result for a video run ({ srtPath, language }); absent for an SRT input.
+function translationRequest(file, input, method, language, speakerDashes, transcript = null) {
+  const targetLangs = getSelectedTargetLangs();
+  // Video runs: the first target language takes video.srt and the transcript moves to video.<language>.srt.
+  // If the source language is unknown or is also a target, the transcript keeps video.srt.
+  const transcriptLang =
+    transcript?.language && !targetLangs.includes(transcript.language) ? transcript.language : null;
   const options =
     file.retryTranslation && file.translationOptions
       ? { ...file.translationOptions, targetLangs: [...file.failedLangs] }
       : {
           method,
-          targetLangs: getSelectedTargetLangs(),
+          targetLangs,
+          ...(transcript && { playerPath: input, playerLang: targetLangs[0], transcriptLang }),
           sourceLang: language === 'auto' ? null : language,
           device: document.getElementById('deviceSelect')?.value || 'auto',
-          localModelId: typeof getSelectedLocalModelId === 'function' ? getSelectedLocalModelId() : '1.8b',
+          localModelId: typeof getSelectedLocalModelId === 'function' ? getSelectedLocalModelId() : null,
           localProcessingMode: document.getElementById('localProcessingSelect')?.value || 'sequential',
+          speakerDashes,
           outputOptions: getOutputOptions(),
         };
   file.translationInput = input;
@@ -34,6 +44,8 @@ function translationRequest(file, input, method, language) {
   file.retryTranslation = false;
   return { ...options, filePath: input, sessionId: _processingEpoch };
 }
+
+const _localFitAccepted = new Set();
 
 async function continueProcessing() {
   console.log('[continueProcessing] Called, isProcessing:', isProcessing);
@@ -136,6 +148,29 @@ async function continueProcessing() {
     (file.retryTranslation ? file.translationOptions?.method : null) ||
     document.getElementById('translationSelect')?.value ||
     'none';
+  // 화자 '-' 설정도 시작 시점 값을 추출과 번역에 똑같이 쓴다(도중에 토글을 바꿔도 한 작업 안에서는 일관).
+  const speakerDashesAtStart = localStorage.getItem('speakerDashes') === 'true';
+
+  // A local model that is not installed downloads when translation starts: warn first if this PC is below its
+  // recommended memory, once per model and session.
+  if (methodAtStart === 'local' && window.electronAPI?.localModelFit) {
+    const localId = (file.retryTranslation && file.translationOptions?.localModelId) || getSelectedLocalModelId();
+    if (!_localFitAccepted.has(localId)) {
+      const fitEpoch = _processingEpoch;
+      const status = await window.electronAPI.localModelStatus(localId).catch(() => null);
+      if (fitEpoch !== _processingEpoch) return;
+      const warning = status && !status.installed ? await localModelFitWarning(localId) : '';
+      if (fitEpoch !== _processingEpoch) return;
+      if (warning && !confirm(`${warning}\n\n${I18N[currentUiLang].confirmDownloadModel || 'Start download?'}`)) {
+        isProcessing = false;
+        currentProcessingIndex = -1;
+        updateQueueDisplay();
+        updateUIMode();
+        return;
+      }
+      _localFitAccepted.add(localId);
+    }
+  }
 
   // A retry reuses the extracted SRT and only sends the failed target languages.
   if (isSrtFile(file.path) || file.retryTranslation) {
@@ -194,7 +229,7 @@ async function continueProcessing() {
       addOutput(`${I18N[currentUiLang].translationStarting2(`${translationInfo} → ${targetLangNames}`)}\n`);
 
       const translationResult = await window.electronAPI.translateSubtitle(
-        translationRequest(file, file.translationInput || file.path, methodAtStart, language)
+        translationRequest(file, file.translationInput || file.path, methodAtStart, language, speakerDashesAtStart)
       );
 
       // 중지 후 재시작된 세션이면 이 결과를 반영하지 않는다 (stale 콜백 방지).
@@ -209,13 +244,17 @@ async function continueProcessing() {
           addOutput(
             `${I18N[currentUiLang].translationFailed}${translationResult.failedLangs.join(', ')} (${translationResult.outputPaths?.length ?? 0}/${translationResult.failedLangs.length + (translationResult.outputPaths?.length ?? 0)} languages succeeded)\n`
           );
+          if (translationResult.unsupportedLangs?.length)
+            addOutput(
+              `${getLocalizedError(`LOCAL_UNSUPPORTED_LANGUAGE: ${translationResult.unsupportedLangs.join(', ')}`)}\n`
+            );
         }
         // 성공: 파일 상태만 갱신. 완료 토스트/사운드/allTasksComplete는
         // translation-progress 'completed' 이벤트 핸들러가 단독 처리 (중복 방지)
         applyTranslationResult(file, translationResult);
       } else {
+        // Keep the session active: the 'error' progress event can arrive after this result and moves the queue on.
         applyTranslationResult(file, translationResult);
-        translationSessionActive = false;
         addOutput(`${I18N[currentUiLang].translationFailed}${getLocalizedError(translationResult.error)}\n`);
         saveFileToHistory(file, translationResult.error);
       }
@@ -373,6 +412,8 @@ async function continueProcessing() {
       outputOptions: getOutputOptions(),
       // 메이저장 안 key면 기본 ON (whisper 반복/환각 억제)
       reduceRepetition: localStorage.getItem('reduceRepetition') !== 'false',
+      // 실험 기능(기본 꺼짐): 화자가 바뀐 줄 앞에 '-'. main이 Windows x64가 아니면 무시한다.
+      speakerDashes: speakerDashesAtStart,
       // 자연 문장 단위 전사는 항상 ON (main process 기본값). 별도 토글 없음.
       // 싱크 엔진은 model='large-v2-sync' 하나로 결정된다(별도 플래그 없음).
     });
@@ -469,7 +510,9 @@ async function continueProcessing() {
           }
 
           const translationResult = await window.electronAPI.translateSubtitle(
-            translationRequest(file, srtPathFromResult, translationMethod, language)
+            translationRequest(file, srtPathFromResult, translationMethod, language, speakerDashesAtStart, {
+              language: result.results?.[0]?.language || null,
+            })
           );
           translationDelegated = true;
 
@@ -487,11 +530,15 @@ async function continueProcessing() {
               addOutput(
                 `${I18N[currentUiLang].translationFailed}${translationResult.failedLangs.join(', ')} (${translationResult.outputPaths?.length ?? 0}/${translationResult.failedLangs.length + (translationResult.outputPaths?.length ?? 0)} languages succeeded)\n`
               );
+              if (translationResult.unsupportedLangs?.length)
+                addOutput(
+                  `${getLocalizedError(`LOCAL_UNSUPPORTED_LANGUAGE: ${translationResult.unsupportedLangs.join(', ')}`)}\n`
+                );
             }
-            // 성공한 언어만 완료 문구에 포함 (실패 언어가 '번역 완료'에 끼지 않게)
-            const okLangs = targetLangs.filter((l) => !(translationResult.failedLangs || []).includes(l));
-            if (okLangs.length > 0) {
-              addOutput(`${I18N[currentUiLang].translationDone(fileName, okLangs.join(', '))}\n`);
+            // 성공한 언어의 실제 저장 파일 이름만 완료 문구에 포함 (실패 언어가 '번역 완료'에 끼지 않게)
+            const savedNames = Object.values(translationResult.outputs || {}).map((p) => p.split(/[\\/]/).pop());
+            if (savedNames.length > 0) {
+              addOutput(`${I18N[currentUiLang].translationDone(savedNames.join(', '))}\n`);
             }
             // 히스토리 조기 저장 (completed 이벤트 눌지거나 누락되는 경우 대비 안전망)
             applyTranslationResult(file, translationResult);

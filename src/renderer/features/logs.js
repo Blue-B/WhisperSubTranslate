@@ -1,4 +1,5 @@
 // 번역 상태 문자열은 locales의 <strong>/<br>만 허용해 DOM으로 만든다.
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by settings.js
 function setStatusMarkup(element, markup) {
   const fragment = document.createDocumentFragment();
   let parent = fragment;
@@ -22,6 +23,7 @@ function setStatusMarkup(element, markup) {
   element.replaceChildren(fragment);
 }
 
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by settings.js, history.js, models.js and queue.js
 function setSafeHtml(element, markup) {
   const doc = new DOMParser().parseFromString(String(markup || ''), 'text/html');
   doc.querySelectorAll('script,iframe,object,embed,link,meta,style,base').forEach((node) => node.remove());
@@ -41,6 +43,7 @@ function setSafeHtml(element, markup) {
 }
 
 // Toast notification (토스트 알림)
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by providers.js, settings.js, processing.js and progress.js
 function showToast(message, options = {}) {
   // 기존 토스트 제거
   const existingToast = document.querySelector('.toast-notification');
@@ -95,6 +98,7 @@ function showToast(message, options = {}) {
 }
 
 // Utility: sleep function for delays (지연용 sleep 함수)
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by processing.js
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -128,7 +132,10 @@ function _classifyLog(line) {
   // 단어가 들어있어도(예: TypeScript errors 강의) 에러 줄로 오분류하면 안 되므로
   // 키워드 매칭을 건너뛰고 info(·)로 처리한다.
   if (_TRANSCRIPT_LINE_RE.test(line)) return _LOG_CATS[_LOG_CATS.length - 1];
-  for (const c of _LOG_CATS) if (c.re.test(line)) return c;
+  // 따옴표 안은 인용한 자막 원문이다("원문 그대로 둡니다 (3/9 "停止…")"). 그 안의 낱말로 분류하지 않는다.
+  // 'failed: 0'(실패 0건)은 실패가 아니다.
+  const status = line.replace(/"[^"]*"/g, '""').replace(/\bfailed:\s*0\b/gi, '');
+  for (const c of _LOG_CATS) if (c.re.test(status)) return c;
   return _LOG_CATS[_LOG_CATS.length - 1];
 }
 function _ts() {
@@ -175,9 +182,15 @@ function _appendLogLine(output, line) {
   output.appendChild(el);
 }
 
+// The log follows new lines only while the user is at the bottom, so a scrolled-up view stays put.
+function _isLogAtBottom(output) {
+  return output.scrollHeight - output.scrollTop - output.clientHeight <= 8;
+}
+
 function addOutput(text) {
   const output = document.getElementById('output');
   if (!output) return;
+  const follow = _isLogAtBottom(output);
   // Split incoming text into lines; ignore empty lines (the old code dumped lots of \n).
   const lines = String(text)
     .split('\n')
@@ -185,8 +198,9 @@ function addOutput(text) {
     .filter((s) => s.length > 0);
   for (const line of lines) _appendLogLine(output, line);
   // Prune to last 500 lines to keep DOM light during long batches.
+  // Browser scroll anchoring keeps a scrolled-up view on the same lines when lines above it are removed.
   while (output.childNodes.length > 500) output.removeChild(output.firstChild);
-  output.scrollTop = output.scrollHeight;
+  if (follow) output.scrollTop = output.scrollHeight;
 }
 
 // eslint-disable-next-line no-unused-vars -- shared classic-script API used by renderer/index.js E2E hook
@@ -201,6 +215,23 @@ function clearOutput() {
 // 로그 메시지 간단 현지화 매핑(패턴→치환)
 const LOG_I18N = {
   en: [
+    { re: /^긴 무음을 건너는 (\d+)줄 확인 중…/, to: 'Long-silence check: checking $1 cues that span a long silence…' },
+    {
+      re: /^긴 무음을 건너는 줄 확인 완료: (\d+)줄 시작을 옮김 \((\d+)\/(\d+)줄 확인\)/,
+      to: 'Long-silence check completed: moved the start of $1 cues ($2/$3 checked)',
+    },
+    {
+      re: /^받아쓰기에서 빠진 말 (\d+)곳 다시 받아쓰는 중…/,
+      to: 'Missed-speech check: re-transcribing $1 stretches of speech missing from the transcription…',
+    },
+    {
+      re: /^빠진 말 다시 받아쓰기 완료: (\d+)줄 되찾음 \((\d+)\/(\d+)곳 확인\)/,
+      to: 'Missed-speech check completed: recovered $1 cues ($2/$3 stretches checked)',
+    },
+    {
+      re: /^로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다/,
+      to: 'Local translation: kept the source text for a line that could not be translated',
+    },
     { re: /^로컬 번역: 실행 정보/, to: 'Local translation: runtime' },
     { re: /^로컬 번역: 처리 완료/, to: 'Local translation: completed' },
     {
@@ -225,6 +256,23 @@ const LOG_I18N = {
     },
   ],
   ja: [
+    { re: /^긴 무음을 건너는 (\d+)줄 확인 중…/, to: '長い無音の確認: 長い無音をまたぐ$1行を確認中…' },
+    {
+      re: /^긴 무음을 건너는 줄 확인 완료: (\d+)줄 시작을 옮김 \((\d+)\/(\d+)줄 확인\)/,
+      to: '長い無音の確認完了: $1行の開始を移動 ($2/$3行を確認)',
+    },
+    {
+      re: /^받아쓰기에서 빠진 말 (\d+)곳 다시 받아쓰는 중…/,
+      to: '抜けた音声の確認: 文字起こしから抜けた$1か所をもう一度文字起こし中…',
+    },
+    {
+      re: /^빠진 말 다시 받아쓰기 완료: (\d+)줄 되찾음 \((\d+)\/(\d+)곳 확인\)/,
+      to: '抜けた音声の確認完了: $1行を復元 ($2/$3か所を確認)',
+    },
+    {
+      re: /^로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다/,
+      to: 'ローカル翻訳: 翻訳できなかった行は原文のまま残します',
+    },
     { re: /^로컬 번역: 실행 정보/, to: 'ローカル翻訳: 実行情報' },
     { re: /^로컬 번역: 처리 완료/, to: 'ローカル翻訳: 処理完了' },
     {
@@ -258,6 +306,26 @@ const LOG_I18N = {
     },
   ],
   pl: [
+    {
+      re: /^긴 무음을 건너는 (\d+)줄 확인 중…/,
+      to: 'Sprawdzanie długiej ciszy: sprawdzam $1 wierszy obejmujących długą ciszę…',
+    },
+    {
+      re: /^긴 무음을 건너는 줄 확인 완료: (\d+)줄 시작을 옮김 \((\d+)\/(\d+)줄 확인\)/,
+      to: 'Sprawdzanie długiej ciszy zakończone: przesunięto początek $1 wierszy (sprawdzono $2/$3)',
+    },
+    {
+      re: /^받아쓰기에서 빠진 말 (\d+)곳 다시 받아쓰는 중…/,
+      to: 'Sprawdzanie brakującej mowy: ponownie transkrybuję $1 fragmentów, których brakuje w transkrypcji…',
+    },
+    {
+      re: /^빠진 말 다시 받아쓰기 완료: (\d+)줄 되찾음 \((\d+)\/(\d+)곳 확인\)/,
+      to: 'Sprawdzanie brakującej mowy zakończone: odzyskano $1 wierszy (sprawdzono $2/$3 fragmentów)',
+    },
+    {
+      re: /^로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다/,
+      to: 'Tłumaczenie lokalne: wiersz, którego nie udało się przetłumaczyć, pozostaje w oryginale',
+    },
     { re: /^로컬 번역: 실행 정보/, to: 'Tłumaczenie lokalne: informacje o wykonaniu' },
     { re: /^로컬 번역: 처리 완료/, to: 'Tłumaczenie lokalne: ukończono' },
     {
@@ -282,6 +350,20 @@ const LOG_I18N = {
     },
   ],
   zh: [
+    { re: /^긴 무음을 건너는 (\d+)줄 확인 중…/, to: '长静音检查：正在检查跨越长静音的 $1 行…' },
+    {
+      re: /^긴 무음을 건너는 줄 확인 완료: (\d+)줄 시작을 옮김 \((\d+)\/(\d+)줄 확인\)/,
+      to: '长静音检查完成：已移动 $1 行的开始时间（已检查 $2/$3 行）',
+    },
+    {
+      re: /^받아쓰기에서 빠진 말 (\d+)곳 다시 받아쓰는 중…/,
+      to: '漏识别检查：正在重新识别转写中漏掉的 $1 处语音…',
+    },
+    {
+      re: /^빠진 말 다시 받아쓰기 완료: (\d+)줄 되찾음 \((\d+)\/(\d+)곳 확인\)/,
+      to: '漏识别检查完成：找回 $1 行（已检查 $2/$3 处）',
+    },
+    { re: /^로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다/, to: '本地翻译：无法翻译的行保留原文' },
     { re: /^로컬 번역: 실행 정보/, to: '本地翻译：运行信息' },
     { re: /^로컬 번역: 처리 완료/, to: '本地翻译：处理完成' },
     {
@@ -344,6 +426,20 @@ function getLocalizedError(errorMessage) {
     return (lang.errorDiskSpace || 'Not enough disk space. Required: {required} GB, free: {free} GB.')
       .replace('{required}', diskSpace[1])
       .replace('{free}', diskSpace[2]);
+  }
+
+  // 크기는 맞지만 해시가 다른 로컬 모델은 main이 지웠다. 다음 실행에서 다시 받는다는 안내로 바꾼다.
+  if (errorMessage.includes('LOCAL_MODEL_INTEGRITY')) {
+    return lang.errorModelIntegrity || errorMessage;
+  }
+  if (errorMessage.includes('NO_DIALOGUE')) return lang.errorNoDialogue || errorMessage;
+  const unsupported = String(errorMessage).match(/LOCAL_UNSUPPORTED_LANGUAGE: ([\w, -]+)/);
+  if (unsupported && lang.errorLocalUnsupportedLanguage) {
+    const names = unsupported[1]
+      .split(',')
+      .map((code) => code.trim())
+      .map((code) => `${(lang.langNames || {})[code] || code} (${code})`);
+    return lang.errorLocalUnsupportedLanguage.replace('{langs}', names.join(', '));
   }
 
   // main process에서 오는 영어 에러 메시지 → 현지화
@@ -432,6 +528,7 @@ let _translatingLineEl = null;
 function updateTranslatingLine(text) {
   const output = document.getElementById('output');
   if (!output) return;
+  const follow = _isLogAtBottom(output);
   const clean = String(text).replace(/\n$/, '');
   if (_translatingLineEl && output.contains(_translatingLineEl)) {
     // 같은 진행 줄 갱신 (타임스탬프 유지)
@@ -448,7 +545,7 @@ function updateTranslatingLine(text) {
     // DOM 가벌게 유지 (addOutput과 동일한 프루닝)
     while (output.childNodes.length > 500) output.removeChild(output.firstChild);
   }
-  output.scrollTop = output.scrollHeight;
+  if (follow) output.scrollTop = output.scrollHeight;
 }
 
 // addOutput도 현지화 적용: 원본 addOutput를 백업한 뒤 현지화 래퍼로 교체.

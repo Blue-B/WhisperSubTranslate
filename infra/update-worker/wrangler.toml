@@ -1,0 +1,13 @@
+# Cloudflare Worker for the app's update check and anonymous install count. See README.md.
+name = "wst-update"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+GITHUB_REPO = "Blue-B/WhisperSubTranslate"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wst-usage"
+database_id = "acf7c465-2f0e-4755-acd1-d8101e0cf7de"
+migrations_dir = "migrations"

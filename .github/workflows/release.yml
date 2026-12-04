@@ -10,12 +10,16 @@ on:
     tags:
       - 'v*'
 
+# 빌드 잡은 읽기 토큰만 갖는다(npm ci가 의존성 install 스크립트를 실행하므로).
+# 릴리스를 만드는 쓰기 토큰은 저장소 코드를 실행하지 않는 publish 잡에만 준다.
 permissions:
-  contents: write # required to create the release
+  contents: read
 
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -54,16 +58,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # electron-builder config copies ./ffprobe.exe as an extraResource, but
-      # the binary is gitignored. Stage it from the ffprobe-static package.
-      - name: Stage ffprobe.exe at repo root
-        shell: pwsh
-        run: |
-          $src = "node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe"
-          if (-not (Test-Path $src)) { throw "ffprobe-static binary missing: $src" }
-          Copy-Item $src "ffprobe.exe" -Force
-          Write-Host "Staged ffprobe.exe ($((Get-Item ffprobe.exe).Length) bytes)"
-
       - name: Sanity-check whisper-cpp download
         shell: pwsh
         run: |
@@ -101,6 +95,9 @@ jobs:
             }
             Write-Host "CPU fallback build present"
           }
+          # 동봉 ffmpeg가 scripts/postinstall.js의 FFMPEG_STATIC_MANIFEST 고정값과 같은지 다시 확인한다.
+          node -e "require('./scripts/postinstall').verifyFfmpegStatic().then(() => console.log('ffmpeg-static pin OK'), (e) => { console.error(e.message); process.exit(1); })"
+          if ($LASTEXITCODE -ne 0) { Write-Error "ffmpeg-static binary does not match its pinned SHA-256; aborting release"; exit 1 }
           # postinstall이 실패 흔적(install-failed.txt)을 남겼으면 abort.
           if (Test-Path "whisper-cpp/install-failed.txt") {
             Write-Error "postinstall recorded a failure (whisper-cpp/install-failed.txt); aborting release"
@@ -224,6 +221,9 @@ jobs:
         run: |
           $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
+          # GitHub release assets must be under 2 GiB.
+          $zipBytes = (Get-Item $zip).Length
+          if ($zipBytes -ge 2147483648) { throw "zip is $zipBytes bytes (limit 2 GiB)" }
           $checkDir = "$env:RUNNER_TEMP/zip-layout-check"
           if (Test-Path $checkDir) { Remove-Item $checkDir -Recurse -Force }
           Expand-Archive -Path $zip -DestinationPath $checkDir -Force
@@ -232,12 +232,18 @@ jobs:
             "resources/LICENSE",
             "resources/THIRD_PARTY_NOTICES.md",
             "resources/nya.wav",
-            "resources/ffprobe.exe",
+            "resources/app.asar.unpacked/node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe",
             "resources/whisper-cpp/vulkan/whisper-cli.exe",
             "resources/whisper-cpp/vulkan/ggml-vulkan.dll",
+            "resources/whisper-cpp/whisper-vad-speech-segments.exe",
+            "resources/whisper-cpp/ggml-silero-v6.2.0.bin",
             "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cudart64_12.dll",
             "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cublas64_12.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cublasLt64_12.dll"
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cublasLt64_12.dll",
+            # The CUDA 12 build is the ext package's fallback backend; afterPack.js copies the runtime beside it.
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/cudart64_12.dll",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/cublas64_12.dll",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/cublasLt64_12.dll"
           )
           $missing = $required | Where-Object { -not (Test-Path (Join-Path $checkDir $_)) }
           if ($missing) {
@@ -265,19 +271,53 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: node scripts/release-notes.js "$env:TAG_NAME"
 
+      - name: Upload release files for the publish job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: |
+            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip
+            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.sha256
+            RELEASE_BODY.md
+          if-no-files-found: error
+          compression-level: 0 # the zip is already compressed
+          retention-days: 1
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # required to create the release
+    steps:
+      # 체크아웃도, 저장소 코드 실행도 없다. 빌드 잡이 넘긴 파일만 게시한다.
+      - name: Download release files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-files
+          path: release-files
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-$env:TAG_NAME-win-x64.zip"
+          $zip = "release-files/dist2/WhisperSubTranslate-$env:TAG_NAME-win-x64.zip"
           $checksum = "$zip.sha256"
-          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path "RELEASE_BODY.md")) {
+          $body = "release-files/RELEASE_BODY.md"
+          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path $body)) {
             Write-Error "Release files are missing; aborting publication"
+            Get-ChildItem -Recurse release-files | Select-Object FullName
+            exit 1
+          }
+          $expected = ((Get-Content $checksum -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            Write-Error "Zip SHA-256 changed between build and publish ($expected -> $actual); aborting publication"
             exit 1
           }
           gh release create $env:TAG_NAME $zip $checksum `
             --verify-tag `
             --title "WhisperSubTranslate $env:TAG_NAME" `
-            --notes-file RELEASE_BODY.md
+            --notes-file $body

@@ -906,7 +906,8 @@ body::after {
 .model-section-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 16px;
+  /* Row spacing is the card's margin-bottom: a row gap would also open between the card's subgrid rows. */
+  gap: 0 16px;
 }
 /* Model card */
 .model-card {
@@ -915,8 +916,11 @@ body::after {
   border-radius: 8px;
   padding: 0;
   transition: all 0.15s ease;
-  display: flex;
-  flex-direction: column;
+  /* Subgrid rows (media, head, meta, progress, actions) keep the stats and buttons of one card row level. */
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  margin-bottom: 16px;
   position: relative;
   overflow: hidden;
 }
@@ -1004,6 +1008,7 @@ body::after {
 }
 /* In-card download progress bar */
 .model-card-progress {
+  grid-row: 4;
   position: relative;
   margin: 0 20px;
   height: 6px;
@@ -1080,10 +1085,6 @@ body::after {
   color: var(--text-secondary);
   margin: 0;
   line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   font-family: var(--font-sans);
 }
 .model-card-badge {
@@ -1148,15 +1149,13 @@ body::after {
   color: var(--subtext1);
   font-weight: 600;
   font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
 }
 .model-card-actions {
+  grid-row: 5;
   display: flex;
   gap: 8px;
-  margin-top: auto;
 }
 .model-card-btn {
   flex: 1;

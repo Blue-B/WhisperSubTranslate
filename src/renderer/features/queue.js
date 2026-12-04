@@ -1,4 +1,4 @@
-const SUPPORTED_EXTENSIONS = [
+const VIDEO_EXTENSIONS = [
   '.mp4',
   '.avi',
   '.mkv',
@@ -14,7 +14,11 @@ const SUPPORTED_EXTENSIONS = [
   '.mpeg',
   '.3gp',
 ];
+const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.aac', '.opus', '.ogg', '.flac', '.wav', '.ac3', '.eac3', '.mka', '.wma'];
+// Media the transcription path accepts; ffmpeg turns video and audio alike into 16 kHz WAV.
+const SUPPORTED_EXTENSIONS = [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS];
 
+// True for video and audio inputs (anything in SUPPORTED_EXTENSIONS).
 function isVideoFile(filePath) {
   const ext = filePath.toLowerCase().substr(filePath.lastIndexOf('.'));
   return SUPPORTED_EXTENSIONS.includes(ext);
@@ -283,44 +287,11 @@ async function selectFile() {
       properties: ['openFile', 'multiSelections'], // allow multi-selection (다중 선택 허용)
       filters: [
         {
-          name: 'Video & Subtitle Files',
-          extensions: [
-            'mp4',
-            'avi',
-            'mkv',
-            'mov',
-            'wmv',
-            'flv',
-            'webm',
-            'm4v',
-            'ts',
-            'mts',
-            'm2ts',
-            'mpg',
-            'mpeg',
-            '3gp',
-            'srt',
-          ],
+          name: 'Video, Audio & Subtitle Files',
+          extensions: [...SUPPORTED_EXTENSIONS, '.srt'].map((ext) => ext.slice(1)),
         },
-        {
-          name: 'Video Files',
-          extensions: [
-            'mp4',
-            'avi',
-            'mkv',
-            'mov',
-            'wmv',
-            'flv',
-            'webm',
-            'm4v',
-            'ts',
-            'mts',
-            'm2ts',
-            'mpg',
-            'mpeg',
-            '3gp',
-          ],
-        },
+        { name: 'Video Files', extensions: VIDEO_EXTENSIONS.map((ext) => ext.slice(1)) },
+        { name: 'Audio Files', extensions: AUDIO_EXTENSIONS.map((ext) => ext.slice(1)) },
         { name: 'Subtitle Files (SRT)', extensions: ['srt'] },
         { name: 'All Files', extensions: ['*'] },
       ],
@@ -389,12 +360,17 @@ function retryFailedAutomatically() {
   if (shouldStop || localStorage.getItem('autoRetryFailed') !== 'true') return false;
   let retried = false;
   fileQueue.forEach((file, index) => {
-    if (file.status !== 'error' || (file.autoRetryCount || 0) >= AUTO_RETRY_MAX) return;
+    if (file.status !== 'error' || (file.autoRetryCount || 0) >= AUTO_RETRY_MAX || hasNoDialogue(file)) return;
     file.autoRetryCount = (file.autoRetryCount || 0) + 1;
     retryQueueItem(index);
     retried = true;
   });
   return retried;
+}
+
+// The source has no dialogue, so a retry would only transcribe it again and fail the same way.
+function hasNoDialogue(file) {
+  return String(file.lastError || '').startsWith('NO_DIALOGUE');
 }
 
 function removeFromQueue(index) {
@@ -670,7 +646,11 @@ function updateQueueDisplayImmediate() {
           statusText = d.qSkipped || 'Skipped';
           itemClass = 'queue-item skipped';
         } else if (file.status === 'error') {
-          statusText = file.partial ? `${d.qPartial} (${file.failedLangs.join(', ')})` : d.qError;
+          statusText = file.partial
+            ? `${d.qPartial} (${file.failedLangs.join(', ')})`
+            : hasNoDialogue(file)
+              ? escAttr(getLocalizedError(file.lastError))
+              : d.qError;
           itemClass = 'queue-item error';
         } else if (!isValid) {
           statusText = d.qUnsupported;
@@ -696,7 +676,7 @@ function updateQueueDisplayImmediate() {
           actionButtons = `<button class="btn-success btn-sm" data-action="open" data-index="${index}">${escAttr(btnOpen)}</button>`;
         } else if (file.status === 'processing' || file.status === 'translating') {
           actionButtons = processingBadge;
-        } else if (file.status === 'error' || file.status === 'stopped') {
+        } else if ((file.status === 'error' && !hasNoDialogue(file)) || file.status === 'stopped') {
           actionButtons =
             `<button class="btn-warning btn-sm" style="margin-right:4px;" data-action="retry" data-index="${index}">${escAttr(file.failedLangs?.length ? d.btnRetryFailedLanguages : d.btnRetry || 'Retry')}</button>` +
             `<button class="btn-danger btn-sm" data-action="remove" data-index="${index}">${escAttr(btnRemove)}</button>`;

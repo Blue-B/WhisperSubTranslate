@@ -2,7 +2,7 @@
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | 中文 | [Polski](./README.pl.md)
 
-在本地把视频变成多语言字幕。放入视频，用 whisper.cpp 生成 SRT，再用下载的 Hy-MT2 模型离线翻译，或使用免费/付费的在线引擎。
+在本机把视频或音频转换为多语言字幕。使用 whisper.cpp 生成 SRT，再用 Hy-MT3 离线翻译或使用在线引擎。
 
 > 本应用从视频音频生成新字幕(语音转文字)。不提取内嵌字幕轨道，也不读取画面文字(非 OCR)。
 
@@ -14,17 +14,41 @@
 
 ## 主要功能
 
-- 语音识别 100% 在本地运行。视频不离开你的电脑，无需账号，无需上传。
-- 首次下载 Hy-MT2 模型后可离线翻译，或用自己的密钥使用在线引擎(MyMemory、DeepL、OpenAI、Gemini、Claude)。
-- 模型自动下载。无需安装 Python，无需手动配置。
-- 提供同步修复模型(large-v2 同步、同步轻量),用于普通模型字幕错位的视频。
-- 任务队列、实时进度、仅本地的任务历史。
+- 本地识别视频和音频中的语音，无需账号或上传媒体。
+- 下载模型后用 Hy-MT3 离线翻译，或按需使用自己的密钥调用在线引擎。
+- Windows 上可恢复漏识别的语音，包括轻声和音乐中的讲话。
+- 自然拆分字幕；韩语、日语和中文字幕去掉末尾句号(保留省略号、`?` 和 `!`)。
+- 自动下载模型、任务队列、实时进度、本地历史。
+- 同步修复模型、自动更新、可选的匿名使用统计。
 
 ## 快速开始
 
 ### 用户
 
 从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `WhisperSubTranslate.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。
+
+#### 输出文件名
+
+不翻译时输出 `video.srt`。翻译时第一个目标语言保存为 `video.srt`，原文保存为 `video.<原语言>.srt`，其余译文保存为 `video.<语言>.srt`。原语言未知或也是目标语言时，原文保留为 `video.srt`，所有译文加语言代码。翻译已有 SRT 会生成 `name.<语言>.srt`，不替换输入文件。除非启用覆盖，否则已有输出会另起名称。音频输入也使用相同规则。
+
+#### 下载大小
+
+以下是固定模型清单中的近似下载大小(十进制单位)。ZIP 大小来自最新公开版(2.5.2)，并非 2.6.0 构建的实测值。模型单独下载；还需为解压后的应用和临时文件预留空间。
+
+| 下载项                  |             大小 |
+| ----------------------- | ---------------: |
+| Windows x64 ZIP (2.5.2) |          2.15 GB |
+| `large-v3-turbo` (默认) |          1.62 GB |
+| `tiny` / `base`         | 77.7 MB / 148 MB |
+| Hy-MT3 1.8B Q4 (默认)   |          1.35 GB |
+| Hy-MT3 1.8B Q8          |          1.91 GB |
+| Hy-MT3 7B Q4            |          4.62 GB |
+| Hy-MT3 7B Q6            |          6.16 GB |
+| Hy-MT3 7B Q8            |          8.73 GB |
+| Hy-MT3 30B-A3B IQ2      |         13.08 GB |
+| Hy-MT3 30B-A3B Q4       |         19.50 GB |
+
+同步模型下载见[语音识别模型](#语音识别模型)，保存位置见[便携数据布局](#便携数据布局)。
 
 ### 开发者
 
@@ -61,72 +85,79 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 ## 翻译引擎
 
-下载一次 Tencent Hy-MT2 模型即可离线翻译字幕，也可使用免费/付费在线引擎(适用时需要 API 密钥)。
+下载一次 Tencent Hy-MT3 模型即可离线翻译字幕，也可使用免费/付费在线引擎(适用时需要 API 密钥)。
 
-| 引擎                     | 离线 | API 密钥 | 费用       | 备注                                                                                 |
-| ------------------------ | :--: | :------: | ---------- | ------------------------------------------------------------------------------------ |
-| Hy-MT2 1.8B (本地，默认) |  是  |  不需要  | 免费       | 约1.13GB，显存 2GB / 内存 4GB，端侧                                                  |
-| Hy-MT2 7B (本地)         |  是  |  不需要  | 免费       | 约6.16GB，显存 8GB / 内存 12GB，更大模型                                             |
-| MyMemory                 |  否  |  不需要  | 免费       | 有每日用量限制                                                                       |
-| DeepL                    |  否  |   需要   | 因套餐而异 | 请查看账户当前的 API 限额                                                            |
-| OpenAI (模型可配置)      |  否  |   需要   | 付费       | 在设置中选择或直接输入模型                                                           |
-| Gemini (模型可配置)      |  否  |   需要   | 因模型而异 | 受账户用量限制 ([获取密钥](https://aistudio.google.com/app/apikey))                  |
-| Claude (模型可配置)      |  否  |   需要   | 付费       | 在设置中选择或直接输入模型 ([获取密钥](https://console.anthropic.com/settings/keys)) |
-| 自定义 OpenAI 兼容提供商 |  否  |   需要   | 各异       | 自带端点 (OpenRouter、Ollama、vLLM 等)                                               |
+备注中的显存和内存为建议值。下载大小不等于运行时内存用量。
 
-本地 Hy-MT2 翻译在模型下载完成后无需 API 密钥或网络连接，也没有按次使用费用。使用此引擎时，字幕文本不会离开你的电脑。
+| 引擎                        | 离线 | API 密钥 | 费用       | 备注                                                                                 |
+| --------------------------- | :--: | :------: | ---------- | ------------------------------------------------------------------------------------ |
+| Hy-MT3 1.8B Q4 (本地，默认) |  是  |  不需要  | 免费       | 约1.35GB，显存 2GB / 内存 4GB，端侧                                                  |
+| Hy-MT3 1.8B Q8 (本地)       |  是  |  不需要  | 免费       | 约1.91GB，显存 4GB / 内存 4GB，高精度                                                |
+| Hy-MT3 7B Q4 (本地)         |  是  |  不需要  | 免费       | 约4.62GB，显存 6GB / 内存 8GB，适用于 6 GB 显卡                                      |
+| Hy-MT3 7B Q6 (本地)         |  是  |  不需要  | 免费       | 约6.16GB，显存 8GB / 内存 12GB，适用于 8 GB 以上显卡                                 |
+| Hy-MT3 7B Q8 (本地)         |  是  |  不需要  | 免费       | 约8.73GB，显存 12GB / 内存 16GB，适用于 12 GB 以上显卡                               |
+| Hy-MT3 30B-A3B IQ2 (本地)   |  是  |  不需要  | 免费       | 约13.1GB，显存 16GB / 内存 16GB，最大的模型                                          |
+| Hy-MT3 30B-A3B Q4 (本地)    |  是  |  不需要  | 免费       | 约19.5GB，显存 24GB / 内存 32GB (Mac：内存 32GB)                                     |
+| MyMemory                    |  否  |  不需要  | 免费       | 有每日用量限制                                                                       |
+| DeepL                       |  否  |   需要   | 因套餐而异 | 请查看账户当前的 API 限额                                                            |
+| OpenAI (模型可配置)         |  否  |   需要   | 付费       | 在设置中选择或直接输入模型                                                           |
+| Gemini (模型可配置)         |  否  |   需要   | 因模型而异 | 受账户用量限制 ([获取密钥](https://aistudio.google.com/app/apikey))                  |
+| Claude (模型可配置)         |  否  |   需要   | 付费       | 在设置中选择或直接输入模型 ([获取密钥](https://console.anthropic.com/settings/keys)) |
+| 自定义 OpenAI 兼容提供商    |  否  |   需要   | 各异       | 自带端点 (OpenRouter、Ollama、vLLM 等)                                               |
 
-Hy-MT2 从固定的模型修订版本下载，并在安装前核对准确的文件大小和 SHA-256 摘要。现有模型也会在加载前接受哈希校验；应用会在当前会话中缓存未更改文件的成功校验结果。完整性校验失败不会删除现有模型。
+本地 Hy-MT 翻译在模型下载完成后无需 API 密钥或网络连接，也没有按次使用费用。使用此引擎时，字幕文本不会离开你的电脑。
 
-本地翻译会自动选择 GPU 后端。视后端可用情况而定，NVIDIA 硬件除 CUDA 外也可使用 Vulkan。此选择独立于 whisper.cpp 语音识别，CPU 模式也可用。
+下载本地模型之前，应用会把模型推荐的显存和内存与这台电脑比较(node-llama-cpp 在 CUDA、Vulkan 或 Metal 上读取的显存，以及电脑内存)，如果可能慢很多或无法加载，会给出警告。仍可继续下载。Hy-MT 模型从固定的模型修订版本下载，并在安装前核对准确的文件大小和 SHA-256 摘要。现有模型也会在加载前接受哈希校验；应用会在当前会话中缓存未更改文件的成功校验结果。完整性校验失败不会删除现有模型。
+
+本地翻译独立于语音识别，按可用性选择 CUDA、Vulkan、Metal 或 CPU。其他 GPU 任务可能使其变慢。模型只有部分载入 GPU 且响应超时时，可能转用 CPU，直到重启应用。
 
 默认的**逐条翻译**也可以使用 GPU。**自动调整**是需要主动启用的实验功能，在模型完全加载到 CUDA GPU 且内存充足时调整并行处理。它可能更慢，尤其是短任务。遇到问题时请选择逐条翻译。出现可恢复的并行准备错误或内存不足时，会提示在同一 GPU 上逐条重试，并将原因写入 `errors.log`。这与设备自动选择时的 CPU 重试不同，也不保证重试成功。
 
 ### 翻译质量 (离线引擎)
 
-WhisperSubTranslate 支持下载 Tencent Hy-MT2 模型(默认 1.8B，可选 7B)。在 Tencent 官方评测中，Hy-MT2 系列与主流商用翻译 API 具备竞争力，并在部分基准上取得领先结果。
+本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 WhisperSubTranslate 应用的测量。
 
-![Hy-MT2 翻译基准，Tencent 官方数据](../assets/hy-mt2-benchmark.zh.png)
-
-来源: Tencent 官方基准: [Hy-MT2 仓库](https://github.com/Tencent-Hunyuan/Hy-MT2), [技术报告](https://arxiv.org/pdf/2605.22064), [HuggingFace 模型](https://huggingface.co/tencent/Hy-MT2-1.8B)。上图重绘自 Tencent 官方 Figure 1，支持的模型(1.8B/7B)数值已与论文表格核对。这些数据是在标准机器翻译基准(WildMTBench, WMT25, FLORES-200 等)上对模型本身的测量，并非对 WhisperSubTranslate 应用本身的重新基准测试。
-
-对于长视频(1小时以上),MyMemory 的每日限制可能导致变慢。这时请改用 Gemini、DeepL 或已配置的 GPT 模型。
+MyMemory 有每日限额，较长任务可考虑其他引擎。
 
 ## 语音识别模型
 
 模型按需下载到 `_models/`。NVIDIA 使用 CUDA，其他支持 Vulkan 的 GPU (AMD、Intel) 使用 Vulkan，都不可用时回退到 CPU。请选择适合你 GPU 的大小。
 
-| 模型                  | 大小     | 显存    | 速度 | 备注                         |
-| --------------------- | -------- | ------- | ---- | ---------------------------- |
-| tiny                  | 约75MB   | 约1GB   | 最快 | 基础                         |
-| base                  | 约142MB  | 约1GB   | 快   | 良好                         |
-| small                 | 约466MB  | 约1GB   | 中等 | 更好                         |
-| medium                | 约1.5GB  | 约2GB   | 中等 | 优秀                         |
-| large-v3              | 约3GB    | 约4GB   | 慢   | 转写最佳                     |
-| large-v3-turbo (默认) | 约1.62GB | 约2GB   | 快   | 综合最均衡                   |
-| large-v2 同步         | 约4.4GB  | 约4.5GB | 慢   | 独立引擎，修复字幕同步       |
-| large-v2 同步轻量     | 共用     | 约3GB   | 慢   | 与同步同一文件，int8，低显存 |
+| 模型                  | 大小     | 显存    | 速度 | 备注                           |
+| --------------------- | -------- | ------- | ---- | ------------------------------ |
+| tiny                  | 77.7 MB  | 约1GB   | 最快 | 基础                           |
+| base                  | 148 MB   | 约1GB   | 快   | 良好                           |
+| small                 | 488 MB   | 约1GB   | 中等 | 更好                           |
+| medium                | 1.53 GB  | 约2GB   | 中等 | 优秀                           |
+| large-v3              | 3.10 GB  | 约4GB   | 慢   | 比 large-v3-turbo 慢，但更准确 |
+| large-v3-turbo (默认) | 约1.62GB | 约2GB   | 快   | 综合最均衡                     |
+| large-v2 同步         | 4.51 GB  | 约4.5GB | 慢   | 独立引擎，修复字幕同步         |
+| large-v2 同步轻量     | 共用     | 约3GB   | 慢   | 与同步同一文件，int8，低显存   |
 
-同步与同步轻量使用独立的 Faster-Whisper 引擎(首次自动下载一次; 引擎压缩包约1.4GB + 模型文件约3GB，合计约4.4GB),并共用同一模型文件，所以下载一次即可两者通用。仅在普通模型字幕错位时使用。它们在非英语视频(日语、韩语、中文)上最准确，英语通常用 large-v3-turbo 即可。
+同步和同步轻量共用同一模型文件，并使用独立的 Faster-Whisper 引擎：引擎压缩包约 1.42 GB + 模型约 3.09 GB，下载合计约 4.51 GB。普通模型字幕错位时可选用。
+
+同步引擎暂不支持 RTX 50 系列 GPU，这些显卡上会使用 CPU。GPU 语音识别请使用 `large-v3-turbo`。
 
 大小和内存需求均为估计值。实际 RAM/显存占用取决于后端、模型及设置，下载大小不等于运行时内存占用。
 
 ## 语言支持
 
 - 界面: 韩语、英语、日语、中文、波兰语
-- 翻译目标(15种): ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
+- 可翻译成的 15 种语言: ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
 - 语音识别: whisper.cpp 支持100多种语言
 
 ## 数据存储
 
-设置、模型文件、日志和任务历史保存在本地。在线翻译会将字幕文本发送给所选服务，本地 Hy-MT2 翻译则不会。
+设置、模型文件、日志和任务历史保存在本地。在线翻译会将字幕文本发送给所选服务，本地 Hy-MT 翻译则不会。
 
-| 数据            | 位置                                                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置与 API 密钥 | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                           |
-| 任务历史        | `%APPDATA%\whispersubtranslate\history.json` (最多200条)                                                                               |
-| 错误日志        | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                        |
-| 模型            | `%APPDATA%\whispersubtranslate\_models` (用户数据文件夹; 非 ASCII 的 Windows 账户回退到 `C:\Users\Public\WhisperSubTranslate\_models`) |
+**更新和匿名使用统计(2.6.0)。** 应用启动时检查更新。**发送匿名使用统计**开启时(默认)，每天(UTC)首次成功的检查会向项目更新服务器发送应用版本、OS、CPU 架构、界面语言和随机安装 ID。当天后续检查或服务器不可用时，不带 ID 直接从 GitHub 检查。不发送文件名、路径、字幕或 API 密钥。在**设置 → 更新和统计**中关闭后，不带 ID 直接从 GitHub 检查。**自动下载更新**(Windows 便携版默认开启)会在空闲时下载并验证 SHA-256，重启时替换应用文件夹，保留用户数据。旧版 2.5.2 需要手动更新。
+
+| 数据            | 位置                                                                                                                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 设置与 API 密钥 | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                                                        |
+| 任务历史        | `%APPDATA%\whispersubtranslate\history.json` (最多200条)                                                                                                                            |
+| 错误日志        | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                                                     |
+| 模型            | `%APPDATA%\whispersubtranslate\_models` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\WhisperSubTranslate-<SID>\_models`) |
 
 本地翻译模型保存在 `%APPDATA%\whispersubtranslate\hy-mt-models`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
 
@@ -140,12 +171,13 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 ## 贡献
 
+提交贡献前请阅读[贡献者条款](../CONTRIBUTING.md#contributor-terms)。
+
 欢迎 Pull Request。分支命名、提交规范、手动测试清单、whisper.cpp 手动构建见
 [CONTRIBUTING.md](../CONTRIBUTING.md)。添加界面语言或翻译目标请参阅
 [翻译指南](./TRANSLATION.md)。
 
-可在 [Weblate](https://hosted.weblate.org/engage/whispersubtranslate/)
-参与应用界面翻译。界面翻译字符串位于 [`locales/*.json`](../locales/)。
+[`locales/*.json`](../locales/) 中的界面翻译由维护者负责。
 
 ## 贡献者
 
@@ -153,7 +185,7 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>
-<a href="https://github.com/AtillaTahak"><img src="https://github.com/AtillaTahak.png?size=80" width="80" alt="AtillaTahak" title="AtillaTahak" /></a>
+<a href="https://github.com/AtillaTahak" title="AtillaTahak"><img src="https://github.com/AtillaTahak.png?size=80" width="80" alt="AtillaTahak" /></a>
 
 ## 支持
 
@@ -164,7 +196,7 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 ## 致谢
 
 - whisper.cpp: Georgi Gerganov [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-- Hy-MT2: Tencent [Tencent-Hunyuan/Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2)
+- Hy-MT3: Tencent [Tencent-Hunyuan/Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3); Hy-MT3 7B Q4/Q6 量化: [Xylolabs](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF)
 - FFmpeg: [ffmpeg.org](https://ffmpeg.org/)
 - Faster-Whisper-XXL: [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win)
 - Silero VAD、`deepl-node`、`node-llama-cpp`、`axios` 等 npm 依赖

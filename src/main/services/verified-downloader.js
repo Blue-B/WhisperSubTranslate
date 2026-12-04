@@ -6,11 +6,12 @@ const { pipeline } = require('stream/promises');
 
 const DOWNLOAD_RETRY_LIMIT = 3;
 
-function sha256File(filePath) {
+// A multi-GB model takes tens of seconds to hash on an HDD; the signal lets Stop end it.
+function sha256File(filePath, signal = null) {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('sha256');
-    const input = fs.createReadStream(filePath);
-    input.on('error', reject);
+    const input = fs.createReadStream(filePath, { signal: signal ?? undefined });
+    input.on('error', (error) => reject(signal?.aborted ? signal.reason : error));
     input.on('data', (chunk) => hash.update(chunk));
     input.on('end', () => resolve(hash.digest('hex')));
   });

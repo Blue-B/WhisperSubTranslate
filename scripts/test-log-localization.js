@@ -20,6 +20,7 @@ function runLogLocalizationTests() {
     '로컬 번역: 동시 처리를 사용할 수 없어 개별 처리로 전환합니다',
     '로컬 번역: 메모리가 부족해 같은 GPU에서 하나씩 번역으로 다시 시도합니다',
     '로컬 번역: 병렬 실행 준비에 실패해 같은 GPU에서 하나씩 번역으로 다시 시도합니다',
+    '로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다',
   ];
   const translatedNotices = {
     ko: notices,
@@ -31,6 +32,7 @@ function runLogLocalizationTests() {
       'Local translation: parallel processing unavailable; switching to one at a time',
       'Local translation: insufficient memory; retrying one at a time on the same GPU',
       'Local translation: parallel setup failed; retrying one at a time on the same GPU',
+      'Local translation: kept the source text for a line that could not be translated',
     ],
     ja: [
       'ローカル翻訳: GPUを使用できないためCPUで続行します',
@@ -40,6 +42,7 @@ function runLogLocalizationTests() {
       'ローカル翻訳: 同時処理を利用できないため個別処理に切り替えます',
       'ローカル翻訳: メモリ不足のため、同じGPUで1件ずつ再試行します',
       'ローカル翻訳: 並列処理の準備に失敗したため、同じGPUで1件ずつ再試行します',
+      'ローカル翻訳: 翻訳できなかった行は原文のまま残します',
     ],
     zh: [
       '本地翻译：GPU 不可用，改用 CPU 继续',
@@ -49,6 +52,7 @@ function runLogLocalizationTests() {
       '本地翻译：无法并行处理，切换为逐条处理',
       '本地翻译：内存不足，将在同一 GPU 上逐条重试',
       '本地翻译：并行处理准备失败，将在同一 GPU 上逐条重试',
+      '本地翻译：无法翻译的行保留原文',
     ],
     pl: [
       'Tłumaczenie lokalne: używam CPU, ponieważ GPU jest niedostępne',
@@ -58,6 +62,7 @@ function runLogLocalizationTests() {
       'Tłumaczenie lokalne: przetwarzanie równoległe niedostępne; przełączam na tryb pojedynczy',
       'Tłumaczenie lokalne: za mało pamięci; ponawiam pojedynczo na tym samym GPU',
       'Tłumaczenie lokalne: przygotowanie pracy równoległej nie powiodło się; ponawiam pojedynczo na tym samym GPU',
+      'Tłumaczenie lokalne: wiersz, którego nie udało się przetłumaczyć, pozostaje w oryginale',
     ],
   };
   for (const lang of Object.keys(translatedNotices)) {
@@ -84,6 +89,16 @@ function runLogLocalizationTests() {
       }
     }
   }
+  const I18N = require('vm').runInNewContext(
+    `${fs.readFileSync(path.join(__dirname, '../locales/i18n.js'), 'utf8')}; I18N`
+  );
+  for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
+    context.currentUiLang = lang;
+    context.I18N = I18N;
+    const text = context.getLocalizedError('LOCAL_UNSUPPORTED_LANGUAGE: hu, xx');
+    assert.ok(!text.includes('LOCAL_UNSUPPORTED') && !text.includes('{langs}'), `${lang}: localized`);
+    assert.ok(text.includes(`${I18N[lang].langNames.hu} (hu)`) && text.includes('xx (xx)'), `${lang}: language names`);
+  }
   const output = {
     children: [],
     appendChild(node) {
@@ -106,6 +121,15 @@ function runLogLocalizationTests() {
       );
     }
   }
+  // 인용한 자막 원문 속 fail/중지/停止는 줄 아이콘을 바꾸지 않는다. 따옴표 밖의 상태 낱말은 그대로 분류한다.
+  for (const quoted of ['fail', '중지', '停止']) {
+    const line = `로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "${quoted}")`;
+    assert.strictEqual(context._classifyLog(line).id, 'translate', quoted);
+  }
+  assert.strictEqual(context._classifyLog('Translation failed: "a.srt"').id, 'error');
+  assert.strictEqual(context._classifyLog('Stopped by user "a.mkv"').id, 'stop');
+  assert.strictEqual(context._classifyLog('Extraction stage finished (success: 1, failed: 0)').id, 'success');
+  assert.strictEqual(context._classifyLog('Extraction stage finished (success: 0, failed: 1)').id, 'error');
   output.children = [];
   vm.runInContext('_lastLog = { cat: null, count: 0, groupEl: null }', context);
   for (let i = 0; i < 4; i++) context._appendLogLine(output, 'Ordinary diagnostic line');
@@ -131,6 +155,64 @@ function runLogLocalizationTests() {
       '翻译失败: Starting translation...',
     ],
   ];
+  // 긴 무음 확인 줄(시작·결과)은 네 언어로 바뀌고 숫자는 그대로 남는다.
+  const gapCheck = ['긴 무음을 건너는 3줄 확인 중…', '긴 무음을 건너는 줄 확인 완료: 2줄 시작을 옮김 (3/3줄 확인)'];
+  const gapCheckLocalized = {
+    en: [
+      'Long-silence check: checking 3 cues that span a long silence…',
+      'Long-silence check completed: moved the start of 2 cues (3/3 checked)',
+    ],
+    ja: ['長い無音の確認: 長い無音をまたぐ3行を確認中…', '長い無音の確認完了: 2行の開始を移動 (3/3行を確認)'],
+    pl: [
+      'Sprawdzanie długiej ciszy: sprawdzam 3 wierszy obejmujących długą ciszę…',
+      'Sprawdzanie długiej ciszy zakończone: przesunięto początek 2 wierszy (sprawdzono 3/3)',
+    ],
+    zh: ['长静音检查：正在检查跨越长静音的 3 行…', '长静音检查完成：已移动 2 行的开始时间（已检查 3/3 行）'],
+    ko: gapCheck,
+  };
+  for (const [lang, expected] of Object.entries(gapCheckLocalized)) {
+    context.currentUiLang = lang;
+    assert.deepStrictEqual(
+      gapCheck.map((line) => context.localizeLog(`${line}\n`)),
+      expected.map((line) => `${line}\n`),
+      lang
+    );
+  }
+  // 빠진 말 다시 받아쓰기 줄(시작·결과)도 네 언어로 바뀌고, 결과 줄은 '건너뜀'이 아니라 완료로 분류된다.
+  const skipped = [
+    '받아쓰기에서 빠진 말 2곳 다시 받아쓰는 중…',
+    '빠진 말 다시 받아쓰기 완료: 14줄 되찾음 (2/2곳 확인)',
+  ];
+  const skippedLocalized = {
+    en: [
+      'Missed-speech check: re-transcribing 2 stretches of speech missing from the transcription…',
+      'Missed-speech check completed: recovered 14 cues (2/2 stretches checked)',
+    ],
+    ja: [
+      '抜けた音声の確認: 文字起こしから抜けた2か所をもう一度文字起こし中…',
+      '抜けた音声の確認完了: 14行を復元 (2/2か所を確認)',
+    ],
+    pl: [
+      'Sprawdzanie brakującej mowy: ponownie transkrybuję 2 fragmentów, których brakuje w transkrypcji…',
+      'Sprawdzanie brakującej mowy zakończone: odzyskano 14 wierszy (sprawdzono 2/2 fragmentów)',
+    ],
+    zh: ['漏识别检查：正在重新识别转写中漏掉的 2 处语音…', '漏识别检查完成：找回 14 行（已检查 2/2 处）'],
+    ko: skipped,
+  };
+  for (const [lang, expected] of Object.entries(skippedLocalized)) {
+    context.currentUiLang = lang;
+    const shown = skipped.map((line) => context.localizeLog(`${line}\n`));
+    assert.deepStrictEqual(
+      shown,
+      expected.map((line) => `${line}\n`),
+      lang
+    );
+    assert.deepStrictEqual(
+      shown.map((line) => context._classifyLog(line.trim()).id),
+      ['info', 'success'],
+      lang
+    );
+  }
   for (const [index, lang] of ['ja', 'zh'].entries()) {
     context.currentUiLang = lang;
     for (const row of engineMessages) {

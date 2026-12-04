@@ -2,13 +2,15 @@
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const { _electron: electron } = require('playwright');
+const { createE2eUserData } = require('./e2e-user-data');
 
 (async () => {
+  const userData = createE2eUserData('log-visual');
   const app = await electron.launch({
     args: ['.'],
     cwd: ROOT,
     timeout: 30000,
-    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1' },
+    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1', WHISPER_PORTABLE_DATA: userData },
   });
   const w = await app.firstWindow({ timeout: 30000 });
   await w.waitForLoadState('domcontentloaded');
