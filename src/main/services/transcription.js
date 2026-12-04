@@ -653,7 +653,7 @@ function cancelActiveDownloads() {
 const WHISPER_CLI_NAME = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
 // Silero VAD ggml model (provisioned by postinstall.js into whisper-cpp/).
 // VAD lets whisper process only speech segments → removes the repeated/hallucinated
-// lines it otherwise emits on silent/music parts (the JAV/music repetition problem).
+// lines it otherwise emits through repetition on silent/music parts.
 const VAD_MODEL_NAME = 'ggml-silero-v5.1.2.bin';
 // 두 번째 VAD: 본 VAD가 놓친 작은·잡음 속 말을 찾는 데만 쓴다(missedSpeechChecker). 본 받아쓰기와 시각은 v5 그대로.
 const SECOND_VAD_MODEL_NAME = 'ggml-silero-v6.2.0.bin';
@@ -669,7 +669,7 @@ let _gpuInfoCache = null;
 let _vulkanAvailableCache = null;
 let _gpuWarningShown = false;
 // 반복/환각 억제(-mc 0) 적용 여부. extract-subtitles IPC에서 매 추출 전 설정됨.
-// 기본 true: 반복 도배(JAV/음악/무음 구간) 피해가 큰 쪽을 기본값으로. 일반 연속발화 일관성이
+// 기본 true: 음악/무음 구간의 반복 도배 피해가 큰 쪽을 기본값으로. 일반 연속발화 일관성이
 // 더 중요한 사용자는 설정에서 끕 수 있다.
 let reduceRepetition = true;
 // 자연 문장 단위 전사 — 항상 ON (UI 토글 없음). ON이면 whisper에 -ml/-sow(강제 50자

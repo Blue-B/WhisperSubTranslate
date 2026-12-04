@@ -10,8 +10,6 @@
 
 [![실제 앱 실행 30초 데모](../assets/demo/demo-30s.ko.gif)](../assets/demo/demo-30s.ko.mp4)
 
-[30초 MP4 보기 / 다운로드](../assets/demo/demo-30s.ko.mp4). 한국어 UI에서 실제 영상 자막 추출과 로컬 번역을 실행한 모습입니다. [촬영 조건](DEMO_RECORDING.md#한국어).
-
 <details>
 <summary>정적 앱 스크린샷</summary>
 

@@ -10,8 +10,6 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 [![30-second real app demo](assets/demo/demo-30s.gif)](assets/demo/demo-30s.mp4)
 
-[Watch/download the 30-second MP4](assets/demo/demo-30s.mp4). English UI, real video-to-subtitle extraction and local translation. [Recording notes](docs/DEMO_RECORDING.md).
-
 <details>
 <summary>Static app screenshot</summary>
 
