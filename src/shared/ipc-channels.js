@@ -32,6 +32,8 @@ module.exports = Object.freeze({
   GET_DIAGNOSTICS: 'get-diagnostics',
   OPEN_ERROR_LOG_LOCATION: 'open-error-log-location',
   GET_GPU_INFO: 'get-gpu-info',
+  CUDA_PACK_RETRY: 'cuda-pack-retry',
+  CUDA_PACK_STATUS: 'cuda-pack-status',
   LOCAL_MODEL_LIST: 'local-model-list',
   LOCAL_MODEL_STATUS: 'local-model-status',
   LOCAL_MODEL_DOWNLOAD: 'local-model-download',

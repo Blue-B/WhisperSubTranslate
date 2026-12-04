@@ -11,6 +11,7 @@ const fs = require('fs');
 const axios = require('axios');
 const { assertDownloadDiskSpace } = require('./disk-space');
 const { downloadVerifiedFile, sha256File } = require('./verified-downloader');
+const cudaPack = require('./cuda-pack');
 
 // 사용자에게 보여줄 진행 로그를 보낼 창. transcription.setMainWindow가 전파한다.
 // 문구는 한국어로 보내고 렌더러의 LOG_I18N이 UI 언어로 번역한다.
@@ -680,7 +681,7 @@ async function readGpuMemory() {
     if (!llama) {
       prepareBundledCudaRuntime();
       const { getLlama } = await import('node-llama-cpp');
-      llama = await getLlama({ gpu: 'auto', build: 'never' });
+      llama = await getLlamaAuto(getLlama);
     }
     if (!llama.gpu) return null;
     return gpuMemoryFromVramState(await llama.getVramState());
@@ -903,6 +904,26 @@ function isPartialOffloadStall(error) {
   );
 }
 
+// node-llama-cpp detects the available compute layers once per process. When it first ran before the CUDA pack was
+// active (first start, pack still downloading) it never lists CUDA again, so after the pack becomes active CUDA is
+// requested explicitly; if that fails it falls back to what 'auto' finds (Vulkan/CPU), as the same failure would.
+// A start with the pack already active (or a build that needs no pack) takes the plain 'auto' call as before.
+let _llamaFirstUsePackActive = null;
+async function getLlamaAuto(getLlama) {
+  const packActive = cudaPack.isActive();
+  if (_llamaFirstUsePackActive === null) _llamaFirstUsePackActive = packActive;
+  if (packActive && !_llamaFirstUsePackActive) {
+    try {
+      return await getLlama({ gpu: 'cuda', build: 'never' });
+    } catch (error) {
+      console.warn(
+        `[Local] CUDA unavailable after the CUDA pack was installed (${error.message}); using auto selection`
+      );
+    }
+  }
+  return getLlama({ gpu: 'auto', build: 'never' });
+}
+
 function prepareBundledCudaRuntime() {
   if (process.platform !== 'win32' || !process.resourcesPath) return;
   const directory = path.join(process.resourcesPath, 'whisper-cpp');
@@ -935,7 +956,7 @@ async function loadModelUnlocked(device = 'auto', modelId = DEFAULT_MODEL_ID, si
     const { getLlama } = await import('node-llama-cpp');
     let mode = desiredMode;
     try {
-      _llama = await getLlama({ gpu: mode === 'cpu' ? false : 'auto', build: 'never' });
+      _llama = mode === 'cpu' ? await getLlama({ gpu: false, build: 'never' }) : await getLlamaAuto(getLlama);
       await capVramToMeasuredFree(_llama);
       // Budget layers for the fixed 2048 context; plain 'auto' leaves a 7B on 6 GB cards needlessly on CPU.
       // node-llama-cpp 3.22 defaults flash attention to "auto"; keep the 3.18 behaviour.

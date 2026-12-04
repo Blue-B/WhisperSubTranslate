@@ -44,6 +44,7 @@ const { registerFileHandlers } = require('./ipc/files');
 const { registerHistoryHandlers } = require('./ipc/history');
 const { checkForUpdates, registerSettingsHandlers } = require('./ipc/settings');
 const appUpdater = require('./services/app-updater');
+const cudaPack = require('./services/cuda-pack');
 const C = require('../shared/ipc-channels');
 
 // Work that pauses the background update download until the app is idle again.
@@ -56,12 +57,31 @@ const JOB_CHANNELS = new Set([
   C.LOCAL_MODEL_DOWNLOAD,
 ]);
 
+// The NVIDIA CUDA pack (not in the Windows zip) is only managed by packaged Windows builds.
+let cudaPackManager = null;
+function cudaPackInstance() {
+  if (!cudaPackManager) {
+    cudaPackManager = cudaPack.configure({
+      enabled: process.platform === 'win32' && app.isPackaged,
+      manifest: require('./services/cuda-pack-manifest.json'),
+      resourcesDir: process.resourcesPath,
+      userDataDir: app.getPath('userData'),
+      hasNvidia: () => transcription.hasNvidiaGpu(),
+    });
+    cudaPackManager.onStatus((status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(C.CUDA_PACK_STATUS, status);
+    });
+  }
+  return cudaPackManager;
+}
+
 // 모든 IPC 핸들러는 앱 창의 렌더러가 보낸 요청만 처리한다.
 const trustedIpcMain = {
   handle: (channel, handler) =>
     ipcMain.handle(channel, (event, ...args) => {
       if (!isTrustedIpcSender(event, mainWindow)) throw new Error(`Blocked IPC from untrusted sender: ${channel}`);
-      return JOB_CHANNELS.has(channel) ? appUpdater.runJob(() => handler(event, ...args)) : handler(event, ...args);
+      if (!JOB_CHANNELS.has(channel)) return handler(event, ...args);
+      return appUpdater.runJob(() => cudaPackInstance().runJob(() => handler(event, ...args)));
     }),
 };
 
@@ -105,6 +125,8 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.warn('[GPU] Failed to apply saved GPU selection:', error.message);
   }
+  // Links an installed pack (also after an app update) before any job can ask for CUDA; downloads it if missing.
+  cudaPackInstance().start();
   openMainWindow();
   if (process.platform === 'win32' && app.isPackaged) {
     appUpdater.cleanupLeftovers(path.dirname(process.execPath)).catch(() => {});

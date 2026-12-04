@@ -177,6 +177,11 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     return { success: true };
   });
   ipcMain.handle(C.GET_GPU_INFO, () => transcription.getGpuStatus());
+  ipcMain.handle(C.CUDA_PACK_RETRY, () => {
+    const cudaPack = require('../services/cuda-pack');
+    cudaPack.retry();
+    return cudaPack.getStatus();
+  });
   ipcMain.handle(C.GET_AUDIO_DATA, (_event, filename) => {
     try {
       if (typeof filename !== 'string' || path.basename(filename) !== filename || !ALLOWED_AUDIO_FILES.has(filename)) {

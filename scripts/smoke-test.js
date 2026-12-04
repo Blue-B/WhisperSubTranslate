@@ -49,6 +49,7 @@ const {
 const { isCompleteWavFile } = require('../src/main/services/file-safety');
 const { downloadVerifiedFile } = require('../src/main/services/verified-downloader');
 const runAfterPack = require('./afterPack');
+const { PACK_WHISPER_FILES, PACK_LLAMA_PACKAGES } = require('../src/main/services/cuda-pack-layout');
 const runTranslationConfigTests = require('./test-translation-config');
 const windowLifecycleTests = require('./test-window-lifecycle');
 const runLateChildProcessTests = require('./test-late-child-process');
@@ -145,22 +146,26 @@ async function runAfterPackSharedCudaRuntime() {
     fallback: ['win-x64-cuda-ext', 'bins', 'win-x64-cuda', 'fallback'],
   };
   try {
-    for (const [name, presentDestinations, missingSource, differentCopy] of [
-      ['both', ['core', 'fallback'], null, false],
-      ['core-only', ['core'], null, false],
-      ['fallback-only', ['fallback'], null, false],
-      ['neither', [], null, false],
-      ['missing-cublas', ['core', 'fallback'], 'cublas64_12.dll', false],
-      ['missing-cudart', ['core', 'fallback'], 'cudart64_12.dll', false],
-      ['different-copy', ['core', 'fallback'], null, true],
+    for (const [name, presentDestinations, missingSource, differentCopy, withGgmlCuda] of [
+      ['both', ['core', 'fallback'], null, false, true],
+      ['core-only', ['core'], null, false, true],
+      ['fallback-only', ['fallback'], null, false, true],
+      ['neither', [], null, false, true],
+      ['no-whisper-ggml-cuda', ['core', 'fallback'], null, false, false],
+      ['missing-cublas', ['core', 'fallback'], 'cublas64_12.dll', false, true],
+      ['missing-cudart', ['core', 'fallback'], 'cudart64_12.dll', false, true],
+      ['different-copy', ['core', 'fallback'], null, true, true],
     ]) {
-      const appOutDir = path.join(root, name);
+      const outDir = path.join(root, name);
+      const appOutDir = path.join(outDir, 'win-unpacked');
       const resourcesDir = path.join(appOutDir, 'resources');
       const sourceDir = path.join(resourcesDir, 'whisper-cpp');
       fs.mkdirSync(sourceDir, { recursive: true });
       for (const dll of dlls) {
         if (dll !== missingSource) fs.writeFileSync(path.join(sourceDir, dll), `fixture:${dll}`);
       }
+      if (withGgmlCuda) fs.writeFileSync(path.join(sourceDir, 'ggml-cuda.dll'), 'whisper cuda backend');
+      fs.writeFileSync(path.join(sourceDir, 'whisper-cli.exe'), 'cpu capable cli');
       const destinationDirs = presentDestinations.map((destination) =>
         path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '@node-llama-cpp', ...destinations[destination])
       );
@@ -171,29 +176,148 @@ async function runAfterPackSharedCudaRuntime() {
         }
         fs.writeFileSync(path.join(directory, 'ggml-cuda.dll'), 'keep backend');
       }
+      const snapshot = () => JSON.stringify(listTree(appOutDir));
+      const before = snapshot();
       // Non-Windows packaging must leave files alone.
-      await runAfterPack({ electronPlatformName: 'linux', appOutDir });
-      const context = { electronPlatformName: 'win32', appOutDir };
-      if (missingSource || differentCopy) {
-        await assert.rejects(runAfterPack(context), /Missing shared CUDA runtime|cannot deduplicate/);
+      await runAfterPack({ electronPlatformName: 'linux', appOutDir, outDir });
+      assert.strictEqual(snapshot(), before);
+      const context = { electronPlatformName: 'win32', appOutDir, outDir };
+      if (!destinationDirs.length) {
+        await runAfterPack(context);
+        assert.strictEqual(snapshot(), before, 'no CUDA packages: nothing to move');
+        continue;
+      }
+      if (missingSource || differentCopy || presentDestinations.length < 2 || !withGgmlCuda) {
+        await assert.rejects(
+          runAfterPack(context),
+          /Missing shared CUDA runtime|cannot deduplicate|pack content is missing/
+        );
+        assert.ok(!fs.existsSync(path.join(outDir, 'cuda-pack')), 'failure must not move anything out');
         for (const directory of destinationDirs) {
-          assert.ok(fs.existsSync(path.join(directory, 'cublas64_12.dll')), 'failure must not delete files');
+          assert.ok(fs.existsSync(path.join(directory, 'cublas64_12.dll')) || differentCopy === false);
         }
         continue;
       }
       await runAfterPack(context);
-      await runAfterPack(context); // idempotent, also covers absent duplicate files
-      for (const directory of destinationDirs) {
+      await runAfterPack(context); // idempotent: nothing is left to move
+      const packDir = path.join(outDir, 'cuda-pack');
+      const packed = (...parts) => path.join(packDir, ...parts);
+      for (const destination of presentDestinations) {
+        const directory = path.join(
+          packDir,
+          'app.asar.unpacked',
+          'node_modules',
+          '@node-llama-cpp',
+          ...destinations[destination]
+        );
         assert.strictEqual(fs.readFileSync(path.join(directory, 'cudart64_12.dll'), 'utf8'), 'fixture:cudart64_12.dll');
         assert.strictEqual(fs.readFileSync(path.join(directory, 'ggml-cuda.dll'), 'utf8'), 'keep backend');
         for (const dll of dlls.slice(1)) assert.ok(!fs.existsSync(path.join(directory, dll)));
       }
-      for (const dll of dlls) assert.strictEqual(fs.readFileSync(path.join(sourceDir, dll), 'utf8'), `fixture:${dll}`);
+      for (const dll of dlls) assert.strictEqual(fs.readFileSync(packed('whisper-cpp', dll), 'utf8'), `fixture:${dll}`);
+      assert.strictEqual(fs.readFileSync(packed('whisper-cpp', 'ggml-cuda.dll'), 'utf8'), 'whisper cuda backend');
+      // The app folder keeps the CPU-capable CLI and none of the pack.
+      assert.ok(fs.existsSync(path.join(sourceDir, 'whisper-cli.exe')));
+      for (const file of PACK_WHISPER_FILES) assert.ok(!fs.existsSync(path.join(resourcesDir, ...file.split('/'))));
+      for (const directory of PACK_LLAMA_PACKAGES)
+        assert.ok(!fs.existsSync(path.join(resourcesDir, ...directory.split('/'))));
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-  console.log('[AfterPackCUDA] shared cuBLAS, retained core/fallback, idempotency and fail-closed validation (ok)');
+  console.log(
+    '[AfterPackCUDA] shared cuBLAS, pack moved out of the app folder, idempotency and fail-closed validation (ok)'
+  );
+}
+
+function listTree(directory) {
+  const entries = [];
+  const visit = (dir) => {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) visit(full);
+      else entries.push([path.relative(directory, full), fs.readFileSync(full, 'utf8')]);
+    }
+  };
+  visit(directory);
+  return entries;
+}
+
+// node-llama-cpp lists its compute layers once per process: a first use before the CUDA pack was active must ask for CUDA
+// explicitly once the pack is active, and nothing changes when the pack was active from the start.
+async function runLocalLlamaAutoAfterPack() {
+  const source = fs.readFileSync(path.join(__dirname, '../src/main/services/local-translator.js'), 'utf8');
+  const start = source.indexOf('let _llamaFirstUsePackActive = null;');
+  const end = source.indexOf('function prepareBundledCudaRuntime()', start);
+  assert.ok(start >= 0 && end > start);
+  const make = (packStates, cudaFails = false) => {
+    const calls = [];
+    const states = [...packStates];
+    // pi-lens-ignore: no-global-eval-js, ast-grep:no-global-eval-js
+    const getLlamaAuto = new Function('cudaPack', 'console', `${source.slice(start, end)}\nreturn getLlamaAuto;`)(
+      { isActive: () => states.shift() },
+      { warn() {} }
+    );
+    const getLlama = async (options) => {
+      calls.push(options.gpu);
+      if (cudaFails && options.gpu === 'cuda') throw new Error('no cuda');
+      return { gpu: options.gpu };
+    };
+    return { call: () => getLlamaAuto(getLlama), calls };
+  };
+  const active = make([true, true]);
+  await active.call();
+  await active.call();
+  assert.deepStrictEqual(active.calls, ['auto', 'auto'], 'pack active from the start: unchanged auto selection');
+  const late = make([false, false, true, true]);
+  await late.call();
+  await late.call();
+  await late.call();
+  await late.call();
+  assert.deepStrictEqual(late.calls, ['auto', 'auto', 'cuda', 'cuda'], 'pack activated later: CUDA is requested');
+  const broken = make([false, true], true);
+  await broken.call();
+  assert.strictEqual((await broken.call()).gpu, 'auto');
+  assert.deepStrictEqual(broken.calls, ['auto', 'cuda', 'auto'], 'a failing CUDA request falls back to auto');
+  assert.match(source, /getLlamaAuto\(getLlama\)/);
+  console.log('[LocalLlamaAuto] CUDA requested after a late CUDA pack, plain auto otherwise (ok)');
+}
+
+async function runCudaPackManifest() {
+  const { derivePackVersion, layoutProblems, readManifest } = require('./build-cuda-pack');
+  const { PACK_RELEASES } = require('../src/main/services/cuda-pack-layout');
+  const manifest = readManifest();
+  assert.strictEqual(
+    manifest.packVersion,
+    derivePackVersion(),
+    'the pack manifest must be regenerated (build-cuda-pack.js --write-manifest) when a pinned component changes'
+  );
+  assert.match(manifest.packVersion, /^cuda-wc\d+\.\d+\.\d+-nlc\d+\.\d+\.\d+-cu12$/);
+  assert.ok(PACK_RELEASES[manifest.packVersion], 'a release must own this pack version');
+  assert.deepStrictEqual(layoutProblems(manifest), []);
+  for (const entry of manifest.files) {
+    assert.match(entry.sha256, /^[a-f0-9]{64}$/);
+    assert.ok(Number.isSafeInteger(entry.size) && entry.size > 0, entry.path);
+    assert.ok(!entry.path.includes('..') && !path.isAbsolute(entry.path), entry.path);
+  }
+  const names = manifest.files.map((entry) => entry.path);
+  assert.deepStrictEqual(names, [...names].sort(), 'manifest is sorted');
+  assert.strictEqual(new Set(names).size, names.length);
+  // Release workflow: the app zip must not carry the pack; the pack is built, verified and published.
+  const release = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(release, /build-cuda-pack\.js dist2\/cuda-pack/);
+  assert.match(release, /belongs to the CUDA pack but is in the app zip/);
+  assert.match(release, /WhisperSubTranslate-cuda-pack-\*\.zip/);
+  assert.match(release, /limit 2 GiB|2147483648/);
+  // A built pack folder (Windows build) must match the manifest exactly.
+  const packDir = process.env.WST_CUDA_PACK_DIR;
+  if (packDir) {
+    const { verifyTree } = require('../src/main/services/cuda-pack');
+    assert.deepStrictEqual(await verifyTree(packDir, manifest), [], 'built CUDA pack differs from the manifest');
+  }
+  console.log(
+    `[CudaPackManifest] ${manifest.packVersion}: ${names.length} files${packDir ? ', built pack verified' : ''} (ok)`
+  );
 }
 
 function readSources(paths) {
@@ -888,7 +1012,7 @@ function runWhisperDeviceRouting() {
   assert.ok(start >= 0 && end > start, 'resolveDevice source must be present');
   const makeResolver = (cuda, vulkan) =>
     // pi-lens-ignore: no-global-eval-js, ast-grep:no-global-eval-js
-    new Function('isCudaAvailable', 'isVulkanAvailable', `${source.slice(start, end)}\nreturn resolveDevice;`)(
+    new Function('isCudaRuntimeReady', 'isVulkanAvailable', `${source.slice(start, end)}\nreturn resolveDevice;`)(
       () => cuda,
       () => vulkan
     );
@@ -1091,10 +1215,24 @@ function runWindowsPackageSizeLayout() {
       .map((name) => name.slice(0, -'.pak'.length))
       .sort();
     assert.deepStrictEqual(locales, WINDOWS_ELECTRON_LOCALES, 'built Windows package locale paks');
-    for (const unused of ['nvrtc64_120_0.dll', 'nvrtc-builtins64_124.dll', 'nvblas64_12.dll']) {
+    for (const unused of [
+      'nvrtc64_120_0.dll',
+      'nvrtc-builtins64_124.dll',
+      'nvblas64_12.dll',
+      'ggml-cuda.dll',
+      'cublas64_12.dll',
+      'cublasLt64_12.dll',
+      'cudart64_12.dll',
+    ]) {
       assert.ok(
         !fs.existsSync(path.join(buildDir, 'resources', 'whisper-cpp', unused)),
         `built Windows package must not contain ${unused}`
+      );
+    }
+    for (const directory of PACK_LLAMA_PACKAGES) {
+      assert.ok(
+        !fs.existsSync(path.join(buildDir, 'resources', ...directory.split('/'))),
+        `built Windows package must not contain ${directory} (it is in the CUDA pack)`
       );
     }
     assert.ok(
@@ -4693,6 +4831,9 @@ async function run() {
   runWhisperFallbackEligibility();
   runSegmentLoopStopCleansWav();
   await runAfterPackSharedCudaRuntime();
+  await runCudaPackManifest();
+  await runLocalLlamaAutoAfterPack();
+  await require('./test-cuda-pack')();
   await runPostinstallDigestGuards();
 
   console.log('Smoke tests passed.');
@@ -4701,6 +4842,10 @@ async function run() {
 if (process.env.WST_WINDOWS_BUILD_DIR) {
   runWindowsWhisperPackageLayout();
   runWindowsPackageSizeLayout();
+  runCudaPackManifest().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
 } else {
   run().catch((error) => {
     console.error(error);

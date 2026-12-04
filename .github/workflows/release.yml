@@ -245,24 +245,29 @@ jobs:
             "resources/whisper-cpp/vulkan/ggml-vulkan.dll",
             "resources/whisper-cpp/whisper-vad-speech-segments.exe",
             "resources/whisper-cpp/ggml-silero-v6.2.0.bin",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cudart64_12.dll",
-            "resources/whisper-cpp/cublas64_12.dll",
-            "resources/whisper-cpp/cublasLt64_12.dll",
-            "resources/whisper-cpp/cudart64_12.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cuda.dll",
-            # The primary build links CUDA 13; the CUDA 12 fallback is what runs without it.
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/cudart64_12.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/ggml-cuda.dll"
+            # The CUDA pack is a separate asset; the app zip must still run on CPU and Vulkan by itself.
+            "resources/whisper-cpp/whisper-cli.exe",
+            "resources/whisper-cpp/cpu/whisper-cli.exe",
+            "resources/whisper-cpp/whisper.dll",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64/llama-addon.node",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-vulkan/bins/win-x64-vulkan/llama-addon.node"
           )
           $missing = $required | Where-Object { -not (Test-Path (Join-Path $checkDir $_)) }
           if ($missing) {
             Write-Error "Packaged zip is missing required entries ($($missing -join ', ')); aborting release"
             exit 1
           }
-          # Size cuts: source bundle, unused NVRTC/NVBLAS, extra locales.
+          # Size cuts: source bundle, unused NVRTC/NVBLAS, extra locales, and the whole NVIDIA CUDA pack
+          # (downloaded on demand; scripts/build-cuda-pack.js packs exactly those files).
           $res = "resources/app.asar.unpacked/node_modules"
           $unwanted = @(
             "$res/node-llama-cpp/llama/gitRelease.bundle",
+            "$res/@node-llama-cpp/win-x64-cuda",
+            "$res/@node-llama-cpp/win-x64-cuda-ext",
+            "resources/whisper-cpp/ggml-cuda.dll",
+            "resources/whisper-cpp/cublas64_12.dll",
+            "resources/whisper-cpp/cublasLt64_12.dll",
+            "resources/whisper-cpp/cudart64_12.dll",
             "resources/whisper-cpp/nvrtc64_120_0.dll",
             "resources/whisper-cpp/nvrtc-builtins64_124.dll",
             "resources/whisper-cpp/nvblas64_12.dll"
@@ -276,11 +281,10 @@ jobs:
           if (($locales -join ",") -ne "en-US,ja,ko,pl,zh-CN") {
             throw "Unexpected Chromium locales: $($locales -join ',')"
           }
-          foreach ($dll in @("cublas64_12.dll", "cublasLt64_12.dll")) {
-            $copies = @(Get-ChildItem -LiteralPath $checkDir `
-              -Recurse -File -Filter $dll)
-            if ($copies.Count -ne 1) {
-              throw "Expected one shared $dll, found $($copies.Count)"
+          foreach ($dll in @("cublas64_12.dll", "cublasLt64_12.dll", "ggml-cuda.dll", "cudart64_12.dll")) {
+            $copies = @(Get-ChildItem -LiteralPath $checkDir -Recurse -File -Filter $dll)
+            if ($copies.Count -ne 0) {
+              throw "$dll belongs to the CUDA pack but is in the app zip ($($copies.Count) copies)"
             }
           }
           Write-Host "Packaged zip layout OK ($($required.Count) required entries present)"
@@ -299,6 +303,28 @@ jobs:
           [IO.File]::WriteAllText($sumsPath, "$hash  $(Split-Path $zip -Leaf)`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Wrote $zip.sha256 -> $(Get-Content "$zip.sha256")"
 
+      # The NVIDIA CUDA pack: exactly the files afterPack moved out of the app folder. The app downloads it
+      # once (src/main/services/cuda-pack.js) and verifies every file against the committed manifest, so the
+      # build fails here if the tree differs from that manifest. Only the release that owns this packVersion
+      # (PACK_RELEASES in cuda-pack-layout.js) publishes it; later releases reuse the installed pack.
+      - name: Build and verify the CUDA pack
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $packVersion = node -p "require('./src/main/services/cuda-pack-manifest.json').packVersion"
+          $owner = node -p "require('./src/main/services/cuda-pack-layout').PACK_RELEASES[require('./src/main/services/cuda-pack-manifest.json').packVersion] || ''"
+          if (-not $owner) { throw "No release registered for CUDA pack $packVersion" }
+          $zip = "dist2/WhisperSubTranslate-cuda-pack-$packVersion.zip"
+          node scripts/build-cuda-pack.js dist2/cuda-pack $zip
+          if ($LASTEXITCODE -ne 0) { throw "CUDA pack check/build failed" }
+          if ($owner -eq $env:TAG_NAME) {
+            Write-Host "Publishing the CUDA pack with $env:TAG_NAME"
+          } else {
+            Remove-Item $zip, "$zip.sha256" -Force
+            Write-Host "CUDA pack $packVersion belongs to $owner; not republished with $env:TAG_NAME"
+          }
+
       - name: Build release notes
         env:
           TAG_NAME: ${{ github.ref_name }}
@@ -311,6 +337,8 @@ jobs:
           path: |
             dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip
             dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.sha256
+            dist2/WhisperSubTranslate-cuda-pack-*.zip
+            dist2/WhisperSubTranslate-cuda-pack-*.zip.sha256
             RELEASE_BODY.md
           if-no-files-found: error
           compression-level: 0 # the zip is already compressed
@@ -350,7 +378,16 @@ jobs:
             Write-Error "Zip SHA-256 changed between build and publish ($expected -> $actual); aborting publication"
             exit 1
           }
-          gh release create $env:TAG_NAME $zip $checksum `
+          $packFiles = @(Get-ChildItem "release-files/dist2" -Filter "WhisperSubTranslate-cuda-pack-*" -File | ForEach-Object { $_.FullName })
+          foreach ($packFile in ($packFiles | Where-Object { $_ -like "*.zip" })) {
+            $packExpected = ((Get-Content "$packFile.sha256" -Raw).Trim() -split '\s+')[0]
+            $packActual = (Get-FileHash $packFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($packActual -ne $packExpected) {
+              Write-Error "CUDA pack SHA-256 changed between build and publish; aborting publication"
+              exit 1
+            }
+          }
+          gh release create $env:TAG_NAME $zip $checksum @packFiles `
             --verify-tag `
             --title "WhisperSubTranslate $env:TAG_NAME" `
             --notes-file $body

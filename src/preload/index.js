@@ -136,6 +136,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('get-gpu-info');
   },
 
+  // NVIDIA CUDA 가속 팩(첫 실행 때 내려받음) 상태
+  retryCudaPack: () => ipcRenderer.invoke('cuda-pack-retry'),
+  onCudaPackStatus: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('cuda-pack-status', handler);
+    return () => ipcRenderer.removeListener('cuda-pack-status', handler);
+  },
+
   // 안전한 파일 경로 추출 (개선된 버전)
   getFilePathFromFile: (file) => {
     console.log('getFilePathFromFile called with:', {

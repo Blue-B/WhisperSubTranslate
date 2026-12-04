@@ -1196,6 +1196,7 @@ async function downloadPinnedVadModel(name, sha256) {
 // A failed step is reported but never fails `npm install`.
 if (require.main === module) main().catch((error) => console.log('  [postinstall] step skipped:', error.message));
 module.exports = {
+  WHISPER_CPP_VERSION,
   hasWhisperRuntimeLibraries,
   hasVulkanRuntimeLibraries,
   ensureVulkanBundle,

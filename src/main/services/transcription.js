@@ -23,6 +23,7 @@ const { downloadVerifiedFile, sha256File } = require('./verified-downloader');
 const { isCompleteWavFile, writeFileAtomic } = require('./file-safety');
 const errLogger = require('./error-logger');
 const speakerDiarization = require('./speaker-diarization');
+const cudaPack = require('./cuda-pack');
 
 const SOURCE_ROOT = path.resolve(__dirname, '../../..');
 
@@ -746,6 +747,16 @@ function isCudaAvailable() {
   return info.available && info.cudaCompatible;
 }
 
+// An NVIDIA GPU is present (any compute capability): reason enough to fetch the CUDA pack.
+function hasNvidiaGpu() {
+  return !!getGpuInfo().available;
+}
+
+// CUDA needs the NVIDIA GPU and the CUDA pack (not in the Windows zip; downloaded on first start).
+function isCudaRuntimeReady() {
+  return isCudaAvailable() && cudaPack.isActive();
+}
+
 function isVulkanAvailable(basePath) {
   if (_vulkanAvailableCache !== null) return _vulkanAvailableCache;
   const vulkanDir = path.join(basePath, 'whisper-cpp', 'vulkan');
@@ -872,7 +883,7 @@ function resolveDevice(requestedDevice, basePath) {
   if (req === 'cpu') return 'cpu';
   if (req === 'vulkan') return isVulkanAvailable(basePath) ? 'vulkan' : 'cpu';
   if (req !== 'auto' && req !== 'cuda' && req !== 'gpu') return 'cpu';
-  if (isCudaAvailable()) return 'cuda';
+  if (isCudaRuntimeReady()) return 'cuda';
   return isVulkanAvailable(basePath) ? 'vulkan' : 'cpu';
 }
 
@@ -3938,7 +3949,12 @@ function deleteWhisperModel(modelName) {
 
 function getGpuStatus() {
   const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
-  return { ...getGpuInfo(), vulkanAvailable: isVulkanAvailable(basePath) };
+  return {
+    ...getGpuInfo(),
+    vulkanAvailable: isVulkanAvailable(basePath),
+    cudaReady: isCudaRuntimeReady(),
+    cudaPack: cudaPack.getStatus(),
+  };
 }
 
 module.exports = {
@@ -3957,6 +3973,7 @@ module.exports = {
   getGgmlModelsDir,
   getDetectedLanguage: () => detectedLanguage,
   getGpuStatus,
+  hasNvidiaGpu,
   getSpeakerDiarizationStatus,
   detectedLanguageFromJson,
   applyTokenTightTiming,

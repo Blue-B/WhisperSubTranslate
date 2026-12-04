@@ -1,0 +1,140 @@
+{
+  "packVersion": "cuda-wc1.9.1-nlc3.22.3-cu12",
+  "files": [
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/cudart64_12.dll",
+      "size": 553984,
+      "sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/bins/win-x64-cuda/fallback/ggml-cuda.dll",
+      "size": 408544768,
+      "sha256": "2ffefac00fd36789ca176f0fb5e92bbc27a4304bdf80a9bf2a8d4e1c522ef606"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/dist/index.js",
+      "size": 422,
+      "sha256": "032284f3124f6952b49b78f2f0098fba0102fc276780028e6859a45f560f53cb"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda-ext/package.json",
+      "size": 811,
+      "sha256": "e54cfe305606171fc59b7db40c2a22532f2d9e999075256456b89a9cc827ac8b"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/_nlcBuildMetadata.json",
+      "size": 222,
+      "sha256": "2255e98482877caac11a72debef575aaa317b0c32ebc9769ed29c276886fc353"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cudart64_12.dll",
+      "size": 553984,
+      "sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-base.dll",
+      "size": 1440256,
+      "sha256": "d1100ae7edb6c4069589b81fe5e41f96f8386dc97d7a370cc852984cb85d75cc"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-alderlake.dll",
+      "size": 1086976,
+      "sha256": "20a7f1bd18b045f8b2d121b6d90257ad4772797bb55e3012283dbd9f1fc4069c"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-cannonlake.dll",
+      "size": 1192448,
+      "sha256": "86efd336d142af34d44774850af834db9b9e65c04cef46ee69aa532c8b080560"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-cascadelake.dll",
+      "size": 1195008,
+      "sha256": "8115950d95e5ee7cf6c01380f1643440fd950113ddb8731f6e03169bb99e5be1"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-haswell.dll",
+      "size": 1088512,
+      "sha256": "64760adefb05be29334f776ad7c4f3384b5e86c3d0a0cec709c178b913558b68"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-icelake.dll",
+      "size": 1195008,
+      "sha256": "7fd4272f0750f8b83fbc98251f0d2f7c9e127754ef91e63ab3833e4e57a091ab"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-sandybridge.dll",
+      "size": 1092608,
+      "sha256": "b10017d9a5adbb0eb68440b123204cf536bd82934699e2d4548d45776b5e0862"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-skylakex.dll",
+      "size": 1192448,
+      "sha256": "340e7cfb5eab26a49fd4ced523d5e7d9887301ad42bcb3bbd4eca6195badbb6a"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-sse42.dll",
+      "size": 858624,
+      "sha256": "40f316f46588ddbf7b2fb9b346af5f315cf3fc1b8fe8eacb62d97cb3849437a9"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cpu-x64.dll",
+      "size": 859136,
+      "sha256": "e200c1a1779ea748bdd3b08815f412cb324ce5a0faa4ce91cceadf6ccba6cc90"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml-cuda.dll",
+      "size": 158879232,
+      "sha256": "1b1960a874783be762b46889df83b3043ce4e9afe33502ce4b5b3c194e3d416c"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/ggml.cuda.v0.9.0.dll",
+      "size": 156672,
+      "sha256": "86dd6fc05e3f3a8fed6e2eda942bd217f53104287caf0de758b60a86126f1c57"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/llama-addon.node",
+      "size": 1001984,
+      "sha256": "9aa0efc057a64951c9ba564aeacde8a43fe8ee30d57a6cae14354ed54bebe6a7"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/llama-common.dll",
+      "size": 8876544,
+      "sha256": "3f5701ca92c612026aeff1ca8e3a1caa8d6981725820876b31de88ce15ff6557"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/llama.cuda.v0.9.0.dll",
+      "size": 8701440,
+      "sha256": "a9ea77a97f396189d9739809a534644044576fcddbc83a604a2f6c46ebff0d9c"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/dist/index.js",
+      "size": 422,
+      "sha256": "032284f3124f6952b49b78f2f0098fba0102fc276780028e6859a45f560f53cb"
+    },
+    {
+      "path": "app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/package.json",
+      "size": 763,
+      "sha256": "7b50f9521600f40f7b85c63e96a057132b502c3af46a6107757d954f5255b1d2"
+    },
+    {
+      "path": "whisper-cpp/cublas64_12.dll",
+      "size": 100033536,
+      "sha256": "e40202fe4223c1cd2d2dce7beec59e1ed61c7801bd827309183be9b50e358f4c"
+    },
+    {
+      "path": "whisper-cpp/cublasLt64_12.dll",
+      "size": 473551360,
+      "sha256": "2a896460bef60ed57ef32b0875812f355a6984e671d638bb632f5e8c1d7a831f"
+    },
+    {
+      "path": "whisper-cpp/cudart64_12.dll",
+      "size": 553984,
+      "sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc"
+    },
+    {
+      "path": "whisper-cpp/ggml-cuda.dll",
+      "size": 564585984,
+      "sha256": "bdf5ba84f7014eaa8a4fae7a090ce222edf03432ef8d39d57fb615beea5c68ac"
+    }
+  ]
+}
