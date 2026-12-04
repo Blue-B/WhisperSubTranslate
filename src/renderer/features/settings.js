@@ -48,6 +48,38 @@ let _gpuStatusData = null; // { name, computeCap, backend: 'cuda'|'vulkan'|'cpu'
 // GPU 목록은 저장된 설정을 불러온 뒤에 도착하므로 'cuda:N' 선택을 두었다가 그때 복원한다.
 let _savedDevice = null;
 
+// NVIDIA CUDA 가속 팩(Windows zip에 없고 첫 실행 때 내려받음) 상태. 언어와 분리해 두고 표시할 때 문구를 만든다.
+let _cudaPackStatus = null; // { enabled, state, percent, needGB } | null
+
+function renderCudaPackStatus(lang = currentUiLang) {
+  const box = document.getElementById('cudaPackStatus');
+  if (!box) return;
+  const status = _cudaPackStatus;
+  const shown = !!status?.enabled && !['inactive', 'missing', 'active'].includes(status.state);
+  box.style.display = shown ? '' : 'none';
+  if (!shown) return;
+  const l = I18N[lang] || I18N.ko;
+  document.getElementById('cudaPackText').textContent = l.cudaPackStatus(status.state, status.percent, status.needGB);
+  const retry = document.getElementById('cudaPackRetryBtn');
+  retry.textContent = l.cudaPackRetry;
+  retry.style.display = ['failed', 'disk-space'].includes(status.state) ? '' : 'none';
+}
+
+// 상태가 바뀔 때마다 호출. 가속 팩이 활성화되면 장치 안내(CUDA/Vulkan)를 다시 읽는다.
+function applyCudaPackStatus(status) {
+  const wasActive = _cudaPackStatus?.state === 'active';
+  _cudaPackStatus = status;
+  renderCudaPackStatus();
+  if (status?.state === 'active' && !wasActive) checkGpuCompatibility();
+}
+
+function initCudaPack() {
+  document.getElementById('cudaPackRetryBtn')?.addEventListener('click', async () => {
+    applyCudaPackStatus(await window.electronAPI.retryCudaPack());
+  });
+  window.electronAPI.onCudaPackStatus?.(applyCudaPackStatus);
+}
+
 // 현재 언어로 장치 상태 문구를 만든다. 감지 전이면 기본 안내를 그대로 쓴다.
 function getDeviceStatusMarkup(lang) {
   const l = I18N[lang] || I18N[currentUiLang];
@@ -78,6 +110,7 @@ function rebuildDeviceSelectOptions(lang) {
     // (감지 결과는 데이터로 캐시되고 여기서 현재 언어로 생성된다 — 언어 변경 반영)
     setStatusMarkup(deviceStatus, getDeviceStatusMarkup(lang));
   }
+  renderCudaPackStatus(lang);
 }
 
 function rebuildTranslationSelectOptions(lang) {
@@ -123,10 +156,12 @@ async function checkGpuCompatibility() {
   // 그대로 보여줘서 어떤 가속이 실제로 쓰이는지 한 줄로 알려준다.
   // nvidia-smi가 없는 AMD/Intel 머신은 info.name이 비어 있다. 그대로 보간하면
   // "현재 장치: null · Vulkan 가속"이 된다. Vulkan의 주 대상이 바로 이 경우다.
+  applyCudaPackStatus(info.cudaPack);
   _gpuStatusData = {
     name: info.name || 'GPU',
     computeCap: info.computeCap,
-    backend: info.cudaCompatible ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
+    // CUDA는 가속 팩이 설치되기 전에는 쓰지 않는다(그동안 Vulkan/CPU).
+    backend: info.cudaCompatible && info.cudaReady ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
     legacyNvidia: !!(info.available && !info.cudaCompatible),
     syncCpuOnly: !!info.syncCpuOnly,
     syncUnsupported: info.syncUnsupported || [],

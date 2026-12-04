@@ -66,6 +66,11 @@ async function initApp() {
     console.error('[Init] Failed to initialize drag highlight:', error.message);
   }
   try {
+    initCudaPack();
+  } catch (error) {
+    console.error('[Init] Failed to initialize CUDA pack status:', error.message);
+  }
+  try {
     initUpdateListener();
   } catch (error) {
     console.error('[Init] Failed to initialize update listener:', error.message);

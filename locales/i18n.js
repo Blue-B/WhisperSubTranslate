@@ -453,6 +453,7 @@ const I18N = {
     usageStatsLabel: '익명 사용 통계 보내기',
     usageStatsDesc:
       '하루 한 번 시작할 때 업데이트 확인과 함께 앱 버전, OS, CPU 종류, 화면 언어, 이 설치에만 쓰는 무작위 ID를 보내요. 몇 명이 어떤 버전을 쓰는지 세는 데만 써요. 파일 이름, 경로, 자막, 하드웨어 정보는 보내지 않고 IP 주소는 저장하지 않아요. 끄면 ID 없이 GitHub에서 바로 업데이트를 확인해요.',
+    cudaPackRetry: '다시 시도',
     removedFromQueue: (name) => `대기열에서 제거됨: ${name}`,
     pendingFilesRemoved: (n) => `대기 중인 ${n}개 파일이 삭제되었습니다.`,
     completedFilesRemoved: (n) => `완료된 ${n}개 항목을 큐에서 제거했어요.`,
@@ -491,6 +492,16 @@ const I18N = {
     updateReady: (version) => `v${version} 업데이트가 준비됐어요`,
     updateNoSpace: (version, gb) =>
       `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
+    cudaPackStatus: (state, percent, gb) =>
+      state === 'downloading'
+        ? `NVIDIA GPU 가속(CUDA)을 내려받는 중… ${percent}% · 그동안은 Vulkan/CPU로 실행됩니다`
+        : state === 'disk-space'
+          ? `NVIDIA GPU 가속(CUDA)을 받을 디스크 공간이 부족해요 (${gb}GB 필요). Vulkan/CPU로 실행됩니다`
+          : state === 'paused'
+            ? `NVIDIA GPU 가속(CUDA) 내려받기를 작업이 끝날 때까지 멈췄어요`
+            : state === 'failed'
+              ? `NVIDIA GPU 가속(CUDA)을 설치하지 못했어요. Vulkan/CPU로 계속 실행되며 다음 실행 때 다시 시도합니다`
+              : `NVIDIA GPU 가속(CUDA)을 설치하는 중… 그동안은 Vulkan/CPU로 실행됩니다`,
     langMoreSummary: (name, n) => `${name} 외 ${n}개`,
     logGroupMoreItems: (n) => `외 ${n}개 항목`,
   },
@@ -951,6 +962,7 @@ const I18N = {
     usageStatsLabel: 'Send anonymous usage statistics',
     usageStatsDesc:
       'Once a day at startup, the update check sends the app version, OS, CPU type, UI language and a random ID used only for this install, so we can count how many people use which version. No file names, paths, subtitles or hardware details are sent, and IP addresses are not stored. Off: updates are checked directly on GitHub without an ID.',
+    cudaPackRetry: 'Retry',
     removedFromQueue: (name) => `Removed from queue: ${name}`,
     pendingFilesRemoved: (n) => `${n} pending file(s) removed.`,
     completedFilesRemoved: (n) => `${n} completed item(s) removed from the queue.`,
@@ -989,6 +1001,16 @@ const I18N = {
     updateReady: (version) => `v${version} is ready to install`,
     updateNoSpace: (version, gb) =>
       `Not enough disk space to download v${version} automatically (${gb} GB needed on the app folder's drive)`,
+    cudaPackStatus: (state, percent, gb) =>
+      state === 'downloading'
+        ? `Downloading NVIDIA GPU acceleration (CUDA)… ${percent}% · running on Vulkan/CPU meanwhile`
+        : state === 'disk-space'
+          ? `Not enough disk space for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Running on Vulkan/CPU`
+          : state === 'paused'
+            ? `NVIDIA GPU acceleration (CUDA) download paused until the current job finishes`
+            : state === 'failed'
+              ? `Could not install NVIDIA GPU acceleration (CUDA). Continuing on Vulkan/CPU; it will be retried at the next start`
+              : `Installing NVIDIA GPU acceleration (CUDA)… running on Vulkan/CPU meanwhile`,
     langMoreSummary: (name, n) => `${name} +${n}`,
     logGroupMoreItems: (n) => `${n} more items`,
   },
@@ -1446,6 +1468,7 @@ const I18N = {
     usageStatsLabel: '匿名の利用統計を送信',
     usageStatsDesc:
       '1日1回、起動時のアップデート確認で、アプリのバージョン、OS、CPU の種類、表示言語、このインストール専用のランダムな ID を送ります。どのバージョンを何人が使っているかを数えるためだけに使います。ファイル名、パス、字幕、ハードウェア情報は送らず、IP アドレスは保存しません。オフにすると ID なしで GitHub から直接アップデートを確認します。',
+    cudaPackRetry: '再試行',
     removedFromQueue: (name) => `キューから削除: ${name}`,
     pendingFilesRemoved: (n) => `待機中の${n}件のファイルを削除しました。`,
     completedFilesRemoved: (n) => `完了した${n}件をキューから削除しました。`,
@@ -1484,6 +1507,16 @@ const I18N = {
     updateReady: (version) => `v${version} をインストールする準備ができました`,
     updateNoSpace: (version, gb) =>
       `v${version} を自動でダウンロードするディスク容量が足りません (アプリのフォルダーがあるドライブに ${gb}GB 必要)`,
+    cudaPackStatus: (state, percent, gb) =>
+      state === 'downloading'
+        ? `NVIDIA GPU アクセラレーション (CUDA) をダウンロード中… ${percent}% · それまでは Vulkan/CPU で実行します`
+        : state === 'disk-space'
+          ? `NVIDIA GPU アクセラレーション (CUDA) 用のディスク容量が足りません (${gb}GB 必要)。Vulkan/CPU で実行します`
+          : state === 'paused'
+            ? `作業が終わるまで NVIDIA GPU アクセラレーション (CUDA) のダウンロードを一時停止しています`
+            : state === 'failed'
+              ? `NVIDIA GPU アクセラレーション (CUDA) をインストールできませんでした。Vulkan/CPU で続行し、次回の起動時に再試行します`
+              : `NVIDIA GPU アクセラレーション (CUDA) をインストール中… それまでは Vulkan/CPU で実行します`,
     langMoreSummary: (name, n) => `${name} 他${n}件`,
     logGroupMoreItems: (n) => `他 ${n} 件`,
   },
@@ -1921,6 +1954,7 @@ const I18N = {
     usageStatsLabel: '发送匿名使用统计',
     usageStatsDesc:
       '每天一次，启动时的更新检查会发送应用版本、操作系统、CPU 类型、界面语言和仅用于本次安装的随机 ID，只用于统计有多少人在用哪个版本。不发送文件名、路径、字幕或硬件信息，也不保存 IP 地址。关闭后不带 ID，直接从 GitHub 检查更新。',
+    cudaPackRetry: '重试',
     removedFromQueue: (name) => `已从队列中删除: ${name}`,
     pendingFilesRemoved: (n) => `已删除${n}个等待中的文件。`,
     completedFilesRemoved: (n) => `已从队列中删除${n}个已完成项。`,
@@ -1958,6 +1992,16 @@ const I18N = {
     updatePaused: (version) => `v${version} 的下载已暂停，当前任务结束后继续`,
     updateReady: (version) => `v${version} 已准备好安装`,
     updateNoSpace: (version, gb) => `磁盘空间不足，无法自动下载 v${version}（应用文件夹所在的驱动器需要 ${gb}GB）`,
+    cudaPackStatus: (state, percent, gb) =>
+      state === 'downloading'
+        ? `正在下载 NVIDIA GPU 加速（CUDA）… ${percent}% · 期间使用 Vulkan/CPU 运行`
+        : state === 'disk-space'
+          ? `磁盘空间不足，无法下载 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。将使用 Vulkan/CPU 运行`
+          : state === 'paused'
+            ? `NVIDIA GPU 加速（CUDA）的下载已暂停，当前任务结束后继续`
+            : state === 'failed'
+              ? `无法安装 NVIDIA GPU 加速（CUDA）。将继续使用 Vulkan/CPU，下次启动时重试`
+              : `正在安装 NVIDIA GPU 加速（CUDA）… 期间使用 Vulkan/CPU 运行`,
     langMoreSummary: (name, n) => `${name} 等${n}个`,
     logGroupMoreItems: (n) => `另 ${n} 项`,
   },
@@ -2422,6 +2466,7 @@ const I18N = {
     usageStatsLabel: 'Wysyłaj anonimowe statystyki użycia',
     usageStatsDesc:
       'Raz dziennie przy uruchomieniu sprawdzanie aktualizacji wysyła wersję aplikacji, system, typ procesora, język interfejsu i losowy identyfikator używany tylko dla tej instalacji, aby policzyć, ile osób używa której wersji. Nazwy plików, ścieżki, napisy i dane sprzętu nie są wysyłane, a adresy IP nie są zapisywane. Wyłączone: aktualizacje są sprawdzane bezpośrednio w GitHubie bez identyfikatora.',
+    cudaPackRetry: 'Spróbuj ponownie',
     removedFromQueue: (name) => `Usunięto z kolejki: ${name}`,
     pendingFilesRemoved: (n) => `Usunięto ${n} oczekujących plików.`,
     completedFilesRemoved: (n) => `Usunięto ${n} ukończonych elementów z kolejki.`,
@@ -2460,6 +2505,16 @@ const I18N = {
     updateReady: (version) => `v${version} jest gotowa do instalacji`,
     updateNoSpace: (version, gb) =>
       `Za mało miejsca na dysku, aby automatycznie pobrać v${version} (potrzeba ${gb} GB na dysku z folderem aplikacji)`,
+    cudaPackStatus: (state, percent, gb) =>
+      state === 'downloading'
+        ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA)… ${percent}% · w międzyczasie działa Vulkan/CPU`
+        : state === 'disk-space'
+          ? `Za mało miejsca na dysku na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Działa Vulkan/CPU`
+          : state === 'paused'
+            ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA) wstrzymane do końca bieżącego zadania`
+            : state === 'failed'
+              ? `Nie udało się zainstalować przyspieszenia GPU NVIDIA (CUDA). Działa Vulkan/CPU; ponowna próba przy następnym uruchomieniu`
+              : `Instalowanie przyspieszenia GPU NVIDIA (CUDA)… w międzyczasie działa Vulkan/CPU`,
     logGroupMoreItems: (n) => `${n} więcej`,
     langMoreSummary: (name, n) => `${name} +${n}`,
   },

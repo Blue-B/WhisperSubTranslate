@@ -716,6 +716,53 @@ async function run() {
   }
   ok('Real IPC log display: mixed status/subtitle chunks and English filename preserved in ja/zh');
 
+  // NVIDIA CUDA pack status reaches the device card through the real main -> preload -> renderer path.
+  await w.selectOption('#uiLanguageSelect', 'en');
+  if (await w.locator('#cudaPackStatus').isVisible()) fail('CUDA pack card must stay hidden when no pack is managed');
+  for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
+    await w.selectOption('#uiLanguageSelect', lang);
+    for (const status of [
+      { enabled: true, state: 'downloading', percent: 42, needGB: 0 },
+      { enabled: true, state: 'extracting', percent: 0, needGB: 0 },
+      { enabled: true, state: 'paused', percent: 0, needGB: 0 },
+      { enabled: true, state: 'failed', percent: 0, needGB: 0 },
+      { enabled: true, state: 'disk-space', percent: 0, needGB: 3 },
+    ]) {
+      await app.evaluate(({ BrowserWindow }, payload) => {
+        BrowserWindow.getAllWindows()[0].webContents.send('cuda-pack-status', payload);
+      }, status);
+      const expected = await w.evaluate(
+        ({ lang, status }) => I18N[lang].cudaPackStatus(status.state, status.percent, status.needGB),
+        { lang, status }
+      );
+      await w.waitForFunction((text) => document.getElementById('cudaPackText').textContent === text, expected);
+      if (!(await w.locator('#cudaPackStatus').isVisible())) fail(`CUDA pack status hidden: ${lang} ${status.state}`);
+      const retryVisible = await w.locator('#cudaPackRetryBtn').isVisible();
+      if (retryVisible !== ['failed', 'disk-space'].includes(status.state))
+        fail(`Retry button: ${lang} ${status.state}`);
+      if (status.state === 'failed') {
+        const label = (await w.locator('#cudaPackRetryBtn').textContent()).trim();
+        if (label !== require(path.join(ROOT, 'locales', `${lang}.json`)).cudaPackRetry) fail(`Retry label: ${lang}`);
+      }
+      const clipped = await w
+        .locator('#cudaPackStatus')
+        .evaluate((element) => element.scrollWidth > element.clientWidth + 1);
+      if (clipped) fail(`CUDA pack status clipped: ${lang} ${status.state}`);
+    }
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('cuda-pack-status', {
+      enabled: true,
+      state: 'failed',
+      percent: 0,
+    });
+  });
+  await w.locator('#cudaPackRetryBtn').click();
+  await w.waitForFunction(() => document.getElementById('cudaPackStatus').style.display === 'none');
+  ok(
+    'CUDA pack device card: downloading/extracting/paused/failed/no-space texts, retry button and hide on retry in all five locales'
+  );
+
   // Model-list replies are stubbed at IPC, not the renderer: exercise the real
   // button, provider handler, localization and toast without any API request.
   const modelCounts = [0, 1, 2, 5, 12, 22];

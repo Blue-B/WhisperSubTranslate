@@ -1810,6 +1810,17 @@ body::after {
   outline: none;
 }
 
+.cuda-pack-retry {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--text);
+  background: var(--surface0);
+  border: 1px solid var(--overlay0);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 .setting-hint {
   font-size: 11px;
   color: var(--overlay0);
