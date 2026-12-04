@@ -30,9 +30,9 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 ### Users
 
-**[Download the latest Windows x64 ZIP · about 2.15 GB](https://github.com/Blue-B/WhisperSubTranslate/releases/latest)**
+**[Download the latest Windows x64 ZIP · about 0.26 GB](https://github.com/Blue-B/WhisperSubTranslate/releases/latest)**
 
-On the release page, choose `WhisperSubTranslate-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. Linux users should follow the source setup below.
+On the release page, choose `WhisperSubTranslate-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. On a PC with an NVIDIA graphics card the app downloads the NVIDIA GPU acceleration pack (about 0.9 GB) once in the background on its first start, checks every file, and keeps it in the user data folder, so app updates do not download it again. Until it is installed, and without an NVIDIA card, transcription and local translation use Vulkan or the CPU. Linux users should follow the source setup below.
 
 1. Extract the **entire ZIP into a new folder**, then run `WhisperSubTranslate.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
 2. For a first check, add a short video (about 10–30 seconds) with clear speech. Keep **Translation → No translation**, choose the spoken language (or Automatic), and leave **Device → Automatic**. The default speech model is `large-v3-turbo`; `tiny`/`base` use less download space for a quick setup check, with lower accuracy.
@@ -46,11 +46,12 @@ Without translation: `video.srt`. With translation: the first target gets `video
 
 #### Download size and disk space
 
-Approximate decimal download sizes from the pinned model manifests. The ZIP size below is the latest published package (2.5.2), not a measured 2.6.0 build. Models download separately; allow extra disk space for the unpacked app and temporary files.
+Approximate decimal download sizes from the pinned model manifests. The ZIP sizes below are measured on the 2.6.0 build. Models download separately; allow extra disk space for the unpacked app and temporary files.
 
 | Download                   |             Size |
 | -------------------------- | ---------------: |
-| Windows x64 ZIP (2.5.2)    |          2.15 GB |
+| Windows x64 ZIP (2.6.0)    |          0.26 GB |
+| NVIDIA GPU pack (once)     |          0.97 GB |
 | `large-v3-turbo` (default) |          1.62 GB |
 | `tiny` / `base`            | 77.7 MB / 148 MB |
 | Hy-MT3 1.8B Q4 (default)   |          1.35 GB |

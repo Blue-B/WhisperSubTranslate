@@ -25,7 +25,7 @@
 
 ### 用户
 
-从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `WhisperSubTranslate.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。
+从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `WhisperSubTranslate.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.9GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
 
 #### 输出文件名
 
@@ -33,11 +33,12 @@
 
 #### 下载大小
 
-以下是固定模型清单中的近似下载大小(十进制单位)。ZIP 大小来自最新公开版(2.5.2)，并非 2.6.0 构建的实测值。模型单独下载；还需为解压后的应用和临时文件预留空间。
+以下是固定模型清单中的近似下载大小(十进制单位)。ZIP 大小为 2.6.0 构建的实测值。模型单独下载；还需为解压后的应用和临时文件预留空间。
 
 | 下载项                  |             大小 |
 | ----------------------- | ---------------: |
-| Windows x64 ZIP (2.5.2) |          2.15 GB |
+| Windows x64 ZIP (2.6.0) |          0.26 GB |
+| NVIDIA GPU 加速包(仅下载一次) |       0.97 GB |
 | `large-v3-turbo` (默认) |          1.62 GB |
 | `tiny` / `base`         | 77.7 MB / 148 MB |
 | Hy-MT3 1.8B Q4 (默认)   |          1.35 GB |

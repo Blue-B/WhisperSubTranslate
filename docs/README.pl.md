@@ -25,7 +25,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 
 ### Użytkownicy
 
-Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `WhisperSubTranslate.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne.
+Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `WhisperSubTranslate.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,9 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
 
 #### Nazwy plików wynikowych
 
@@ -33,11 +33,12 @@ Bez tłumaczenia: `video.srt`. Z tłumaczeniem: pierwszy język docelowy to `vid
 
 #### Rozmiary pobierania
 
-Przybliżone rozmiary dziesiętne z przypiętych manifestów modeli. Rozmiar ZIP dotyczy najnowszego opublikowanego wydania (2.5.2), nie pomiaru kompilacji 2.6.0. Modele pobiera się osobno; zostaw też miejsce na rozpakowaną aplikację i pliki tymczasowe.
+Przybliżone rozmiary dziesiętne z przypiętych manifestów modeli. Rozmiary ZIP zmierzono na kompilacji 2.6.0. Modele pobiera się osobno; zostaw też miejsce na rozpakowaną aplikację i pliki tymczasowe.
 
 | Pobieranie                  |          Rozmiar |
 | --------------------------- | ---------------: |
-| Windows x64 ZIP (2.5.2)     |          2.15 GB |
+| Windows x64 ZIP (2.6.0)     |          0.26 GB |
+| Pakiet GPU NVIDIA (jednorazowo) |      0.97 GB |
 | `large-v3-turbo` (domyślny) |          1.62 GB |
 | `tiny` / `base`             | 77.7 MB / 148 MB |
 | Hy-MT3 1.8B Q4 (domyślny)   |          1.35 GB |
