@@ -87,7 +87,7 @@ module.exports = {
     wizTotalLeft: (pct, min) =>
       min == null ? `전체 ${pct}%` : min < 1 ? `전체 ${pct}% · 1분 미만 남음` : `전체 ${pct}% · ${min}분 남음`,
     wizItemPct: (pct) => `${pct}% 받는 중`,
-    modelsStoreUsage: (used, free) => `${used} 사용 · ${free} 남음`,
+    modelsStoreUsage: (used, free, drive) => `WhisperSubTranslate 모델 ${used} · ${drive} 드라이브 남은 공간 ${free}`,
     modelEta: (min) => (min < 1 ? '1분 미만 남음' : `${min}분 남음`),
     chipLanguages: (n) => `${n}개 언어`,
     chipGpuDownloading: (p) => `GPU 가속 받는 중 ${p}%`,
@@ -176,7 +176,7 @@ module.exports = {
           ? `${pct}% overall · under 1 min left`
           : `${pct}% overall · ${min} min left`,
     wizItemPct: (pct) => `Downloading ${pct}%`,
-    modelsStoreUsage: (used, free) => `${used} used · ${free} free`,
+    modelsStoreUsage: (used, free, drive) => `WhisperSubTranslate models ${used} · ${free} free on drive ${drive}`,
     modelEta: (min) => (min < 1 ? 'under 1 min left' : `${min} min left`),
     chipLanguages: (n) => `${n} languages`,
     chipGpuDownloading: (p) => `GPU pack ${p}%`,
@@ -259,7 +259,7 @@ module.exports = {
     wizTotalLeft: (pct, min) =>
       min == null ? `全体 ${pct}%` : min < 1 ? `全体 ${pct}% · 残り1分未満` : `全体 ${pct}% · 残り${min}分`,
     wizItemPct: (pct) => `${pct}% ダウンロード中`,
-    modelsStoreUsage: (used, free) => `${used} 使用 · 空き ${free}`,
+    modelsStoreUsage: (used, free, drive) => `WhisperSubTranslate のモデル ${used} · ${drive} ドライブの空き ${free}`,
     modelEta: (min) => (min < 1 ? '残り1分未満' : `残り${min}分`),
     chipLanguages: (n) => `${n}言語`,
     chipGpuDownloading: (p) => `GPU パック ${p}%`,
@@ -347,7 +347,7 @@ module.exports = {
           ? `总进度 ${pct}% · 剩余不到 1 分钟`
           : `总进度 ${pct}% · 剩余 ${min} 分钟`,
     wizItemPct: (pct) => `下载中 ${pct}%`,
-    modelsStoreUsage: (used, free) => `已用 ${used} · 剩余 ${free}`,
+    modelsStoreUsage: (used, free, drive) => `WhisperSubTranslate 模型 ${used} · ${drive} 盘剩余 ${free}`,
     modelEta: (min) => (min < 1 ? '剩余不到 1 分钟' : `剩余 ${min} 分钟`),
     chipLanguages: (n) => `${n} 种语言`,
     chipGpuDownloading: (p) => `GPU 加速包 ${p}%`,
@@ -434,7 +434,7 @@ module.exports = {
           ? `Łącznie ${pct}% · zostało mniej niż 1 min`
           : `Łącznie ${pct}% · zostało ${min} min`,
     wizItemPct: (pct) => `Pobieranie ${pct}%`,
-    modelsStoreUsage: (used, free) => `${used} użyte · ${free} wolne`,
+    modelsStoreUsage: (used, free, drive) => `Modele WhisperSubTranslate ${used} · wolne ${free} na dysku ${drive}`,
     modelEta: (min) => (min < 1 ? 'zostało mniej niż 1 min' : `zostało ${min} min`),
     chipLanguages: (n) => `${n} języków`,
     chipGpuDownloading: (p) => `Pakiet GPU ${p}%`,

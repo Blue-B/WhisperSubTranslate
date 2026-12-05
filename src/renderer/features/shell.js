@@ -93,15 +93,18 @@ function initNavigation() {
       } else go();
     });
   });
-  document.querySelectorAll('[data-open-models-folder]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      try {
-        const res = await window.electronAPI.openModelsFolder();
-        if (!res?.success && res?.path) showToast(res.path);
-      } catch (e) {
-        console.log('[Models] Failed to open models folder:', e.message);
-      }
-    });
+  // One delegated listener opens exactly one folder, however many "open folder" buttons the page has. The Models
+  // page opens the folder of the tab it shows; everywhere else the speech models' folder.
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-open-models-folder]');
+    if (!button) return;
+    const kind = currentView() === 'models' && _modelsTab === 'mt' ? 'mt' : undefined;
+    try {
+      const res = await window.electronAPI.openModelsFolder(kind);
+      if (!res?.success && res?.path) showToast(res.path);
+    } catch (e) {
+      console.log('[Models] Failed to open models folder:', e.message);
+    }
   });
   // Inspector rows open the matching settings page.
   document.getElementById('inspector')?.addEventListener('click', (event) => {
@@ -883,6 +886,7 @@ function initShell() {
   initSettingsChrome();
   initSheets();
   initLanguageMenu();
+  setTimeout(() => window.prefetchModelsData?.(), 1500);
   initInspectorSummary();
   initSidebarStatus();
   renderRecent();

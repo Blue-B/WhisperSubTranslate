@@ -26,8 +26,9 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
   ipcMain.handle(C.DOWNLOAD_SPEAKER_DIARIZATION, () => transcription.downloadSpeakerDiarization());
   ipcMain.handle(C.CANCEL_SPEAKER_DIARIZATION_DOWNLOAD, () => transcription.cancelSpeakerDiarizationDownload());
   ipcMain.handle(C.GET_MODELS_STORAGE, () => transcription.getModelsStorage());
-  ipcMain.handle(C.OPEN_MODELS_FOLDER, async () => {
-    const dir = transcription.getGgmlModelsDir();
+  // One folder per click: the translation models' folder for kind 'mt', the speech models' folder otherwise.
+  ipcMain.handle(C.OPEN_MODELS_FOLDER, async (_event, kind) => {
+    const dir = kind === 'mt' ? localTranslator.getModelsDirectory() : transcription.getGgmlModelsDir();
     try {
       fs.mkdirSync(dir, { recursive: true });
       const opened = await openPathSafely(dir);

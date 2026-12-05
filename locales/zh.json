@@ -532,7 +532,7 @@
   "runRemove": "从列表移除",
   "modelsTabSpeech": "语音识别",
   "modelsTabTranslation": "翻译",
-  "modelsStoreLabel": "存储位置",
+  "modelsStoreLabel": "模型存储位置",
   "modelInUse": "使用中",
   "modelInUseNotYet": "已选择，首次使用时下载",
   "modelGroupLight": "轻量",
@@ -596,5 +596,7 @@
   "wizPackSkipBtn": "暂时不用 GPU 加速，直接开始",
   "wizBlocked": "需要全部下载完成才能开始。",
   "wizRetryAll": "重试失败的下载",
-  "deviceVulkan": "Vulkan（AMD、Intel 或 NVIDIA 通用）"
+  "deviceVulkan": "Vulkan（AMD、Intel 或 NVIDIA 通用）",
+  "modelFitSlow": "可以运行，但会比较慢",
+  "modelFitShort": "这台电脑配置不足"
 }

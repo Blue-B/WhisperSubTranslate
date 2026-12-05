@@ -532,7 +532,7 @@
   "runRemove": "Remove from list",
   "modelsTabSpeech": "Speech",
   "modelsTabTranslation": "Translation",
-  "modelsStoreLabel": "Storage",
+  "modelsStoreLabel": "Model location",
   "modelInUse": "In use",
   "modelInUseNotYet": "Selected, downloads on first use",
   "modelGroupLight": "Light",
@@ -596,5 +596,7 @@
   "wizPackSkipBtn": "Start without GPU acceleration for now",
   "wizBlocked": "Everything must be downloaded before you can start.",
   "wizRetryAll": "Retry failed downloads",
-  "deviceVulkan": "Vulkan (AMD, Intel or NVIDIA)"
+  "deviceVulkan": "Vulkan (AMD, Intel or NVIDIA)",
+  "modelFitSlow": "Runs, but slowly",
+  "modelFitShort": "Too much for this PC"
 }

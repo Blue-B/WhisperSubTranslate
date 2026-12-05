@@ -14,7 +14,7 @@ function load(file, expose) {
 }
 
 function run() {
-  const { recommendModels } = load('recommend.js', 'recommendModels');
+  const { recommendModels, judgeModelFit } = load('recommend.js', 'recommendModels, judgeModelFit');
   const pick = (vramGB, ramGB) => {
     const r = recommendModels({ vramGB, ramGB });
     return [r.speech.id, r.translation.id];
@@ -50,6 +50,21 @@ function run() {
     const r = recommendModels({ vramGB: vram, ramGB: 16 });
     for (const id of [r.speech.id, r.translation.id]) assert.ok(models.includes(`id: '${id}'`), id);
   }
+
+  // Fit: usable video memory first, then RAM. A 6 GB card with plenty of RAM: the small tiers fit, bigger ones run slowly.
+  const fit = (id, vramGB, ramGB, needVramGB, needRamGB) => judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB });
+  assert.strictEqual(fit('hy-mt-mt3-1.8b', 6, 62, 2, 4), 'good');
+  assert.strictEqual(fit('hy-mt-mt3-1.8b-q8', 6, 62, 4, 4), 'good');
+  assert.strictEqual(fit('hy-mt-mt3-7b-q4', 6, 62, 6, 8), 'slow');
+  assert.strictEqual(fit('hy-mt-mt3-7b-q6', 6, 62, 8, 12), 'slow');
+  assert.strictEqual(fit('hy-mt-mt3-30b-iq2', 6, 62, 16, 16), 'slow', '30B is not "fits well" on a 6 GB card');
+  assert.strictEqual(fit('hy-mt-mt3-30b-q4', 6, 62, 24, 32), 'slow');
+  assert.strictEqual(fit('hy-mt-mt3-30b-q4', 6, 16, 24, 32), 'short', 'neither video memory nor RAM');
+  assert.strictEqual(fit('hy-mt-mt3-7b-q6', 8, 32, 8, 12), 'good');
+  assert.strictEqual(fit('hy-mt-mt3-30b-iq2', 16, 32, 16, 16), 'good');
+  assert.strictEqual(fit('whisper-tiny', null, 8, 1, 4), 'good', 'small models run on the CPU');
+  assert.strictEqual(fit('whisper-large-v3-turbo', null, 16, 2, 8), 'slow');
+  assert.strictEqual(fit('whisper-large-v3-turbo', 6, 16, 2, 8), 'good');
 
   const { detectUiLanguage } = load('lang-detect.js', 'detectUiLanguage');
   assert.strictEqual(detectUiLanguage(['ko-KR']), 'ko');

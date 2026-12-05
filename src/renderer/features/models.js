@@ -59,7 +59,8 @@ function renderLocalModelRequirements(modelId) {
   setSafeHtml(el, `<span>${label}: VRAM ${r.vram} / RAM ${r.ram} · ${speed}</span>`);
 }
 
-// The localized warning shown before a download when this PC has less memory than the model recommends, '' otherwise.
+// The localized warning shown before a download when this PC is short for the model, '' otherwise. Same verdict as
+// the Models page (usable video memory first, then RAM).
 async function localModelFitWarning(modelId) {
   let fit;
   try {
@@ -68,13 +69,22 @@ async function localModelFitWarning(modelId) {
     return '';
   }
   const d = I18N[currentUiLang] || I18N.ko;
+  const entry = MODEL_CATALOG.find((m) => m.hyId === modelId);
+  const verdict = judgeModelFit({
+    id: entry?.id,
+    vramGB: fit?.vramGB,
+    ramGB: fit?.ramGB,
+    needVramGB: fit?.needVramGB,
+    needRamGB: fit?.needRamGB,
+  });
+  if (verdict === 'good') return '';
   const fill = (text, have, need) => text.replace('{have}', String(Math.round(have))).replace('{need}', String(need));
-  return [
-    fit?.lowVram && fill(d.localModelFitLowVram, fit.vramGB, fit.needVramGB),
-    fit?.lowRam && fill(d.localModelFitLowRam, fit.ramGB, fit.needRamGB),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  const detail = [
+    usableVramGB(fit?.vramGB) < (FIT_USABLE_GB[entry?.id] ?? fit?.needVramGB ?? 0) &&
+      fill(d.localModelFitLowVram, fit.vramGB ?? 0, fit.needVramGB),
+    fit?.ramGB < fit?.needRamGB * 0.9 && fill(d.localModelFitLowRam, fit.ramGB, fit.needRamGB),
+  ].filter(Boolean);
+  return [d[verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort'] + '.', ...detail].join('\n\n');
 }
 
 async function updateLocalModelStatus() {
@@ -520,27 +530,28 @@ async function readModelsHardware() {
   return hw;
 }
 
-// Plain-words fit for THIS PC: { tone: 'good' | 'warn', key } where key names a locale string.
+// Plain-words fit for THIS PC: { tone: 'good' | 'warn', key } from judgeModelFit (usable video memory first, then RAM).
+const MODEL_RAM_GB = {
+  'hy-mt-mt3-1.8b': 4,
+  'hy-mt-mt3-1.8b-q8': 4,
+  'hy-mt-mt3-7b-q4': 8,
+  'hy-mt-mt3-7b-q6': 12,
+  'hy-mt-mt3-7b-q8': 16,
+  'hy-mt-mt3-30b-iq2': 16,
+  'hy-mt-mt3-30b-q4': 32,
+};
+
 async function modelFit(m, hw) {
-  if (m.category === 'translation') {
-    let fit = hw.fits.get(m.hyId);
-    if (fit === undefined) {
-      try {
-        fit = await window.electronAPI.localModelFit(m.hyId);
-      } catch (_e) {
-        fit = null;
-      }
-      hw.fits.set(m.hyId, fit);
-    }
-    if (fit?.lowVram) return { tone: 'warn', key: 'modelFitVram' };
-    if (fit?.lowRam) return { tone: 'warn', key: 'modelFitRam' };
-    return { tone: 'good', key: 'modelFitGood' };
-  }
   if (m.syncEngine && !hw.nvidia) return { tone: 'warn', key: 'modelFitNeedNvidia' };
-  const need = parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0;
-  if (hw.vramGB)
-    return hw.vramGB >= need ? { tone: 'good', key: 'modelFitGood' } : { tone: 'warn', key: 'modelFitVram' };
-  return _modelSizeGb(m) >= 3 ? { tone: 'warn', key: 'modelFitCpuSlow' } : { tone: 'good', key: 'modelFitGood' };
+  const verdict = judgeModelFit({
+    id: m.id,
+    vramGB: hw.vramGB,
+    ramGB: hw.ramGB,
+    needVramGB: parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0,
+    needRamGB: MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4),
+  });
+  if (verdict === 'good') return { tone: 'good', key: 'modelFitGood' };
+  return { tone: 'warn', key: verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort' };
 }
 
 function _modelDisplayName(D, m) {
@@ -566,7 +577,7 @@ function _modelProgressLine(m) {
     : '';
 }
 
-function _modelRowHtml(D, m, installed, fit, maxGb) {
+function _modelRowHtml(D, m, installed, fit, maxGb, inUse = false) {
   const gb = _modelSizeGb(m);
   const width = Math.max(4, Math.round(Math.sqrt(gb / maxGb) * 100));
   const sizeText = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
@@ -577,7 +588,7 @@ function _modelRowHtml(D, m, installed, fit, maxGb) {
       : '';
   return `<div class="model-row" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(_modelDisplayName(D, m))}${recommended}</h3>
+        <h3 class="model-row-name">${_esc(_modelDisplayName(D, m))}${recommended}${inUse ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
         <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
       </div>
       <div class="model-row-size" data-meta="size"${sizeTip}>
@@ -628,11 +639,14 @@ async function updateModelsStorage() {
   pathEl.title = info.dir;
   const used = info.usedBytes || 0;
   const freeBytes = info.freeGB != null ? info.freeGB * 1024 ** 3 : null;
+  // The bar shows how much of the drive the models take; nothing is drawn while they take next to nothing.
+  const share = freeBytes != null ? used / (used + freeBytes) : 0;
   document.getElementById('modelsStorageFill').style.width =
-    freeBytes != null ? `${Math.max(1, Math.min(100, Math.round((used / (used + freeBytes)) * 100)))}%` : '0%';
+    share >= 0.005 ? `${Math.min(100, Math.round(share * 100))}%` : '0';
+  const drive = /^[A-Za-z]:/.test(info.dir) ? info.dir.slice(0, 2) : info.dir.split(/[\\/]/).filter(Boolean)[0] || '/';
   document.getElementById('modelsStorageText').textContent =
     freeBytes != null && typeof D.modelsStoreUsage === 'function'
-      ? D.modelsStoreUsage(_fmtStorageGb(used), `${info.freeGB} GB`)
+      ? D.modelsStoreUsage(_fmtStorageGb(used), `${info.freeGB} GB`, drive)
       : _fmtStorageGb(used);
 }
 
@@ -688,52 +702,72 @@ function _modelInUse(tab, models) {
 
 let _renderSeq = 0;
 
+let _modelsData = null; // { installedSet, hw, fits, hyMt2Sizes } from the last check: tabs paint from it at once
+
+async function _loadModelsData() {
+  const installedSet = await _installedModelIds(MODEL_CATALOG);
+  const hw = await readModelsHardware();
+  const fits = new Map();
+  await Promise.all(MODEL_CATALOG.map(async (m) => fits.set(m.id, await modelFit(m, hw))));
+  let hyMt2Sizes = [];
+  try {
+    hyMt2Sizes = (await window.electronAPI?.localHyMt2Files?.()) || [];
+  } catch (_e) {}
+  return { installedSet, hw, fits, hyMt2Sizes };
+}
+
+// Paints the page for the current tab from the cached data (no waiting), then checks the disk and the hardware in
+// the background and paints again only when a newer call has not started.
 async function renderModels() {
   _wireModelProgress();
   const seq = ++_renderSeq; // a newer call wins; an older one must not draw over it
+  document.querySelectorAll('#modelsTabs [data-models-tab]').forEach((button) => {
+    button.setAttribute('aria-selected', String(button.dataset.modelsTab === _modelsTab));
+  });
+  updateModelsStorage();
+  if (_modelsData) _paintModels(_modelsData);
+  const data = await _loadModelsData();
+  if (seq !== _renderSeq) return;
+  _modelsData = data;
+  _paintModels(data);
+}
+
+// Warm the cache before the Models page is first opened, so its first paint is instant too.
+function prefetchModelsData() {
+  if (_modelsData) return;
+  _loadModelsData()
+    .then((data) => {
+      _modelsData = _modelsData || data;
+    })
+    .catch(() => {});
+}
+
+function _paintModels({ installedSet, fits, hyMt2Sizes }) {
   const D = I18N[currentUiLang] || I18N.ko;
   const grid = document.getElementById('modelsGrid');
   if (!grid) return;
   const tab = _modelsTab;
-  document.querySelectorAll('#modelsTabs [data-models-tab]').forEach((button) => {
-    button.setAttribute('aria-selected', String(button.dataset.modelsTab === tab));
-  });
-  updateModelsStorage();
-
   const models = MODEL_CATALOG;
-  const installedSet = await _installedModelIds(models);
-  const hw = await readModelsHardware();
   const inTab = models.filter((m) => (tab === 'asr' ? m.category === 'asr' : m.category === 'translation'));
   const maxGb = Math.max(...inTab.map(_modelSizeGb));
-  const fits = new Map();
-  await Promise.all(inTab.map(async (m) => fits.set(m.id, await modelFit(m, hw))));
-  if (seq !== _renderSeq) return;
-
   const inUse = _modelInUse(tab, models);
   let html = '';
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
   for (const group of MODEL_GROUP_ORDER[tab]) {
-    const rows = inTab.filter((m) => MODEL_GROUPS[m.id] === group && m !== inUse);
+    const rows = inTab.filter((m) => MODEL_GROUPS[m.id] === group);
     if (!rows.length) continue;
     html += `<section class="model-group">
       <h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]] || group)}</h2>
-      <div class="model-list">${rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb)).join('')}</div>
+      <div class="model-list">${rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')}</div>
     </section>`;
   }
 
   // Hy-MT2 files left by an earlier version: a quiet row at the end of the translation tab, never deleted automatically.
-  if (tab === 'mt') {
-    let hyMt2Sizes = [];
-    try {
-      hyMt2Sizes = (await window.electronAPI?.localHyMt2Files?.()) || [];
-    } catch (_e) {}
-    if (seq !== _renderSeq) return;
-    if (hyMt2Sizes.length) {
-      const hyMt2Gb = (hyMt2Sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 3).toFixed(1);
-      html += `<div class="model-legacy"><span>${_esc(D.hyMt2FilesNote || 'Hy-MT2 model files from an earlier version are still on disk')} (${hyMt2Gb} GB)</span>
-        <button type="button" class="model-quiet" data-model-action="delete-hy-mt2">${_esc(D.hyMt2FilesDeleteBtn || 'Remove Hy-MT2 files')}</button></div>`;
-    }
+  if (tab === 'mt' && hyMt2Sizes.length) {
+    const hyMt2Gb = (hyMt2Sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 3).toFixed(1);
+    html += `<div class="model-legacy"><span>${_esc(D.hyMt2FilesNote || 'Hy-MT2 model files from an earlier version are still on disk')} (${hyMt2Gb} GB)</span>
+      <button type="button" class="model-quiet" data-model-action="delete-hy-mt2">${_esc(D.hyMt2FilesDeleteBtn || 'Remove Hy-MT2 files')}</button></div>`;
   }
   setSafeHtml(grid, html);
 
@@ -741,15 +775,6 @@ async function renderModels() {
   _downloadingModels.forEach((cardId) => {
     const last = _lastModelProgress.get(cardId);
     if (last) _updateModelCardProgress(cardId, last.percent, last.stage, true);
-  });
-
-  grid.querySelectorAll('[data-open-models-folder]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      try {
-        const res = await window.electronAPI.openModelsFolder();
-        if (!res?.success && res?.path) showToast(res.path);
-      } catch (_e) {}
-    });
   });
 
   grid.querySelectorAll('[data-model-action="download"]').forEach((btn) => {
@@ -828,6 +853,7 @@ async function renderModels() {
   });
 }
 window.renderModels = renderModels;
+window.prefetchModelsData = prefetchModelsData;
 
 document.querySelectorAll('#modelsTabs [data-models-tab]').forEach((button) => {
   button.addEventListener('click', () => {

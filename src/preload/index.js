@@ -69,8 +69,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getModelsStorage: () => ipcRenderer.invoke('get-models-storage'),
 
   // 모델 저장 폴더 열기 (경로는 main이 결정한다)
-  openModelsFolder: () => {
-    return ipcRenderer.invoke('open-models-folder');
+  openModelsFolder: (kind) => {
+    return ipcRenderer.invoke('open-models-folder', kind);
   },
 
   // 히스토리 포렌식-안전 삭제 (localStorage 키 + LevelDB 디스크 공간 회수)

@@ -532,7 +532,7 @@
   "runRemove": "Usuń z listy",
   "modelsTabSpeech": "Rozpoznawanie mowy",
   "modelsTabTranslation": "Tłumaczenie",
-  "modelsStoreLabel": "Miejsce zapisu",
+  "modelsStoreLabel": "Lokalizacja modeli",
   "modelInUse": "W użyciu",
   "modelInUseNotYet": "Wybrany, pobierze się przy pierwszym użyciu",
   "modelGroupLight": "Lekkie",
@@ -596,5 +596,7 @@
   "wizPackSkipBtn": "Na razie zacznij bez przyspieszenia GPU",
   "wizBlocked": "Aby zacząć, trzeba pobrać wszystko.",
   "wizRetryAll": "Ponów nieudane pobrania",
-  "deviceVulkan": "Vulkan (AMD, Intel lub NVIDIA)"
+  "deviceVulkan": "Vulkan (AMD, Intel lub NVIDIA)",
+  "modelFitSlow": "Działa, ale wolno",
+  "modelFitShort": "Za dużo dla tego komputera"
 }

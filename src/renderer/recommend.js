@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- classic renderer globals used by sheets.js and models.js */
 // Which models the first-run setup picks for this PC. Pure: the same numbers always give the same answer.
 //
 // Inputs: vramGB (the graphics card's OWN memory; null when there is none, when it is unknown, or when the GPU
@@ -34,6 +35,30 @@ function recommendTranslationModel({ vramGB }) {
   const usable = usableVramGB(vramGB);
   const tier = TRANSLATION_TIERS.find((t) => usable >= t.minUsable);
   return tier ? { id: tier.id, reason: 'frReasonTrBig' } : { id: 'hy-mt-mt3-1.8b', reason: 'frReasonTrDefault' };
+}
+
+// How a model fits this PC, judged on usable graphics memory first (the same numbers the recommendation uses):
+//   'good'  - it fits in the card's memory (or it is small enough to run well on the CPU),
+//   'slow'  - the card is short but RAM can hold it (part of it runs on the CPU): it works, slowly,
+//   'short' - neither: this PC does not have enough.
+// needRamGB is the model's recommended RAM; needVramGB its recommended video memory (0 for "any").
+const FIT_USABLE_GB = {
+  'hy-mt-mt3-30b-q4': 22,
+  'hy-mt-mt3-30b-iq2': 14,
+  'hy-mt-mt3-7b-q8': 10,
+  'hy-mt-mt3-7b-q6': 7,
+  'hy-mt-mt3-7b-q4': 5.5,
+  'hy-mt-mt3-1.8b-q8': 3.5,
+  'hy-mt-mt3-1.8b': 1.5,
+};
+
+function judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB }) {
+  const needVram = FIT_USABLE_GB[id] ?? needVramGB ?? 0;
+  const ramOk = ramGB == null || ramGB >= needRamGB * 0.9;
+  if (!ramOk) return 'short';
+  // Small models run well on the CPU alone.
+  if (needVram <= 1 || usableVramGB(vramGB) >= needVram) return 'good';
+  return 'slow';
 }
 
 function recommendModels(hardware) {

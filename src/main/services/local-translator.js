@@ -1731,6 +1731,7 @@ module.exports = {
   checkHardwareFit,
   isModelInstalled,
   getModelPath,
+  getModelsDirectory: getModelsDir,
   downloadModel,
   deleteModel,
   loadModel,

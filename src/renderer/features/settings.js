@@ -1110,19 +1110,6 @@ function initSettingsView() {
   if (refreshModelsBtn) {
     refreshModelsBtn.addEventListener('click', () => renderModels());
   }
-  // 모델 저장 폴더 열기 — 수동으로 받은 모델을 어디에 넣어야 하는지 바로 보여준다.
-  const openModelsFolderBtn = document.getElementById('openModelsFolderBtn');
-  if (openModelsFolderBtn && window.electronAPI?.openModelsFolder) {
-    openModelsFolderBtn.addEventListener('click', async () => {
-      try {
-        const res = await window.electronAPI.openModelsFolder();
-        // 파일 관리자가 없는 환경에서는 버튼이 먹힌 것처럼 보이므로 경로라도 알린다.
-        if (!res?.success && res?.path) showToast(res.path);
-      } catch (e) {
-        console.log('[Models] Failed to open models folder:', e.message);
-      }
-    });
-  }
 
   // API/provider 입력만 저장 버튼 대상이다. 사운드·정리 토글은 즉시 저장되므로
   // 닫기 경고 대상에서 제외한다. 동적으로 추가되는 custom provider도 위임으로 잡는다.

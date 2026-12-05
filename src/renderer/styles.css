@@ -4562,3 +4562,50 @@ button.wiz-row:hover {
   width: 14px;
   height: 14px;
 }
+
+/* Models page v9: storage block with explicit wording and readable colours, in-use mark inside the list. */
+.models-storage {
+  width: 460px;
+  max-width: 50%;
+}
+.storage-line {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.storage-line .icon {
+  margin-top: 2px;
+}
+.storage-label::after {
+  content: ':';
+}
+.storage-path {
+  flex: 1 1 100%;
+  order: 3;
+  direction: ltr;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.storage-line .link-btn {
+  margin-left: auto;
+}
+.storage-bar {
+  background: var(--bg-sunken);
+  border: 1px solid var(--separator);
+  height: 8px;
+}
+.storage-bar i {
+  background: var(--text-2);
+}
+.storage-text {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.model-inuse-mark {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+}

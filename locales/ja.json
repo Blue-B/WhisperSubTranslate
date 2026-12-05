@@ -532,7 +532,7 @@
   "runRemove": "リストから削除",
   "modelsTabSpeech": "音声認識",
   "modelsTabTranslation": "翻訳",
-  "modelsStoreLabel": "保存場所",
+  "modelsStoreLabel": "モデルの保存場所",
   "modelInUse": "使用中",
   "modelInUseNotYet": "選択中、初回使用時に取得します",
   "modelGroupLight": "軽量",
@@ -596,5 +596,7 @@
   "wizPackSkipBtn": "いまは高速化なしで始める",
   "wizBlocked": "必要なものをすべて取得すると始められます。",
   "wizRetryAll": "失敗したものを再取得",
-  "deviceVulkan": "Vulkan（AMD・Intel・NVIDIA 共通）"
+  "deviceVulkan": "Vulkan（AMD・Intel・NVIDIA 共通）",
+  "modelFitSlow": "動きますが遅くなります",
+  "modelFitShort": "このPCには力不足です"
 }
