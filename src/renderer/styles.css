@@ -2134,6 +2134,7 @@ textarea:focus-visible {
 .stats-list {
   margin: 4px 0 6px;
   padding-left: 18px;
+  list-style: disc;
 }
 .stats-list li {
   margin: 1px 0;
