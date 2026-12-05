@@ -607,7 +607,11 @@ function updateQueueDisplayImmediate() {
   }
   if (runSummary) {
     runSummary.textContent =
-      typeof d.filesCount === 'function' ? d.filesCount(isProcessing ? fileQueue.length : pendingCount) : '';
+      !isProcessing && pendingCount === 0 && d.allProcessedHint
+        ? d.allProcessedHint
+        : typeof d.filesCount === 'function'
+          ? d.filesCount(isProcessing ? fileQueue.length : pendingCount)
+          : '';
   }
 
   setSafeHtml(

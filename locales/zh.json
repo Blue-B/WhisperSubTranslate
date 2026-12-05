@@ -520,5 +520,6 @@
   "langHelpShort": "自动检测会逐个文件判断语言",
   "outLabelOriginal": "原文",
   "outLabelSubtitles": "字幕",
-  "modelSizeSharedTip": "与 Large v2 同步共享"
+  "modelSizeSharedTip": "与 Large v2 同步共享",
+  "allProcessedHint": "全部处理完毕"
 }

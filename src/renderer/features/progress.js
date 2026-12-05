@@ -10,6 +10,19 @@ function updateProgress(progress, text) {
   if (typeof progress === 'number' && !isNaN(progress)) {
     lastProgress = Math.max(0, Math.min(100, progress));
   }
+  // The bar belongs to the file being worked on: while another file is shown it keeps that file's own state.
+  const working = fileQueue[currentProcessingIndex];
+  const viewingOther =
+    isProcessing &&
+    working &&
+    typeof selectedRunIndex !== 'undefined' &&
+    selectedRunIndex !== currentProcessingIndex &&
+    document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
+  if (viewingOther) {
+    if (_downloadPhase === null) working.progress = Math.round(lastProgress);
+    if (typeof renderSidebarLists === 'function') renderSidebarLists();
+    return;
+  }
   // A running model download takes over the bar: "Downloading speech model 46% · 1.6 GB".
   if (_downloadPhase) {
     progressFill.style.width = _downloadPhase.percent + '%';

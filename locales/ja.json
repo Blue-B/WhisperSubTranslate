@@ -520,5 +520,6 @@
   "langHelpShort": "自動検出はファイルごとに判別します",
   "outLabelOriginal": "原文",
   "outLabelSubtitles": "字幕",
-  "modelSizeSharedTip": "Large v2 同期と共有"
+  "modelSizeSharedTip": "Large v2 同期と共有",
+  "allProcessedHint": "すべて処理しました"
 }

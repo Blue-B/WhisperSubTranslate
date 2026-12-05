@@ -341,7 +341,25 @@ function _defaultRunIndex() {
   return last.length ? last[last.length - 1] : 0;
 }
 
+// The processing view follows the file being worked on until the user picks another one; picking the active file
+// again resumes following.
+let _runFollow = true;
+
+function _activeFileIndex() {
+  return fileQueue.findIndex((f) => f.status === 'processing' || f.status === 'translating');
+}
+
+function followActiveFile() {
+  if (!_runFollow || document.getElementById('viewWorkspace')?.dataset.mode !== 'progress') return false;
+  const active = _activeFileIndex();
+  if (active < 0 || active === selectedRunIndex) return false;
+  selectedRunIndex = active;
+  renderRunView();
+  return true;
+}
+
 function selectRunFile(index) {
+  _runFollow = index === _activeFileIndex();
   selectedRunIndex = index;
   if (document.getElementById('viewWorkspace').dataset.mode !== 'progress') setWorkspaceMode('progress');
   else renderRunView();
@@ -351,6 +369,7 @@ function selectRunFile(index) {
 
 // Called when processing starts: show the file that is being worked on.
 function showRunView() {
+  _runFollow = true;
   selectedRunIndex = _defaultRunIndex();
   setWorkspaceMode('progress');
   setView('workspace');
@@ -508,13 +527,12 @@ function renderRunView() {
   document.getElementById('stopBtn').style.display = isProcessing || translationSessionActive ? 'inline-flex' : 'none';
   document.getElementById('runBackBtn').hidden = isProcessing || translationSessionActive;
   if (!active) {
-    const pct = file.status === 'completed' ? '100%' : '';
-    document.getElementById('progressText').textContent = pct ? `${pct} · ${_runFileSteps(file)}` : _runFileSteps(file);
-    if (file.status === 'completed') {
-      document.getElementById('progressFill').style.width = '100%';
-      document.getElementById('progressPercent').textContent = '100%';
-      document.getElementById('progressContainer').style.display = '';
-    }
+    // A file that is not being worked on shows its own result, not the running job's progress.
+    const value = file.status === 'completed' ? 100 : Math.round(file.progress || 0);
+    document.getElementById('progressText').textContent = _runFileSteps(file);
+    document.getElementById('progressFill').style.width = `${value}%`;
+    document.getElementById('progressPercent').textContent = `${value}%`;
+    document.getElementById('progressContainer').style.display = '';
   }
   updateRunKv();
   updateRunMeta(file);
@@ -528,6 +546,7 @@ function renderRunView() {
 function onQueueChanged() {
   renderSidebarLists();
   updateInspectorSummary();
+  if (followActiveFile()) return;
   if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress') {
     // Keep the header chip and outputs in step with the file shown.
     const file = fileQueue[selectedRunIndex];
@@ -895,6 +914,8 @@ function _poseFor(file, stage) {
   return 'idle';
 }
 
+const _statusSeen = new WeakMap();
+
 function updatePipeline() {
   const pipeline = document.getElementById('pipeline');
   const file = fileQueue[selectedRunIndex];
@@ -913,10 +934,10 @@ function updatePipeline() {
     if (pct) pct.textContent = current && file.progress ? `${Math.round(file.progress)}%` : '';
   });
   setWispyPose(document.getElementById('runWispy'), _poseFor(file, stage));
-  if (file.status === 'completed' && !file._confetti && currentView() === 'workspace') {
-    file._confetti = true;
-    spawnConfetti();
-  }
+  // Confetti once, when the file shown has just finished (not when an already finished file is opened).
+  const before = _statusSeen.get(file);
+  _statusSeen.set(file, file.status);
+  if (file.status === 'completed' && before && before !== 'completed' && currentView() === 'workspace') spawnConfetti();
 }
 
 // One-shot: tiny caption bars and coral / butter-yellow bits burst from Wispy. CSS only, skipped for reduced motion.

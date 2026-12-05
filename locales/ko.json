@@ -520,5 +520,6 @@
   "langHelpShort": "자동 감지는 파일마다 언어를 판별해요",
   "outLabelOriginal": "원문",
   "outLabelSubtitles": "자막",
-  "modelSizeSharedTip": "Large v2 싱크와 공유"
+  "modelSizeSharedTip": "Large v2 싱크와 공유",
+  "allProcessedHint": "모두 처리했어요"
 }

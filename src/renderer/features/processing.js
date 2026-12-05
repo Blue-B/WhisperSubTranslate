@@ -487,6 +487,7 @@ async function continueProcessing() {
     } else if (!result.success) {
       file.status = 'error';
       file.progress = 0;
+      file.lastError = result.error || null; // shown under the file in the processing view
       try {
         saveFileToHistory(file, result.error);
       } catch (_e) {}

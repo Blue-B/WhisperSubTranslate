@@ -520,5 +520,6 @@
   "langHelpShort": "Auto wykrywa język w każdym pliku",
   "outLabelOriginal": "Oryginał",
   "outLabelSubtitles": "napisy",
-  "modelSizeSharedTip": "Współdzielone z Large v2 Sync"
+  "modelSizeSharedTip": "Współdzielone z Large v2 Sync",
+  "allProcessedHint": "Wszystko przetworzone"
 }

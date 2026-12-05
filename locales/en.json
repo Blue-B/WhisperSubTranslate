@@ -520,5 +520,6 @@
   "langHelpShort": "Auto-detect works out each file",
   "outLabelOriginal": "Original",
   "outLabelSubtitles": "subtitles",
-  "modelSizeSharedTip": "Shared with Large v2 Sync"
+  "modelSizeSharedTip": "Shared with Large v2 Sync",
+  "allProcessedHint": "All files processed"
 }
