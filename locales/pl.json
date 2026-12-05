@@ -625,5 +625,8 @@
   "sbGpuOn": "Przyspieszenie GPU włączone",
   "sbEngineVulkan": "Działa na Vulkan",
   "sbEngineCpu": "Działa na CPU",
-  "sbGpuOpenTitle": "Otwórz ustawienia urządzenia"
+  "sbGpuOpenTitle": "Otwórz ustawienia urządzenia",
+  "reportSending": "Wysyłanie…",
+  "reportUnavailable": "Nie można teraz wysłać. Skopiuj i zgłoś jako zgłoszenie na GitHubie.",
+  "reportLimitToday": "Dziś nie można wysłać więcej. Skopiuj i zgłoś jako zgłoszenie na GitHubie."
 }

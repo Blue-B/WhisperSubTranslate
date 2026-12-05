@@ -625,5 +625,8 @@
   "sbGpuOn": "GPU高速化を使用中",
   "sbEngineVulkan": "Vulkanで動作中",
   "sbEngineCpu": "CPUで動作中",
-  "sbGpuOpenTitle": "デバイス設定を開く"
+  "sbGpuOpenTitle": "デバイス設定を開く",
+  "reportSending": "送信中…",
+  "reportUnavailable": "いまは送信できません。コピーしてGitHubのIssueに投稿してください。",
+  "reportLimitToday": "今日はこれ以上送れません。コピーしてGitHubのIssueに投稿してください。"
 }

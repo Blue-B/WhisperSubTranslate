@@ -625,5 +625,8 @@
   "sbGpuOn": "GPU 가속 사용 중",
   "sbEngineVulkan": "Vulkan으로 작동 중",
   "sbEngineCpu": "CPU로 작동 중",
-  "sbGpuOpenTitle": "장치 설정 열기"
+  "sbGpuOpenTitle": "장치 설정 열기",
+  "reportSending": "보내는 중…",
+  "reportUnavailable": "지금은 보낼 수 없어요. 복사해서 GitHub 이슈로 올려 주세요.",
+  "reportLimitToday": "오늘은 더 보낼 수 없어요. 복사해서 GitHub 이슈로 올려 주세요."
 }

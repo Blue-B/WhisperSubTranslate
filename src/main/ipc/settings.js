@@ -147,14 +147,16 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
         usage = { ...usage, installId: randomUUID() };
         writeFileAtomic(file, JSON.stringify(usage));
       }
-      await axios.post(
+      const response = await axios.post(
         `${UPDATE_ENDPOINT}/v1/report`,
         { id: usage.installId, version: CURRENT_VERSION, os: process.platform, payload },
-        { timeout: 15000, headers: { 'content-type': 'application/json' }, maxBodyLength: 64 * 1024 }
+        { timeout: 15000, headers: { 'content-type': 'application/json' }, maxBodyLength: 32 * 1024 }
       );
-      return { success: true };
+      // 201 stored, 200 'duplicate' (the same report was already sent): both mean the developer has it.
+      return { success: true, duplicate: response.data?.duplicate === true };
     } catch (error) {
-      return { success: false, error: error?.response?.status === 429 ? 'rate-limited' : error.message };
+      const status = error?.response?.status;
+      return { success: false, error: status === 429 ? 'rate-limited' : status ? `http-${status}` : 'unavailable' };
     }
   });
   // One finished job for the anonymous daily counts: only ok, a short error code and the duration are kept.

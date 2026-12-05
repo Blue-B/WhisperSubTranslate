@@ -6,7 +6,13 @@ A Cloudflare Worker with a D1 database. The app calls it at most once per day at
   The optional usage fields (`gpu`, `sm`, `te`, `lm`, `ok`, `fail`, `cat`, `t`) are validated against fixed patterns and stored as NULL when absent or not matching; see `migrations/0003_usage_fields.sql` for what each means.
 - `GET /v1/stats?from=YYYY-MM-DD&to=YYYY-MM-DD` with `Authorization: Bearer <STATS_TOKEN>` returns daily and monthly active installs and version, OS and language breakdowns (default: the last 30 days).
 
-- `POST /v1/report` with `{ "id": <install-id>, "version", "os", "payload": {...} }` stores an error report the user chose to send (table `reports`: `id, created_at, install_id, app_version, os, payload`). The payload is at most 32 KB of JSON (larger: 413), each install id may send 10 per UTC day (more: 429), and the app has already replaced file names, paths and subtitle text with `<file>`, `<path>` and `<text>`. The request IP is not read or stored. Read reports with `npx wrangler d1 execute wst-usage --remote --command "SELECT created_at, app_version, os, payload FROM reports ORDER BY id DESC LIMIT 20"`.
+- `POST /v1/report` with `{ "id": <install-id>, "version", "os", "payload": {...} }` stores an error report the user chose to send (table `reports`). Needs the `REPORT_SALT` secret: without it the endpoint answers 503 instead of limiting on the client-chosen id alone.
+  - Body at most 32 KB (checked by `Content-Length` first, then by the bytes actually read; larger: 413). The JSON must match the schema exactly: `payload` may hold only `appVersion, os, cpu, ram, gpu, errorCode, error, reason` (bounded strings), `engine {speechModel, translation, device}` and `log` (at most 200 lines of at most 500 characters). Unknown fields anywhere: 400.
+  - Limits (all answer 429): 5 per hour and 20 per day per client IP, 10 per day per install id, 2,000 per UTC day in total. The client IP (`CF-Connecting-IP`) is stored only as `HMAC-SHA256(REPORT_SALT, ip)`, never raw.
+  - The same normalized report again within 24 hours is answered `200 {"ok": true, "duplicate": true}` and not stored.
+  - Reports older than 90 days are deleted by the daily cron (`[triggers] crons` in `wrangler.toml`) and while a new report is written.
+  - Read reports with `npx wrangler d1 execute wst-usage --remote --command "SELECT created_at, app_version, os, payload FROM reports ORDER BY id DESC LIMIT 20"`.
+- The daily ping (`GET /v1/update`) is unchanged for clients that send only `v, os, arch, lang, id`. With `REPORT_SALT` set it also counts pings per client IP (hashed the same way, table `ping_ip_days`) and stops counting after 50 a day per IP; the release answer is still returned.
 
 If the worker fails, the app asks the GitHub API directly and sends no id.
 
@@ -17,9 +23,10 @@ Requires a Cloudflare account. From this folder:
 ```sh
 npx wrangler login
 npx wrangler d1 create wst-usage            # paste the printed database_id into wrangler.toml
-npx wrangler d1 migrations apply wst-usage --remote
+npx wrangler d1 migrations apply wst-usage --remote   # 0001 daily installs, 0002 reports, 0003 usage fields, 0004 report limits
 npx wrangler secret put STATS_TOKEN         # a long random string
-npx wrangler deploy                         # prints https://wst-update.<subdomain>.workers.dev
+npx wrangler secret put REPORT_SALT         # another long random string; never change it casually (it keys the IP hashes)
+npx wrangler deploy                         # also registers the daily cron (03:23 UTC) from wrangler.toml                         # prints https://wst-update.<subdomain>.workers.dev
 ```
 
 `UPDATE_ENDPOINT` in `src/main/ipc/settings.js` must match the deployed URL (no trailing slash).

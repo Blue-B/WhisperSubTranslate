@@ -79,21 +79,29 @@ function buildErrorReport(input) {
   const payload = {
     appVersion: String(input.version || ''),
     os: `${process.platform} ${os.release()} (${process.arch})`,
-    cpu: `${(cpus[0]?.model || 'unknown').replace(/\s+/g, ' ').trim()} (${cpus.length} threads)`,
+    cpu: `${(cpus[0]?.model || 'unknown').replace(/\s+/g, ' ').trim().slice(0, 90)} (${cpus.length} threads)`,
     ram: hardware.ramGB ? `${Math.round(hardware.ramGB)} GB` : `${Math.round(os.totalmem() / 1024 ** 3)} GB`,
-    gpu: hardware.gpuName
-      ? `${hardware.gpuName}${hardware.vramGB ? `, ${Math.round(hardware.vramGB)} GB VRAM` : ''}`
-      : 'none or not NVIDIA',
+    gpu: (hardware.gpuName
+      ? `${String(hardware.gpuName).slice(0, 90)}${hardware.vramGB ? `, ${Math.round(hardware.vramGB)} GB VRAM` : ''}`
+      : 'none or not NVIDIA'
+    ).slice(0, 120),
     engine: {
-      speechModel: String(input.engine?.speech || ''),
-      translation: String(input.engine?.translation || ''),
-      device: String(input.engine?.device || ''),
+      speechModel: String(input.engine?.speech || '').slice(0, 60),
+      translation: String(input.engine?.translation || '').slice(0, 60),
+      device: String(input.engine?.device || '').slice(0, 60),
     },
-    errorCode: extractErrorCode(input.error),
+    errorCode: extractErrorCode(input.error).slice(0, 40),
     error: redactText(input.error, options),
     reason: redactText(input.friendly, options),
     log: lines,
   };
+  // The server accepts 32 KB per report: drop the oldest log lines until the whole request fits.
+  const REQUEST_BUDGET = 30 * 1024;
+  while (
+    lines.length &&
+    Buffer.byteLength(JSON.stringify({ id: '0'.repeat(36), version: '0.0.0', os: 'win32', payload })) > REQUEST_BUDGET
+  )
+    lines.shift();
   const text = [
     'WhisperSubTranslate error report',
     `App version: ${payload.appVersion}`,

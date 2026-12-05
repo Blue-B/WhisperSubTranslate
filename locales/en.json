@@ -625,5 +625,8 @@
   "sbGpuOn": "GPU acceleration on",
   "sbEngineVulkan": "Running on Vulkan",
   "sbEngineCpu": "Running on CPU",
-  "sbGpuOpenTitle": "Open device settings"
+  "sbGpuOpenTitle": "Open device settings",
+  "reportSending": "Sending…",
+  "reportUnavailable": "Can't send right now. Please copy it and post it as a GitHub issue.",
+  "reportLimitToday": "You can't send more today. Please copy it and post it as a GitHub issue."
 }

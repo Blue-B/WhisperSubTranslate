@@ -708,6 +708,70 @@ async function _reportInput(file) {
   };
 }
 
+// One report, one sender: sends only on click, once on success (the button stays off), at most three attempts, a
+// cooldown after each failure, clear states in words, and the copy button highlighted when sending is not possible.
+// Everything is async, so the sheet stays usable while a request is out.
+let _reportCooldownMs = 60000;
+const REPORT_MAX_ATTEMPTS = 3;
+
+function createReportSender({ send, copy, status, d, payload }) {
+  const state = { attempts: 0, sent: false, busy: false, timer: null };
+  const say = (text, tone) => {
+    status.textContent = text;
+    status.dataset.tone = tone || '';
+  };
+  const highlightCopy = () => {
+    copy.classList.remove('btn-secondary');
+    copy.classList.add('btn-primary');
+  };
+  const stop = () => clearInterval(state.timer);
+  send.textContent = d.reportSend;
+  send.disabled = false;
+  const cooldown = () => {
+    let left = Math.ceil(_reportCooldownMs / 1000);
+    const tick = () => {
+      if (left <= 0) {
+        stop();
+        send.textContent = d.reportSend;
+        send.disabled = false;
+        return;
+      }
+      send.textContent = `${d.reportSend} (${left}s)`;
+      left--;
+    };
+    tick();
+    state.timer = setInterval(tick, 1000);
+  };
+  const click = async () => {
+    if (state.sent || state.busy || state.attempts >= REPORT_MAX_ATTEMPTS) return;
+    state.busy = true;
+    state.attempts++;
+    send.disabled = true;
+    say(d.reportSending);
+    let result;
+    try {
+      result = await window.electronAPI.sendErrorReport(payload);
+    } catch (_error) {
+      result = { success: false, error: 'unavailable' };
+    }
+    state.busy = false;
+    if (result?.success) {
+      state.sent = true;
+      say(d.reportSent, 'ok');
+      return;
+    }
+    highlightCopy();
+    if (result?.error === 'rate-limited') {
+      state.attempts = REPORT_MAX_ATTEMPTS; // the server said no for today: do not try again
+      say(d.reportLimitToday, 'error');
+      return;
+    }
+    say(d.reportUnavailable, 'error');
+    if (state.attempts < REPORT_MAX_ATTEMPTS) cooldown();
+  };
+  return { click, stop, state };
+}
+
 async function openReportSheet(file, { diagnosticsOnly = false } = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   const sheet = document.getElementById('reportSheet');
@@ -734,20 +798,19 @@ async function openReportSheet(file, { diagnosticsOnly = false } = {}) {
   issue.textContent = d.reportIssue;
   issue.onclick = () => window.electronAPI.openExternal(report.issueUrl);
   const send = document.getElementById('reportSend');
-  send.textContent = d.reportSend;
-  send.disabled = false;
-  send.onclick = async () => {
-    send.disabled = true;
-    const result = await window.electronAPI.sendErrorReport(report.payload);
-    showToast(
-      result?.success ? d.reportSent : result?.error === 'rate-limited' ? d.reportRateLimited : d.reportSendFailed,
-      result?.success ? undefined : { tone: 'error' }
-    );
-    send.disabled = !!result?.success;
-  };
+  const status = document.getElementById('reportStatus');
+  status.textContent = '';
+  status.dataset.tone = '';
+  copy.classList.remove('btn-primary');
+  copy.classList.add('btn-secondary');
+  const sender = createReportSender({ send, copy, status, d, payload: report.payload });
+  send.onclick = sender.click;
   const close = document.getElementById('reportClose');
   close.textContent = d.reportClose;
-  close.onclick = () => _closeSheet(false);
+  close.onclick = () => {
+    sender.stop();
+    _closeSheet(false);
+  };
   return new Promise((resolve) => {
     _showSheet(sheet, resolve);
     close.focus();

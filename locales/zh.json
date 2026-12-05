@@ -625,5 +625,8 @@
   "sbGpuOn": "正在使用 GPU 加速",
   "sbEngineVulkan": "正在使用 Vulkan",
   "sbEngineCpu": "正在使用 CPU",
-  "sbGpuOpenTitle": "打开设备设置"
+  "sbGpuOpenTitle": "打开设备设置",
+  "reportSending": "正在发送…",
+  "reportUnavailable": "现在无法发送。请复制后以 GitHub Issue 提交。",
+  "reportLimitToday": "今天不能再发送了。请复制后以 GitHub Issue 提交。"
 }

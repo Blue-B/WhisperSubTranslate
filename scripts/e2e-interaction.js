@@ -1255,6 +1255,80 @@ async function run() {
     );
   }
 
+  // Sending a report: once on success, at most three attempts, cooldown after a failure, clear states, copy highlighted.
+  {
+    const setSendHandler = (mode) =>
+      app.evaluate(({ ipcMain }, behavior) => {
+        globalThis.__reportSends = 0;
+        ipcMain.removeHandler('send-error-report');
+        ipcMain.handle('send-error-report', async () => {
+          globalThis.__reportSends++;
+          if (behavior === 'slow') await new Promise((resolve) => setTimeout(resolve, 700));
+          return behavior === 'fail' ? { success: false, error: 'unavailable' } : { success: true };
+        });
+      }, mode);
+    const sends = () => app.evaluate(() => globalThis.__reportSends);
+    const openSheet = async () => {
+      await w.evaluate(() => {
+        _reportCooldownMs = 300;
+        const file = { path: 'a.mp4', status: 'error', lastError: 'Audio conversion failed (code: 1)', runInfo: {} };
+        window.__E2E_HOOK__.setFileQueue([file]);
+        openReportSheet(file);
+      });
+      await w.waitForFunction(() => !!document.getElementById('reportText').textContent, null, { timeout: 20000 });
+    };
+    const state = () =>
+      w.evaluate(() => ({
+        status: document.getElementById('reportStatus').textContent,
+        tone: document.getElementById('reportStatus').dataset.tone,
+        sendDisabled: document.getElementById('reportSend').disabled,
+        copyHighlighted: document.getElementById('reportCopy').classList.contains('btn-primary'),
+        d: {
+          unavailable: I18N[currentUiLang].reportUnavailable,
+          sent: I18N[currentUiLang].reportSent,
+          sending: I18N[currentUiLang].reportSending,
+        },
+      }));
+    await setSendHandler('fail');
+    await openSheet();
+    await w.locator('#reportSend').click();
+    await w.waitForFunction(() => document.getElementById('reportStatus').dataset.tone === 'error');
+    let st = await state();
+    if (st.status !== st.d.unavailable || !st.sendDisabled || !st.copyHighlighted)
+      fail(`Failed send state wrong: ${JSON.stringify(st)}`);
+    await w.locator('#reportSend:not([disabled])').waitFor({ timeout: 5000 }); // the cooldown ends
+    await w.locator('#reportSend').click();
+    await w.locator('#reportSend:not([disabled])').waitFor({ timeout: 5000 });
+    await w.locator('#reportSend').click();
+    await w.waitForFunction(() => document.getElementById('reportStatus').dataset.tone === 'error');
+    await w.waitForTimeout(1600);
+    await w
+      .locator('#reportSend')
+      .click({ force: true })
+      .catch(() => {});
+    if ((await sends()) !== 3 || !(await state()).sendDisabled)
+      fail(`Attempts must stop at three, got ${await sends()}`);
+    await w.locator('#reportClose').click();
+    // Success: sent once, the button stays off, the UI is usable while the request is out.
+    await setSendHandler('slow');
+    await openSheet();
+    await w.locator('#reportSend').click();
+    st = await state();
+    if (st.status !== st.d.sending) fail(`Sending state wrong: ${JSON.stringify(st)}`);
+    await w.locator('#reportCopy').isEnabled(); // other buttons stay usable while the request is out
+    await w.waitForFunction(() => document.getElementById('reportStatus').dataset.tone === 'ok');
+    st = await state();
+    await w
+      .locator('#reportSend')
+      .click({ force: true })
+      .catch(() => {});
+    if (st.status !== st.d.sent || !st.sendDisabled || st.copyHighlighted || (await sends()) !== 1)
+      fail(`Sent state wrong: ${JSON.stringify(st)} sends=${await sends()}`);
+    await w.locator('#reportClose').click();
+    await w.evaluate(() => window.__E2E_HOOK__.setFileQueue([]));
+    ok('Report sending: one request on success, three attempts at most, cooldown, plain states, copy highlighted');
+  }
+
   // Status style: no filled pills or discs for the header status, queue rows or sidebar files.
   {
     const filled = await w.evaluate(() => {

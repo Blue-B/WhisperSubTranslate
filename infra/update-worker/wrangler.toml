@@ -11,3 +11,7 @@ binding = "DB"
 database_name = "wst-usage"
 database_id = "acf7c465-2f0e-4755-acd1-d8101e0cf7de"
 migrations_dir = "migrations"
+
+# Daily cleanup: reports older than 90 days and old per-IP ping counters.
+[triggers]
+crons = ["23 3 * * *"]

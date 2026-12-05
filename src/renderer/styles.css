@@ -4971,3 +4971,16 @@ button.wiz-row:hover {
   vertical-align: -2px;
   color: var(--text-2);
 }
+
+.report-status {
+  min-height: 20px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.report-status[data-tone='error'] {
+  color: var(--accent-text);
+}
+.report-status[data-tone='ok'] {
+  color: var(--text);
+}
