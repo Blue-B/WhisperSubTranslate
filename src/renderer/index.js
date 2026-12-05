@@ -4,6 +4,11 @@ console.log('[Renderer] renderer modules v1.5.1 loaded');
 
 async function initApp() {
   try {
+    initShell();
+  } catch (error) {
+    console.error('[Init] Failed to initialize the app shell:', error.message);
+  }
+  try {
     await ensureHistoryLoaded();
   } catch (error) {
     console.error('[Init] Failed to load history file:', error.message);
@@ -40,15 +45,9 @@ async function initApp() {
     console.error('[Init] Failed to update queue display:', error.message);
   }
   try {
-    initCustomSelects();
-    syncCustomSelects();
+    initSettingsView();
   } catch (error) {
-    console.error('[Init] Failed to initialize custom selects:', error.message);
-  }
-  try {
-    initSettingsModal();
-  } catch (error) {
-    console.error('[Init] Failed to initialize settings modal:', error.message);
+    console.error('[Init] Failed to initialize settings view:', error.message);
   }
   try {
     updateTranslationEngineOptions();
@@ -80,64 +79,37 @@ async function initApp() {
   } catch (error) {
     console.error('[Init] Failed to initialize version badge:', error.message);
   }
-}
-
-function initNavigation() {
-  const setView = (view) => {
-    const container = document.querySelector('.main-container');
-    if (!container) return;
-    if (view === 'workspace') container.removeAttribute('data-view');
-    else {
-      container.setAttribute('data-view', view);
-      if (view === 'history') renderHistory();
-      if (view === 'models') renderModels();
-    }
-    document.querySelectorAll('.rail-btn[data-view]').forEach((button) => {
-      button.classList.toggle('active', button.dataset.view === view);
-    });
-  };
-  window.setView = setView;
-
-  document.querySelectorAll('.rail-btn[data-view]').forEach((button) => {
-    button.addEventListener('click', () => setView(button.dataset.view));
-  });
-  document.addEventListener('keydown', (event) => {
-    const tag = (event.target && event.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (document.getElementById('settingsModal')?.classList.contains('active')) return;
-    if (event.key === '1') setView('workspace');
-    else if (event.key === '2') setView('history');
-    else if (event.key === '3') setView('models');
-    else if (event.key === ',') showSettingsModal();
-  });
+  try {
+    renderRecent();
+    await maybeShowFirstRun();
+  } catch (error) {
+    console.error('[Init] Failed to show the first-run sheet:', error.message);
+  }
 }
 
 function initDragHighlight() {
-  const dropZone = document.getElementById('dropZone');
-  if (!dropZone) return;
+  const zone = document.getElementById('composeView');
+  if (!zone) return;
+  const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes('Files');
   let dragCounter = 0;
-  dropZone.addEventListener('dragenter', (event) => {
-    if (draggedItem) return;
+  zone.addEventListener('dragenter', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
     event.preventDefault();
     dragCounter++;
-    dropZone.classList.add('drag-active');
+    zone.classList.add('drag-active');
   });
-  dropZone.addEventListener('dragleave', (event) => {
-    if (draggedItem) return;
-    event.preventDefault();
-    dragCounter--;
-    if (dragCounter === 0) dropZone.classList.remove('drag-active');
+  zone.addEventListener('dragleave', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
+    dragCounter = Math.max(0, dragCounter - 1);
+    if (dragCounter === 0) zone.classList.remove('drag-active');
   });
-  dropZone.addEventListener('dragover', (event) => {
-    if (draggedItem) return;
+  zone.addEventListener('dragover', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
     event.preventDefault();
   });
-  dropZone.addEventListener('drop', (event) => {
-    if (draggedItem) return;
-    event.preventDefault();
+  zone.addEventListener('drop', () => {
     dragCounter = 0;
-    dropZone.classList.remove('drag-active');
+    zone.classList.remove('drag-active');
   });
 }
 
@@ -176,30 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  const dropZone = document.getElementById('dropZone');
+  const dropZone = document.getElementById('composeView');
+  const clickZone = document.getElementById('dropZone');
   const runBtn = document.getElementById('runBtn');
   const selectFileBtn = document.getElementById('selectFileBtn');
 
-  // drag & drop events (드래그앤드롭 이벤트)
-  if (!dropZone) {
+  // drag & drop events (드래그앤드롭 이벤트): the whole file list area accepts files
+  if (!dropZone || !clickZone) {
     console.error('dropZone element not found');
     return;
   }
-
-  dropZone.ondragover = (e) => {
-    // 대기열 아이템 드래그 중이면 무시
-    if (draggedItem) return;
-    e.preventDefault();
-    dropZone.classList.add('dragover');
-  };
-
-  dropZone.ondragleave = (e) => {
-    if (draggedItem) return;
-    // Only remove class when leaving the dropzone itself, not child elements
-    if (e.relatedTarget && dropZone.contains(e.relatedTarget)) return;
-    e.preventDefault();
-    dropZone.classList.remove('dragover');
-  };
 
   dropZone.ondrop = (e) => {
     // 대기열 아이템 드래그 중이면 무시
@@ -208,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     e.preventDefault();
-    dropZone.classList.remove('dragover');
+    dropZone.classList.remove('drag-active');
 
     console.log('Drop event triggered');
 
@@ -305,8 +263,31 @@ document.addEventListener('DOMContentLoaded', () => {
           ? device.replace('cuda:', 'GPU ').replace('cuda', 'GPU')
           : 'CPU';
 
+    // Each file keeps the settings it ran with, for the "This file" panel.
+    const names = lang.langNames || {};
+    const methodNow = document.getElementById('translationSelect').value;
+    fileQueue.forEach((f) => {
+      if (f.status !== 'pending') return;
+      f.live = null;
+      f.runInfo = {
+        method: methodNow,
+        targets: getSelectedTargetLangs(),
+        spoken: language === 'auto' ? lang.langAutoShort || lang.langAuto : names[language] || language,
+        speech: _speechSummary(),
+        device: _deviceSummary(),
+      };
+    });
+    if (typeof showRunView === 'function') showRunView();
     addOutput(`\n${lang.processingStart(fileQueue.length)}\n`);
     addOutput(`${lang.processingInfo(model, langDisplay, deviceDisplay)}\n\n`);
+    // While the NVIDIA pack is still being fetched the job runs on Vulkan/CPU: tell the user in the log.
+    if (
+      device !== 'cpu' &&
+      _cudaPackStatus?.enabled &&
+      ['downloading', 'extracting', 'verifying', 'activating', 'paused', 'waiting'].includes(_cudaPackStatus.state)
+    ) {
+      addOutput(`${lang.gpuStillDownloadingLog}\n`);
+    }
 
     await continueProcessing();
   }
@@ -327,10 +308,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 드롭존 전체 클릭도 파일 선택을 연다 (안내 문구는 "드래그 또는 클릭"이라
   // 클릭 동작이 없으면 안내와 불일치한다). 버튼 클릭이 이벤트 버블로 중복
   // 다이얼로그를 열지 않게 버튼에서는 stopPropagation 한다.
-  dropZone.onclick = (e) => {
+  clickZone.onclick = (e) => {
     if (isProcessing) return;
     if (e.target.closest('#selectFileBtn')) return; // 버튼은 자기 핸들러에 맡긴다
-    if (e.target.closest('.drop-mascot-frame')) return;
     selectFile();
   };
   selectFileBtn.addEventListener('click', (e) => e.stopPropagation());
@@ -340,7 +320,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('clearQueueBtn').onclick = clearQueue;
   const clearCompletedBtn = document.getElementById('clearCompletedBtn');
   if (clearCompletedBtn) clearCompletedBtn.onclick = clearCompletedFromQueue;
-  document.getElementById('openFolderBtn').onclick = openOutputFolder;
+  document.getElementById('openFolderBtn').onclick = () => {
+    const file = fileQueue[selectedRunIndex];
+    const target = _outputEntries(file)[0] || file?.outputPath || file?.path;
+    if (target) openFileLocation(target);
+  };
 
   // Event delegation for queue list — replaces all inline onclick handlers
   const queueListEl = document.getElementById('queueList');

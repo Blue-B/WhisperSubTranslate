@@ -6,10 +6,22 @@ function updateProgress(progress, text) {
   const progressTitle = document.getElementById('progressTitle');
 
   // Keep visible during processing; update width only on numeric (항상 표시 유지, 숫자일 때만 폭 업데이트)
-  progressContainer.style.display = 'block';
+  progressContainer.style.display = '';
   if (typeof progress === 'number' && !isNaN(progress)) {
     lastProgress = Math.max(0, Math.min(100, progress));
-    progressFill.style.width = lastProgress + '%';
+  }
+  // A running model download takes over the bar: "Downloading speech model 46% · 1.6 GB".
+  if (_downloadPhase) {
+    progressFill.style.width = _downloadPhase.percent + '%';
+    if (progressPercent) progressPercent.textContent = `${Math.round(_downloadPhase.percent)}%`;
+    progressText.textContent = _downloadPhase.text;
+    return;
+  }
+  progressFill.style.width = lastProgress + '%';
+  const current = fileQueue[currentProcessingIndex];
+  if (current && (current.status === 'processing' || current.status === 'translating')) {
+    current.progress = Math.round(lastProgress);
+    if (typeof renderSidebarLists === 'function') renderSidebarLists();
   }
   // 진행률 퍼센트와 텍스트를 함께 표시 (예: "25% - 번역 중...")
   const pctStr = `${Math.round(lastProgress)}%`;
@@ -61,10 +73,31 @@ function updateProgress(progress, text) {
   }
 
   if (text && text.trim()) {
-    progressText.textContent = `${pctStr} - ${text}`;
+    progressText.textContent = `${pctStr} · ${text}`;
   } else {
     progressText.textContent = pctStr;
   }
+}
+
+// A model download inside the job (speech model before extraction, translation model before translating).
+function setDownloadPhase(file, percent, text) {
+  _downloadPhase = { percent: Math.max(0, Math.min(100, percent)), text };
+  if (file) {
+    file.dlText = text;
+    file.dlPercent = _downloadPhase.percent;
+  }
+  updateProgress(lastProgress, targetText);
+  if (typeof updateQueueDisplay === 'function') updateQueueDisplay();
+}
+
+function clearDownloadPhase(file) {
+  _downloadPhase = null;
+  if (file) {
+    delete file.dlText;
+    delete file.dlPercent;
+  }
+  updateProgress(lastProgress, targetText);
+  if (typeof updateQueueDisplay === 'function') updateQueueDisplay();
 }
 
 function startProgressAnimation() {
@@ -176,6 +209,7 @@ if (window?.electronAPI) {
       // 중지 이후 들어온 진행 이벤트는 UI에 반영하지 않음 (파일 남아있는 청크 완료 수준)
       if (shouldStop && (data?.stage === 'translating' || data?.stage === 'starting')) return;
 
+      if (typeof liveDocTranslationProgress === 'function') liveDocTranslationProgress(data);
       // 메시지를 I18N으로 생성
       let msg = '';
       if (data?.stage === 'starting') {
@@ -345,6 +379,26 @@ if (window?.electronAPI) {
           }
         }, 2000);
       }
+    });
+  }
+  // The local translation model downloads inside the translate call: show it on the bar and the file row
+  // instead of a frozen 50%.
+  if (typeof window.electronAPI.onLocalModelProgress === 'function') {
+    window.electronAPI.onLocalModelProgress((progress) => {
+      const file = fileQueue[currentProcessingIndex];
+      if (!file || file.status !== 'translating' || !progress) return;
+      const raw =
+        progress.percent != null ? progress.percent : (progress.progress || 0) * (progress.progress <= 1 ? 100 : 1);
+      const percent = Math.max(0, Math.min(100, Math.round(raw)));
+      if (percent >= 100) {
+        if (file.dlText) addOutput(`${I18N[currentUiLang].dlDone(progress.modelId)}\n`);
+        clearDownloadPhase(file);
+        return;
+      }
+      const entry = MODEL_CATALOG.find((m) => m.hyId === progress.modelId);
+      if (!file.dlText)
+        addOutput(`${I18N[currentUiLang].downloadingModel}: ${progress.modelId}${entry ? ` (${entry.size})` : ''}\n`);
+      setDownloadPhase(file, percent, I18N[currentUiLang].dlTranslationModel(percent, entry?.size || ''));
     });
   }
   // 추출 실시간 진행률(whisper -pp). main process가 stderr의 progress=N%를 파싱해 0~100으로 보냄.

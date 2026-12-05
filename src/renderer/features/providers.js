@@ -96,7 +96,7 @@ function closeAllCombos() {
   document.querySelectorAll('.combo-menu:not([hidden])').forEach((menu) => {
     menu.hidden = true;
   });
-  document.querySelectorAll('.modal-body.combo-open').forEach((body) => body.classList.remove('combo-open'));
+  document.querySelectorAll('.settings-scroll.combo-open').forEach((body) => body.classList.remove('combo-open'));
 }
 
 // 드롭다운을 열 때 최신 모델 목록을 자동으로 불러온다.
@@ -122,7 +122,7 @@ function positionComboMenu(menu) {
     menu.style.bottom = 'auto';
     menu.style.maxHeight = Math.max(80, Math.min(220, spaceBelow - 8)) + 'px';
   }
-  menu.closest('.modal-body')?.classList.add('combo-open');
+  menu.closest('.settings-scroll')?.classList.add('combo-open');
   menu.hidden = false;
 }
 
@@ -215,7 +215,7 @@ function initCombo(input) {
 
 // Electron/WSLg에서 마우스 휠이 모달 본문 스크롤로 전달되지 않는 경우가 있어
 // 수동으로 scrollTop을 조정하는 폴백을 단다. 스크롤바 드래그는 기존대로 동작한다.
-document.querySelectorAll('.modal-body').forEach((body) => {
+document.querySelectorAll('.settings-scroll').forEach((body) => {
   body.addEventListener(
     'wheel',
     (event) => {

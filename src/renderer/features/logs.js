@@ -196,7 +196,11 @@ function addOutput(text) {
     .split('\n')
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-  for (const line of lines) _appendLogLine(output, line);
+  for (const line of lines) {
+    _appendLogLine(output, line);
+    // Decoded segments also feed the live subtitle document of the processing view.
+    if (typeof liveDocPushTranscript === 'function' && _TRANSCRIPT_LINE_RE.test(line)) liveDocPushTranscript(line);
+  }
   // Prune to last 500 lines to keep DOM light during long batches.
   // Browser scroll anchoring keeps a scrolled-up view on the same lines when lines above it are removed.
   while (output.childNodes.length > 500) output.removeChild(output.firstChild);

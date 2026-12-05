@@ -16,6 +16,7 @@ function applyTranslationResult(file, result) {
         : 'completed';
   file.progress = file.status === 'completed' || file.partial ? 100 : 0;
   saveFileToHistory(file, result.error || result.errorMessage);
+  if (typeof liveDocTranslationDone === 'function' && file.status !== 'stopped') liveDocTranslationDone(file, result);
 }
 
 // transcript: the extraction result for a video run ({ srtPath, language }); absent for an SRT input.
@@ -151,22 +152,30 @@ async function continueProcessing() {
   // 화자 '-' 설정도 시작 시점 값을 추출과 번역에 똑같이 쓴다(도중에 토글을 바꿔도 한 작업 안에서는 일관).
   const speakerDashesAtStart = localStorage.getItem('speakerDashes') === 'true';
 
-  // A local model that is not installed downloads when translation starts: warn first if this PC is below its
-  // recommended memory, once per model and session.
+  // A local model that is not installed downloads when translation starts: say so first (one-time download, its
+  // size, and a warning when this PC is below the recommended memory), once per model and session.
   if (methodAtStart === 'local' && window.electronAPI?.localModelFit) {
     const localId = (file.retryTranslation && file.translationOptions?.localModelId) || getSelectedLocalModelId();
     if (!_localFitAccepted.has(localId)) {
       const fitEpoch = _processingEpoch;
       const status = await window.electronAPI.localModelStatus(localId).catch(() => null);
       if (fitEpoch !== _processingEpoch) return;
-      const warning = status && !status.installed ? await localModelFitWarning(localId) : '';
+      const missing = status && !status.installed;
+      const warning = missing ? await localModelFitWarning(localId) : '';
       if (fitEpoch !== _processingEpoch) return;
-      if (warning && !confirm(`${warning}\n\n${I18N[currentUiLang].confirmDownloadModel || 'Start download?'}`)) {
-        isProcessing = false;
-        currentProcessingIndex = -1;
-        updateQueueDisplay();
-        updateUIMode();
-        return;
+      if (missing) {
+        const entry = MODEL_CATALOG.find((m) => m.hyId === localId);
+        const label = (entry && ((I18N[currentUiLang].modelNames || {})[entry.id] || entry.name)) || localId;
+        const accepted = await askModelDownload(label, entry?.size || `${status.sizeMB} MB`, warning);
+        if (fitEpoch !== _processingEpoch) return;
+        if (!accepted) {
+          addOutput(`${I18N[currentUiLang].modelDownloadDeclined(label)}\n`);
+          isProcessing = false;
+          currentProcessingIndex = -1;
+          updateQueueDisplay();
+          updateUIMode();
+          return;
+        }
       }
       _localFitAccepted.add(localId);
     }
@@ -181,7 +190,7 @@ async function continueProcessing() {
       file.status = 'skipped';
       updateQueueDisplay();
       const d = I18N[currentUiLang] || I18N.ko;
-      addOutput(`⏭️ ${d.srtSkippedNoTranslation || 'SRT file skipped (no translation settings)'}: ${fileName}\n`);
+      addOutput(`${d.srtSkippedNoTranslation || 'SRT file skipped (no translation settings)'}: ${fileName}\n`);
       // 다음 파일 처리 계속
       setTimeout(() => continueProcessing(), 100);
       return;
@@ -204,6 +213,7 @@ async function continueProcessing() {
     // 프로그래스바 초기화
     resetProgress('prepare');
     addOutput(`\n${I18N[currentUiLang].processingFile(i + 1, fileQueue.length, fileName)}\n`);
+    if (typeof liveDocLoadSource === 'function') liveDocLoadSource(file);
 
     const srtDirectMsg = {
       ko: 'SRT 파일 직접 번역 모드',
@@ -302,9 +312,19 @@ async function continueProcessing() {
     } catch (_e) {}
   }
   if (!availableModels[availabilityKey]) {
-    const modelSelect = document.getElementById('modelSelect');
-    const modelLabel = modelSelect?.selectedOptions?.[0]?.textContent?.trim() || model;
-    if (!confirm(`${modelLabel}\n\n${I18N[currentUiLang].confirmDownloadModel || 'Start download?'}`)) {
+    const entry = MODEL_CATALOG.find(
+      (m) => m.whisperKey === model || (m.syncEngine && availabilityKey === 'large-v2-sync')
+    );
+    const label =
+      (entry && ((I18N[currentUiLang].modelNames || {})[entry.id] || entry.name)) ||
+      document.getElementById('modelSelect')?.selectedOptions?.[0]?.textContent?.trim() ||
+      model;
+    const size = entry?.size || '';
+    const confirmEpoch = _processingEpoch;
+    const accepted = await askModelDownload(label, size);
+    if (confirmEpoch !== _processingEpoch) return;
+    if (!accepted) {
+      addOutput(`${I18N[currentUiLang].modelDownloadDeclined(label)}\n`);
       isProcessing = false;
       currentProcessingIndex = -1;
       updateQueueDisplay();
@@ -335,8 +355,27 @@ async function continueProcessing() {
     // 싱크 엔진(large-v2-sync / large-v2-sync-lite)은 GGML 다운로드 대상이 아니다. 엔진+모델은
     // 추출 시점에 main process가 자동으로 받고 진행률을 로그에 표시하므로 여기서 선다운로드하지 않는다.
     if (model !== 'large-v2-sync' && model !== 'large-v2-sync-lite' && !availableModels[model]) {
-      addOutput(`${I18N[currentUiLang].downloadingModel}: ${model}\n`);
-      const dlResult = await window.electronAPI.downloadModel(model);
+      const dlEntry = MODEL_CATALOG.find((m) => m.whisperKey === model);
+      const dlSize = dlEntry?.size || '';
+      const dlD = I18N[currentUiLang];
+      addOutput(`${dlD.downloadingModel}: ${model}${dlSize ? ` (${dlSize})` : ''}\n`);
+      setDownloadPhase(file, 0, dlD.dlSpeechModel(0, dlSize));
+      const stopListening = window.electronAPI.onWhisperModelProgress?.(({ modelName, percent, stage }) => {
+        if (modelName !== model) return;
+        setDownloadPhase(
+          file,
+          percent,
+          (stage && dlD.downloadStage[stage]) || dlD.dlSpeechModel(Math.round(percent), dlSize)
+        );
+      });
+      let dlResult;
+      try {
+        dlResult = await window.electronAPI.downloadModel(model);
+      } finally {
+        if (typeof stopListening === 'function') stopListening();
+        clearDownloadPhase(file);
+      }
+      if (dlResult?.success) addOutput(`${dlD.dlDone(model)}\n`);
       // 다운로드 취소/실패 시 모델을 설치된 것으로 표시하지 않는다 (F1).
       // 취소(cancelled)면 사용자가 중지한 것이므로 이 파일은 멈추고 배치를 종료한다.
       if (!dlResult || !dlResult.success) {
@@ -477,6 +516,9 @@ async function continueProcessing() {
       return;
     } else {
       addOutput(`${I18N[currentUiLang].extractionComplete(i + 1, fileQueue.length, fileName)}\n`);
+      if (typeof liveDocExtractionDone === 'function') {
+        liveDocExtractionDone(file, result.srtFile || result.results?.[0]?.srtPath);
+      }
 
       // 번역 처리
       const translationMethod = methodAtStart;

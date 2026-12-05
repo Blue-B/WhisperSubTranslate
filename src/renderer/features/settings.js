@@ -55,6 +55,7 @@ function renderCudaPackStatus(lang = currentUiLang) {
   const box = document.getElementById('cudaPackStatus');
   if (!box) return;
   const status = _cudaPackStatus;
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
   const shown = !!status?.enabled && !['inactive', 'missing', 'active'].includes(status.state);
   box.style.display = shown ? '' : 'none';
   if (!shown) return;
@@ -73,8 +74,16 @@ function renderCudaPackStatus(lang = currentUiLang) {
 // 상태가 바뀔 때마다 호출. 가속 팩이 활성화되면 장치 안내(CUDA/Vulkan)를 다시 읽는다.
 function applyCudaPackStatus(status) {
   const wasActive = _cudaPackStatus?.state === 'active';
+  const previous = _cudaPackStatus?.state;
   _cudaPackStatus = status;
+  // The pack finished while the app was running: say so, so the user knows the next jobs use CUDA.
+  if (status?.state === 'active' && ['downloading', 'extracting', 'verifying', 'activating'].includes(previous)) {
+    const l = I18N[currentUiLang] || I18N.ko;
+    showToast(l.gpuReadyToast);
+    addOutput(`${l.gpuReadyLog}\n`);
+  }
   renderCudaPackStatus();
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
   if (status?.state === 'active' && !wasActive) checkGpuCompatibility();
 }
 
@@ -172,6 +181,7 @@ async function checkGpuCompatibility() {
     syncUnsupported: info.syncUnsupported || [],
   };
   updateSyncModelUI();
+  if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
   const deviceStatus = document.getElementById('deviceStatus');
   if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
 
@@ -261,32 +271,12 @@ function updateLangSummary() {
   }
 }
 
-// 떠오르는 패널 열기/닫기 (position:fixed, 트리거 기준 좌표). 카드 overflow:hidden 탈출.
-function _positionLangPanel() {
-  const trigger = document.getElementById('langMsTrigger');
-  const panel = document.getElementById('targetLanguageList');
-  if (!trigger || !panel) return;
-  const r = trigger.getBoundingClientRect();
-  panel.style.left = r.left + 'px';
-  panel.style.top = r.bottom + 4 + 'px';
-  panel.style.minWidth = Math.max(r.width, 240) + 'px';
-  // 화면 아래로 넘치면 위로 띄움
-  const ph = panel.offsetHeight || 320;
-  if (r.bottom + 4 + ph > window.innerHeight - 8) {
-    panel.style.top = Math.max(8, r.top - 4 - ph) + 'px';
-  }
-}
+// 번역 대상 언어 목록은 인스펙터 안에서 펼쳐지는 인라인 목록이다.
 function openLangPanel() {
   const panel = document.getElementById('targetLanguageList');
   const trigger = document.getElementById('langMsTrigger');
   if (!panel || !trigger) return;
-  // 다른 오버레이(커스텀 셀렉트 드롭다운)가 떠 있으면 함께 떠 있지 않게 닫는다.
-  document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-    if (typeof w.close === 'function') w.close();
-    else w.classList.remove('open');
-  });
   panel.hidden = false;
-  _positionLangPanel();
   trigger.setAttribute('aria-expanded', 'true');
 }
 function closeLangPanel() {
@@ -299,7 +289,7 @@ function isLangPanelOpen() {
   const panel = document.getElementById('targetLanguageList');
   return panel && !panel.hidden;
 }
-// 트리거/외부클릭/ESC/스크롤 배선 (1회만)
+// 트리거 배선 (1회만)
 let _langPanelWired = false;
 function initLangMultiSelect() {
   if (_langPanelWired) return;
@@ -307,21 +297,10 @@ function initLangMultiSelect() {
   const panel = document.getElementById('targetLanguageList');
   if (!trigger || !panel) return;
   _langPanelWired = true;
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
+  trigger.addEventListener('click', () => {
     if (isLangPanelOpen()) closeLangPanel();
     else openLangPanel();
   });
-  panel.addEventListener('click', (e) => e.stopPropagation());
-  document.addEventListener('click', () => {
-    if (isLangPanelOpen()) closeLangPanel();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isLangPanelOpen()) closeLangPanel();
-  });
-  // 스크롤/리사이즈 시 위치가 어긋나므로 닫는다(가장 견고)
-  window.addEventListener('resize', () => closeLangPanel());
-  document.addEventListener('scroll', () => closeLangPanel(), true);
 }
 
 function updateProgressInitial(lang) {
@@ -363,10 +342,10 @@ function applyI18n(lang) {
   setText('titleText', d.titleText);
   setText('dropTitle', d.dropTitle);
   setText('dropHint1', d.dropHint1);
+  setText('selectFileLabel', d.selectFileBtn);
   // dropHint2는 이제 포멧 chip 행이고 도는 textContent로 덮어쓰면 안됨 — 스킵
-  setText('queueTitle', d.queueTitle);
   setText('clearQueueBtn', d.clearQueueBtn);
-  setText('openFolderBtn', d.openFolderBtn);
+  setText('openFolderLabel', d.openFolderBtn);
   setText('labelModel', d.labelModel);
   setText('labelLanguage', d.labelLanguage);
   const langInfo = document.getElementById('langStatusInfo');
@@ -374,8 +353,6 @@ function applyI18n(lang) {
   setText('labelDevice', d.labelDevice);
   setText('labelTranslation', d.labelTranslation);
   setText('labelLocalModel', d.labelLocalModel);
-  setText('runBtn', d.runBtn);
-  setText('selectFileBtn', d.selectFileBtn);
   setText('stopBtnText', d.stopBtn);
   setText('logTitle', d.logTitle);
 
@@ -384,23 +361,10 @@ function applyI18n(lang) {
   if (d.historySubtitleText) setText('historySubtitle', d.historySubtitleText);
   if (d.modelsTitleText) setText('modelsTitle', d.modelsTitleText);
   if (d.modelsSubtitleText) setText('modelsSubtitle', d.modelsSubtitleText);
-  if (d.refreshBtnText) {
-    const rb = document.getElementById('refreshModelsBtn');
-    if (rb) rb.textContent = d.refreshBtnText;
-  }
-
-  // Sidebar (rail) tooltips
-  const rail = (sel, txt) => {
-    const el = document.querySelector(sel);
-    if (el && txt) el.title = txt;
-  };
-  rail('.rail-btn[data-view="workspace"]', d.railWorkspaceTitle);
-  rail('.rail-btn[data-view="history"]', d.railHistoryTitle);
-  rail('.rail-btn[data-view="models"]', d.railModelsTitle);
-  rail('#railSettingsBtn', d.railSettingsTitle);
 
   // Refresh dynamic views if currently open
   const currentView = document.querySelector('.main-container')?.getAttribute('data-view');
+  document.documentElement.setAttribute('lang', currentUiLang);
   if (currentView === 'history' && typeof renderHistory === 'function') {
     try {
       renderHistory();
@@ -420,26 +384,9 @@ function applyI18n(lang) {
     tnote.textContent = tnote.dataset.methodOverride ? d.engineSupportNote?.[method] || '' : d.targetLangNote;
   }
 
-  // Progress step labels (i18n)
-  if (d.stepExtract) setText('stepLabelExtract', d.stepExtract);
-  if (d.stepTranslate) setText('stepLabelTranslate', d.stepTranslate);
-  if (d.stepDone) setText('stepLabelDone', d.stepDone);
-
-  // Empty queue state
-  if (d.emptyQueueTitle) setText('emptyQueueTitle', d.emptyQueueTitle);
-  if (d.emptyQueueHint) {
-    const hint = document.getElementById('emptyQueueHint');
-    if (hint) setSafeHtml(hint, d.emptyQueueHint.replace(/\n/g, '<br>'));
-  }
-
   // 설정 모달 i18n
   setText('settingsModalTitle', d.settingsModalTitle);
-  const soundSection = document.getElementById('soundSectionTitle');
-  if (soundSection)
-    setSafeHtml(
-      soundSection,
-      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> ${d.soundSectionTitle}`
-    );
+  setText('soundSectionTitle', d.soundSectionTitle);
   setText('soundEnabledLabel', d.soundEnabled);
   setText('soundVolumeLabelModal', d.soundVolume);
   setText('soundTestLabelModal', d.soundTest);
@@ -447,12 +394,7 @@ function applyI18n(lang) {
   setText('historySectionTitleText', d.historySectionTitle || d.historyTitleText || '히스토리');
   setText('historyEnabledLabel', d.historyEnabledLabel || '작업 이력 기록');
   if (d.historyToggleHint) setText('historyHint', d.historyToggleHint);
-  const apiSection = document.getElementById('apiSectionTitle');
-  if (apiSection)
-    setSafeHtml(
-      apiSection,
-      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg> ${d.apiSectionTitle}`
-    );
+  setText('apiSectionTitle', d.apiSectionTitle);
   setText('labelDeeplKey', d.labelDeeplKey);
   setText('labelOpenaiKey', d.labelOpenaiKey);
   setText('labelGeminiKey', d.labelGeminiKey);
@@ -520,6 +462,7 @@ function applyI18n(lang) {
   updateModelSelect();
   updateQueueDisplay(); // 언어 변경 시 큐 표시도 즉시 업데이트
   updateUIMode(); // 언어 변경 시 혼합 파일 경고도 즉시 업데이트
+  if (typeof onLanguageApplied === 'function') onLanguageApplied();
 
   // 업데이트 배너 언어도 업데이트 (배너가 표시 중일 때)
   if (typeof updateBannerLanguage === 'function') {
@@ -625,12 +568,12 @@ function updateModelSelect() {
   let hasNeedDownload = false;
 
   const needTag = I18N[currentUiLang].modelOptionNeedDownload || '↓ Install needed';
-  const readyTag = I18N[currentUiLang].modelOptionReady || '✓';
+  const readyTag = I18N[currentUiLang].modelOptionReady || '';
   models.forEach((model) => {
     const option = document.createElement('option');
     option.value = model.id;
     if (availableModels[model.id]) {
-      option.textContent = `${readyTag}  ${model.name}`;
+      option.textContent = readyTag ? `${readyTag}  ${model.name}` : model.name;
       availableGroup.appendChild(option);
       hasAvailable = true;
     } else {
@@ -654,6 +597,8 @@ function updateModelSelect() {
 
   // Update status message (localized) (상태 메시지 업데이트, 현지화)
   const availableCount = Object.keys(availableModels).filter((k) => availableModels[k]).length;
+  const countEl = document.getElementById('modelInstalledCount');
+  if (countEl) countEl.textContent = String(availableCount);
   if (modelStatus) {
     const base = I18N[currentUiLang].modelStatusText(availableCount);
     const manageLabel = I18N[currentUiLang].modelManageHint || 'Pre-download in Model Manager';
@@ -662,8 +607,7 @@ function updateModelSelect() {
     if (openLink)
       openLink.addEventListener('click', (e) => {
         e.preventDefault();
-        const btn = document.querySelector('.rail-btn[data-view="models"]');
-        if (btn) btn.click();
+        if (typeof setView === 'function') setView('models');
       });
   }
 
@@ -673,16 +617,6 @@ function updateModelSelect() {
     updateModelRequirements(e.target.value);
     updateSyncModelUI();
   };
-
-  // Rebuild custom dropdown so it reflects new option list
-  const wrapper = modelSelect.closest('.custom-select-wrapper');
-  if (wrapper) {
-    // Remove old custom wrapper and re-init
-    delete modelSelect.dataset.customized;
-    modelSelect.classList.remove('custom-hidden');
-    wrapper.replaceWith(modelSelect);
-  }
-  if (typeof buildCustomSelect === 'function') buildCustomSelect(modelSelect);
 
   // 모델 목록을 다시 만들면 선택이 바뀥 수 있으므로 싱크 모델 UI 재적용
   updateSyncModelUI();
@@ -733,11 +667,11 @@ function updateModelRequirements(modelId) {
     requirementsEl.classList.remove('need-download');
   } else {
     const warn = {
-      ko: '⚠ 설치 필요 — 시작 시 자동 다운로드되거나, 모델 관리에서 미리 받을 수 있습니다.',
-      en: '⚠ Not installed — will auto-download on start, or fetch ahead in Model Manager.',
-      ja: '⚠ 未インストール — 開始時に自動ダウンロード、またはモデル管理で事前取得できます。',
-      zh: '⚠ 未安装 — 启动时自动下载，或在模型管理中预先下载。',
-      pl: '⚠ Nie zainstalowano — pobierze się automatycznie lub możesz pobrać wcześniej w Menedżerze modeli.',
+      ko: '설치 필요 — 시작 시 자동 다운로드되거나, 모델 관리에서 미리 받을 수 있습니다.',
+      en: 'Not installed — will auto-download on start, or fetch ahead in Model Manager.',
+      ja: '未インストール — 開始時に自動ダウンロード、またはモデル管理で事前取得できます。',
+      zh: '未安装 — 启动时自动下载，或在模型管理中预先下载。',
+      pl: 'Nie zainstalowano — pobierze się automatycznie lub możesz pobrać wcześniej w Menedżerze modeli.',
     };
     setSafeHtml(
       requirementsEl,
@@ -754,10 +688,16 @@ function initUiLanguageDropdown() {
 
   const apply = (lang) => {
     applyI18n(lang);
+    try {
+      localStorage.setItem('uiLang', lang);
+    } catch (_e) {
+      /* ignore */
+    }
   };
   const validLangs = ['ko', 'en', 'ja', 'zh', 'pl'];
 
   // 저장된 설정 읽기 전에 기본 적용해 옵션 라벨이 빈 칸으로 표시되는 깜박임 방지
+  sel.value = currentUiLang || 'ko';
   apply(currentUiLang || 'ko');
 
   // 저장된 언어 설정 불러오기 (config 파일에서)
@@ -976,11 +916,6 @@ async function loadSavedSettings() {
     if (localProcessingSelect) {
       localProcessingSelect.value = keys.localProcessingMode === 'auto' ? 'auto' : 'sequential';
     }
-
-    // Sync custom dropdown display values after all native selects are set
-    document.querySelectorAll('.setting-card .setting-select[data-customized]').forEach((sel) => {
-      sel.dispatchEvent(new Event('change', { bubbles: false }));
-    });
   } catch (error) {
     console.error('[Settings] Failed to load saved settings:', error.message);
   }
@@ -1028,286 +963,12 @@ function initSettingsAutoSave() {
   console.log('[Settings] Auto-save listeners initialized');
 }
 
-// 전역 초기화
-/* ============================================================
-   Custom dropdown — replaces native <select> in setting cards
-   ============================================================ */
-// ── Custom Dropdown ─────────────────────────────────────────────────────
-// 커스텀 셀렉트 옵션 id에 쓰는 전역 카운터 (aria-activedescendant 참조용, F3).
-let _customSelectSeq = 0;
-
-function buildCustomSelect(selectEl) {
-  if (!selectEl || selectEl.dataset.customized) return;
-  selectEl.dataset.customized = '1';
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'custom-select-wrapper';
-
-  const trigger = document.createElement('div');
-  trigger.className = 'custom-select-trigger';
-  trigger.setAttribute('tabindex', '0');
-  trigger.setAttribute('role', 'combobox');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-haspopup', 'listbox');
-
-  const valueEl = document.createElement('span');
-  valueEl.className = 'custom-select-value';
-
-  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  chevron.setAttribute('viewBox', '0 0 24 24');
-  chevron.setAttribute('width', '12');
-  chevron.setAttribute('height', '12');
-  chevron.setAttribute('fill', 'none');
-  chevron.setAttribute('stroke', 'currentColor');
-  chevron.setAttribute('stroke-width', '2.5');
-  chevron.className = 'custom-select-chevron';
-  const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  chevPath.setAttribute('d', 'M6 9l6 6 6-6');
-  chevron.appendChild(chevPath);
-
-  trigger.appendChild(valueEl);
-  trigger.appendChild(chevron);
-
-  const dropdown = document.createElement('div');
-  dropdown.className = 'custom-select-dropdown';
-  dropdown.setAttribute('role', 'listbox');
-
-  wrapper.appendChild(trigger);
-  wrapper.appendChild(dropdown);
-
-  // Insert wrapper before the select, move select inside wrapper, hide native
-  selectEl.parentNode.insertBefore(wrapper, selectEl);
-  wrapper.appendChild(selectEl);
-  selectEl.classList.add('custom-hidden');
-
-  function refreshOptions() {
-    dropdown.replaceChildren();
-    const opts = Array.from(selectEl.options);
-    opts.forEach((opt) => {
-      if (opt.hidden) return;
-      const item = document.createElement('div');
-      item.className =
-        'custom-select-option' + (opt.disabled ? ' disabled' : '') + (opt.value === selectEl.value ? ' selected' : '');
-      item.textContent = opt.text;
-      item.dataset.value = opt.value;
-      item.setAttribute('role', 'option');
-      // aria-selected는 실제 선택 상태에만 부여한다 (키보드 강조와 구분 — F3).
-      if (opt.value === selectEl.value) item.setAttribute('aria-selected', 'true');
-      if (!opt.disabled) {
-        item.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          selectEl.value = opt.value;
-          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-          close();
-        });
-      }
-      dropdown.appendChild(item);
-    });
-    dropdown.removeAttribute('aria-activedescendant');
-  }
-
-  function updateValue() {
-    const sel = selectEl.options[selectEl.selectedIndex];
-    valueEl.textContent = sel ? sel.text : '';
-    refreshOptions();
-  }
-
-  function open() {
-    // 다른 오버레이(언어 다중 선택 패널)가 떠 있으면 함께 떠 있지 않게 닫는다.
-    if (typeof closeLangPanel === 'function' && isLangPanelOpen()) closeLangPanel();
-    document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-      if (w !== wrapper) {
-        if (typeof w.close === 'function') w.close();
-        else w.classList.remove('open');
-      }
-    });
-    refreshOptions();
-    // Show first so scrollHeight is accurate
-    dropdown.style.display = 'block';
-    const rect = trigger.getBoundingClientRect();
-    const dropW = Math.max(rect.width, 240);
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    const dropH = Math.min(dropdown.scrollHeight, 280);
-    dropdown.style.width = dropW + 'px';
-    // Local controls share a row; align each menu with its own field.
-    const card = wrapper.closest('.local-setting, .setting-card');
-    const cardRect = card ? card.getBoundingClientRect() : rect;
-    const leftEdge = cardRect.left;
-    dropdown.style.left = Math.min(leftEdge, window.innerWidth - dropW - 8) + 'px';
-    if (spaceBelow >= dropH || spaceBelow >= spaceAbove) {
-      dropdown.style.top = rect.bottom + 4 + 'px';
-      dropdown.style.bottom = '';
-      dropdown.style.maxHeight = Math.max(spaceBelow - 4, 120) + 'px';
-    } else {
-      dropdown.style.top = '';
-      dropdown.style.bottom = window.innerHeight - rect.top + 4 + 'px';
-      dropdown.style.maxHeight = Math.max(spaceAbove - 4, 120) + 'px';
-    }
-    dropdown.style.display = '';
-    wrapper.classList.add('open');
-    trigger.setAttribute('aria-expanded', 'true');
-  }
-
-  function close() {
-    wrapper.classList.remove('open');
-    trigger.setAttribute('aria-expanded', 'false');
-  }
-  // 외부에서 닫을 때(openLangPanel/글로벌 mousedown) aria-expanded까지 동기화되도록 노출
-  wrapper.close = close;
-
-  // 키보드 탐색: 현재 강조/선택된 옵션 인덱스를 트래킹해 ArrowUp/Down으로 이동하고
-  // Enter로 확정한다. dropdown의 옵션은 refreshOptions()에서 재생성되므로 그때 읽는다.
-  function focusOptionByIndex(index) {
-    const items = Array.from(dropdown.querySelectorAll('.custom-select-option:not(.disabled)'));
-    if (!items.length) return;
-    const clamped = Math.max(0, Math.min(index, items.length - 1));
-    items.forEach((it, i) => {
-      it.classList.toggle('kbd-active', i === clamped);
-      // aria-selected는 실제 선택에만 쓰고, 키보드 강조는 aria-activedescendant로
-      // 표현한다 (화면낭독기가 '선택됨'과 '이동 중'을 구분하게 한다 — F3).
-      if (i === clamped) {
-        if (!it.id) it.id = `custom-select-opt-${++_customSelectSeq}`;
-        dropdown.setAttribute('aria-activedescendant', it.id);
-      }
-    });
-    // 강조 옵션이 max-height(280px) 스크롤 밖이면 보이도록 스크롤한다 (F4).
-    const active = items[clamped];
-    if (active) active.scrollIntoView({ block: 'nearest' });
-    return clamped;
-  }
-
-  function activeOptionIndex() {
-    const items = Array.from(dropdown.querySelectorAll('.custom-select-option:not(.disabled)'));
-    const current = items.findIndex((it) => it.classList.contains('kbd-active'));
-    return current >= 0
-      ? current
-      : Math.max(
-          0,
-          items.findIndex((it) => it.classList.contains('selected'))
-        );
-  }
-
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (selectEl.disabled) return; // 싱크 우선 엔진 등으로 잠긴 select는 열지 않음
-    wrapper.classList.contains('open') ? close() : open();
-  });
-
-  trigger.addEventListener('keydown', (e) => {
-    if (selectEl.disabled) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (!wrapper.classList.contains('open')) {
-        open();
-        focusOptionByIndex(activeOptionIndex());
-      } else {
-        // 열린 상태에서 Enter/Space: 현재 강조된 옵션을 선택하고 닫는다.
-        const active = dropdown.querySelector('.custom-select-option.kbd-active');
-        if (active && !active.classList.contains('disabled')) {
-          selectEl.value = active.dataset.value;
-          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        close();
-      }
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!wrapper.classList.contains('open')) {
-        open();
-        focusOptionByIndex(activeOptionIndex());
-      }
-      const dir = e.key === 'ArrowDown' ? 1 : -1;
-      focusOptionByIndex(activeOptionIndex() + dir);
-      return;
-    }
-    if (e.key === 'Escape') {
-      close();
-    }
-  });
-
-  // Tab/blur 시 드롭다운을 닫아 키보드 포커스가 떠난 뒤에도 열린 채 남지 않게 한다.
-  trigger.addEventListener('blur', () => close());
-
-  // 카드 클릭 위임은 initCustomSelects 내 본문 delegation으로 처리함. 여기서는 cursor만 설정.
-  const clickArea = wrapper.closest('.local-setting, #localModelGroup, .setting-card');
-  if (clickArea) {
-    clickArea.style.cursor = 'pointer';
-  }
-
-  // 바깥 클릭 닫기 리스너는 문서당 한 번만 등록한다 (buildCustomSelect는 모델
-  // 목록 갱신마다 재호출돼 여기서 등록하면 리스너가 계속 쌓인다).
-  // 열려 있는 wrapper 중 클릭 지점을 포함하지 않는 것만 닫는다.
-  if (!document.body.dataset.customSelectMousedownBound) {
-    document.body.dataset.customSelectMousedownBound = '1';
-    document.addEventListener(
-      'mousedown',
-      (e) => {
-        document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-          const area = w.closest('.local-setting, #localModelGroup, .setting-card');
-          if (!w.contains(e.target) && !(area && area.contains(e.target))) {
-            if (typeof w.close === 'function') w.close();
-            else w.classList.remove('open');
-          }
-        });
-      },
-      true
-    );
-  }
-
-  // Sync when native select changes (e.g. from loadSavedSettings)
-  selectEl.addEventListener('change', updateValue);
-
-  // Watch for option mutations (e.g. hidden/disabled changes)
-  const obs = new MutationObserver(updateValue);
-  obs.observe(selectEl, { childList: true, subtree: true, attributes: true });
-
-  updateValue();
-}
-
-function initCustomSelects() {
-  document.querySelectorAll('.setting-card .setting-select').forEach(buildCustomSelect);
-  const obs = new MutationObserver(() => {
-    document.querySelectorAll('.setting-card .setting-select:not([data-customized])').forEach(buildCustomSelect);
-  });
-  obs.observe(document.querySelector('.settings-grid') || document.body, { childList: true, subtree: true });
-
-  // 카드 전체 클릭시 dropdown trigger를 직접 호출 (이전 buildCustomSelect 안의 cardClickBoundFor 핸들러가 점유되었습니다 잘 안 동작하므로 원샷 위임하기)
-  if (!document.body.dataset.cardDelegationBound) {
-    document.body.dataset.cardDelegationBound = '1';
-    document.body.addEventListener('click', (e) => {
-      const card = e.target.closest('.local-setting, .setting-card, #localModelGroup');
-      if (!card) return;
-      // Help disclosure and form controls handle their own interaction.
-      if (e.target.closest('input, textarea, button, a, details, .custom-select-trigger, .custom-select-dropdown'))
-        return;
-      // 그동안 이우어서 다른 wrapper를 직접 클릭한 경우도 양보
-      if (e.target.closest('.custom-select-wrapper')) return;
-      const wrappers = card.querySelectorAll(':scope > .custom-select-wrapper, :scope > * > .custom-select-wrapper');
-      if (wrappers.length === 1) {
-        const trig = wrappers[0].querySelector('.custom-select-trigger');
-        trig?.click();
-      }
-    });
-  }
-}
-
-// Call after loadSavedSettings — fires change event so custom display syncs
+// ===== Settings view 초기화 =====
 // pi-lens-ignore: no-unused-vars
-function syncCustomSelects() {
-  document.querySelectorAll('.setting-card .setting-select[data-customized]').forEach((sel) => {
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-}
-
-// ===== Settings Modal 초기화 =====
-// pi-lens-ignore: no-unused-vars
-function initSettingsModal() {
-  // 실제 설정 진입점은 사이드바 railSettingsBtn (기존 우상단 settingsBtn은
-  // display:none 데드 요소여서 제거됨).
-  const settingsBtn = document.getElementById('railSettingsBtn');
-  const settingsModal = document.getElementById('settingsModal');
+function initSettingsView() {
+  // 진입점은 사이드바의 설정 버튼과 Ctrl+, 이다.
+  const settingsBtn = document.getElementById('navSettingsBtn');
+  const settingsModal = document.getElementById('viewSettings');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 
@@ -1326,9 +987,9 @@ function initSettingsModal() {
   soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
   updateVolumeRowState();
 
-  // 설정 모달 열기 (railSettingsBtn; 우상단 settingsBtn은 데드 요소로 제거)
   settingsBtn.addEventListener('click', () => {
-    showSettingsModal();
+    if (isSettingsViewOpen()) requestHideSettingsView();
+    else showSettingsView();
   });
 
   initNavigation();
@@ -1404,39 +1065,19 @@ function initSettingsModal() {
 
   // 설정 모달 닫기
   closeSettingsBtn.addEventListener('click', () => {
-    requestHideSettingsModal();
+    requestHideSettingsView();
   });
 
-  // 모달 열림 중 키보드: ESC 닫기 + 포커스 트랩 (Tab 순환)
+  // ESC closes the settings page (a combo list that is open handles its own ESC first).
   settingsModal.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      requestHideSettingsModal();
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (document.querySelector('.combo-menu:not([hidden])')) {
+      closeAllCombos();
       return;
     }
-    if (e.key === 'Tab') {
-      // 포커스 트랩: 모달 안의 포커스 가능 요소 사이에서만 순환
-      const focusables = settingsModal.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  });
-
-  // 모달 외부 클릭시 닫기
-  settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) {
-      requestHideSettingsModal();
-    }
+    if (e.target?.matches?.('input[type="search"]') && e.target.value) return;
+    e.preventDefault();
+    requestHideSettingsView();
   });
 
   // 알림음 토글
@@ -1463,21 +1104,12 @@ function initSettingsModal() {
     soundMuted = wasMuted;
   });
 
-  // 저장 버튼 (API 키 저장 + 설정 저장)
+  // 저장 버튼 (API 키 저장 + 설정 저장). 설정은 페이지라 저장해도 닫히지 않는다.
   saveSettingsBtn.addEventListener('click', async () => {
     const saveRevision = _settingsEditRevision;
     const saved = await saveApiKeys();
     if (!saved || saveRevision !== _settingsEditRevision) return;
     _settingsApiDirty = false;
-    // 성공 메시지를 읽을 시간을 주되, 같은 세션에서 새 입력이 생기거나 모달을
-    // 닫았다 다시 열었으면 이전 timer가 현재 입력을 닫지 못하게 한다.
-    const savedSession = _settingsLoadToken;
-    setTimeout(() => {
-      const modal = document.getElementById('settingsModal');
-      if (savedSession === _settingsLoadToken && !_settingsApiDirty && modal?.classList.contains('active')) {
-        hideSettingsModal();
-      }
-    }, 1500);
   });
 
   initProviderSettings();
@@ -1581,8 +1213,12 @@ function getOutputOptions() {
   };
 }
 
+function isSettingsViewOpen() {
+  return document.getElementById('mainContainer')?.getAttribute('data-view') === 'settings';
+}
+
 function setProviderSettingsLoading(loading) {
-  const modal = document.getElementById('settingsModal');
+  const modal = document.getElementById('viewSettings');
   if (!modal) return;
   modal.setAttribute('aria-busy', loading ? 'true' : 'false');
   modal
@@ -1595,7 +1231,7 @@ function setProviderSettingsLoading(loading) {
 }
 
 function showSettingsLoadError(error, loadToken, modal, retryLoad) {
-  if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+  if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
   const status = document.getElementById('apiKeyStatus');
   if (!status) return;
   const retryButton = document.createElement('button');
@@ -1603,8 +1239,8 @@ function showSettingsLoadError(error, loadToken, modal, retryLoad) {
   retryButton.className = 'btn-warning btn-sm';
   retryButton.textContent = (I18N[currentUiLang] || I18N.ko).btnRetry || 'Retry';
   retryButton.addEventListener('click', () => {
-    if (loadToken === _settingsLoadToken && modal.classList.contains('active')) {
-      showSettingsModal(retryLoad);
+    if (loadToken === _settingsLoadToken && isSettingsViewOpen()) {
+      showSettingsView(undefined, retryLoad);
     }
   });
   status.className = 'api-status error';
@@ -1612,7 +1248,7 @@ function showSettingsLoadError(error, loadToken, modal, retryLoad) {
   status.style.display = 'block';
 }
 
-function requestHideSettingsModal() {
+function requestHideSettingsView() {
   if (_settingsApiDirty) {
     const prompts = {
       ko: '저장하지 않은 API 및 공급자 설정이 있습니다. 변경사항을 버리고 닫을까요?',
@@ -1624,12 +1260,12 @@ function requestHideSettingsModal() {
     if (!confirm(prompts[currentUiLang] || prompts.ko)) return false;
   }
   _settingsApiDirty = false;
-  hideSettingsModal();
+  hideSettingsView();
   return true;
 }
 
-function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys()) {
-  const modal = document.getElementById('settingsModal');
+function showSettingsView(category, loadApiKeys = () => window.electronAPI.loadApiKeys()) {
+  const modal = document.getElementById('viewSettings');
   if (modal) {
     _settingsApiDirty = false;
     setProviderSettingsLoading(true);
@@ -1639,10 +1275,8 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
       status.style.display = 'none';
     }
     // 포커스 복원용: 열기 직전 활성 요소 저장
-    _lastFocusedBeforeModal = document.activeElement || null;
-    modal.classList.add('active');
-    // 배경(앱 본문/사이드 패널)을 접근성 트리에서 제외해 모달 바깥 포커스 이동 차단
-    document.querySelectorAll('.main-container, .right-panel').forEach((el) => el.setAttribute('inert', ''));
+    if (!isSettingsViewOpen()) _lastFocusedBeforeModal = document.activeElement || null;
+    if (typeof openSettingsShell === 'function') openSettingsShell(category);
     // 모달이 열릴 때마다 현재 설정값 반영
     const soundEnabledCheckbox = document.getElementById('soundEnabledCheckbox');
     const soundVolumeSlider = document.getElementById('soundVolumeSliderModal');
@@ -1676,17 +1310,6 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
         soundVolumeRow.classList.remove('disabled');
       }
     }
-    // 포커스를 모달 안으로 이동 (키보드 사용자가 모달 밖에 계속 있지 않게)
-    const closeBtn = document.getElementById('closeSettingsBtn');
-    const firstFocusable = settingsModal.querySelector(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const target = closeBtn || firstFocusable;
-    if (target && typeof target.focus === 'function') {
-      try {
-        target.focus();
-      } catch (_e) {}
-    }
     // 히스토리 토글 반영
     const historyChk = document.getElementById('historyEnabledCheckbox');
     if (historyChk) {
@@ -1705,7 +1328,7 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
   try {
     loadApiKeys()
       .then(async (res) => {
-        if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+        if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
         if (res && res.success && res.keys) {
           cachedApiConfig = res.keys;
           // 기본 프롬프트를 미리 받아 둔다 — 저장 시 기본값과 같으면 비워 저장해 향후 기본값 개선을 따라가게 한다.
@@ -1716,7 +1339,7 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
               cachedModelPresets = defaultsRes.defaults.modelPresets || {};
             }
           } catch (_) {}
-          if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+          if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
           const setValue = (id, value) => {
             const el = document.getElementById(id);
             if (el) el.value = value || '';
@@ -1755,15 +1378,13 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
   }
 }
 
-function hideSettingsModal() {
-  const modal = document.getElementById('settingsModal');
+function hideSettingsView() {
+  const modal = document.getElementById('viewSettings');
   _settingsLoadToken++;
   closeAllCombos();
   setProviderSettingsLoading(false);
   if (modal) {
-    modal.classList.remove('active');
-    // 모달 닫히면 배경 다시 접근 가능하게
-    document.querySelectorAll('.main-container, .right-panel').forEach((el) => el.removeAttribute('inert'));
+    if (typeof closeSettingsShell === 'function') closeSettingsShell();
     // 모달을 열었던 요소로 포커스 복원 (키보드 사용자 컨텍스트 유지)
     const prev = _lastFocusedBeforeModal;
     _lastFocusedBeforeModal = null;
@@ -1871,66 +1492,3 @@ async function playCompletionSound() {
     /* ignore */
   }
 }
-
-// =============================================
-// Panel Resize Functionality (패널 리사이즈 기능)
-// =============================================
-(function initPanelResize() {
-  const resizeHandle = document.getElementById('resizeHandle');
-  const rightPanel = document.getElementById('queueContainer');
-
-  if (!resizeHandle || !rightPanel) return;
-
-  let isResizing = false;
-  let startX = 0;
-  let startWidth = 0;
-
-  // Load saved width from localStorage
-  const savedWidth = localStorage.getItem('queuePanelWidth');
-  if (savedWidth) {
-    const width = parseInt(savedWidth, 10);
-    if (width >= 280 && width <= 600) {
-      rightPanel.style.width = width + 'px';
-    }
-  }
-
-  resizeHandle.addEventListener('mousedown', (e) => {
-    isResizing = true;
-    startX = e.clientX;
-    startWidth = rightPanel.offsetWidth;
-    resizeHandle.classList.add('dragging');
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-  });
-
-  document.addEventListener('mousemove', (e) => {
-    if (!isResizing) return;
-
-    // Calculate new width (dragging left increases width)
-    const deltaX = startX - e.clientX;
-    let newWidth = startWidth + deltaX;
-
-    // Clamp to min/max (280px ~ 70% of viewport)
-    const maxWidth = Math.floor(window.innerWidth * 0.7);
-    newWidth = Math.max(280, Math.min(maxWidth, newWidth));
-
-    rightPanel.style.width = newWidth + 'px';
-  });
-
-  document.addEventListener('mouseup', () => {
-    if (!isResizing) return;
-
-    isResizing = false;
-    resizeHandle.classList.remove('dragging');
-    document.body.style.cursor = '';
-    document.body.style.userSelect = '';
-
-    // Save width to localStorage
-    localStorage.setItem('queuePanelWidth', rightPanel.offsetWidth);
-  });
-
-  console.log('[Renderer] Panel resize initialized');
-})();
-
-// =============================================

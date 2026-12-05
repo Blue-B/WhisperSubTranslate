@@ -1,0 +1,717 @@
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
+// App shell: theme, navigation, settings page chrome, sidebar lists and status, inspector summaries.
+
+// ---------------------------------------------------------------------------------------------------------------
+// Theme: light (default) | dark | system. theme-init.js applied the saved value before the first paint.
+// ---------------------------------------------------------------------------------------------------------------
+const _darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function getAppearance() {
+  const saved = localStorage.getItem('appearance');
+  return ['light', 'dark', 'system'].includes(saved) ? saved : 'light';
+}
+
+function applyAppearance(mode) {
+  const dark = mode === 'dark' || (mode === 'system' && _darkQuery.matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.querySelectorAll('#appearanceSegment [data-appearance]').forEach((button) => {
+    button.setAttribute('aria-checked', String(button.dataset.appearance === mode));
+  });
+}
+
+function initAppearance() {
+  applyAppearance(getAppearance());
+  document.querySelectorAll('#appearanceSegment [data-appearance]').forEach((button) => {
+    button.addEventListener('click', () => {
+      localStorage.setItem('appearance', button.dataset.appearance);
+      applyAppearance(button.dataset.appearance);
+    });
+  });
+  _darkQuery.addEventListener('change', () => {
+    if (getAppearance() === 'system') applyAppearance('system');
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Views
+// ---------------------------------------------------------------------------------------------------------------
+let _viewBeforeSettings = 'workspace';
+
+function currentView() {
+  return document.getElementById('mainContainer')?.getAttribute('data-view') || 'workspace';
+}
+
+function setView(view) {
+  const container = document.getElementById('mainContainer');
+  const shell = document.getElementById('appShell');
+  if (!container) return;
+  if (currentView() === 'settings' && view !== 'settings' && typeof requestHideSettingsView === 'function') {
+    if (!requestHideSettingsView()) return;
+    return;
+  }
+  if (view === 'workspace') {
+    container.removeAttribute('data-view');
+    shell?.removeAttribute('data-view');
+    // The workspace shows the processing view while a run is going on or has results to show.
+    if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress' && !isProcessing && !_hasRunResults()) {
+      setWorkspaceMode('compose');
+    }
+  } else {
+    container.setAttribute('data-view', view);
+    shell?.setAttribute('data-view', view);
+    if (view === 'history') renderHistory();
+    if (view === 'models') renderModels();
+  }
+  document.querySelectorAll('.nav-item[data-view]').forEach((button) => {
+    const on = button.dataset.view === view;
+    button.classList.toggle('active', on);
+    if (on) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.getElementById('navSettingsBtn')?.classList.toggle('active', view === 'settings');
+}
+window.setView = setView;
+
+function _hasRunResults() {
+  return fileQueue.some((f) => f.live || f.status === 'completed' || f.status === 'error');
+}
+
+function initNavigation() {
+  document.querySelectorAll('.nav-item[data-view]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.view === 'workspace' && currentView() === 'workspace' && !isProcessing) {
+        setWorkspaceMode('compose');
+      }
+      setView(button.dataset.view);
+    });
+  });
+  document.querySelectorAll('[data-open-view]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const go = () => setView(el.dataset.openView);
+      if (currentView() === 'settings') {
+        if (requestHideSettingsView()) go();
+      } else go();
+    });
+  });
+  document.querySelectorAll('[data-open-models-folder]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        const res = await window.electronAPI.openModelsFolder();
+        if (!res?.success && res?.path) showToast(res.path);
+      } catch (e) {
+        console.log('[Models] Failed to open models folder:', e.message);
+      }
+    });
+  });
+  // Inspector rows open the matching settings page.
+  document.getElementById('inspector')?.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-open-settings]');
+    if (link) showSettingsView(link.dataset.openSettings);
+    const head = event.target.closest('.insp-head');
+    if (head) head.setAttribute('aria-expanded', String(head.getAttribute('aria-expanded') !== 'true'));
+  });
+  document.getElementById('runBackBtn')?.addEventListener('click', () => {
+    setWorkspaceMode('compose');
+  });
+
+  document.addEventListener('keydown', (event) => {
+    const mod = event.ctrlKey || event.metaKey;
+    if (!mod || event.altKey || _isSheetOpen()) return;
+    if (event.key === ',') {
+      event.preventDefault();
+      if (currentView() === 'settings') requestHideSettingsView();
+      else showSettingsView();
+    } else if (event.key.toLowerCase() === 'o' && currentView() === 'workspace') {
+      event.preventDefault();
+      if (!isProcessing) selectFile();
+    } else if (event.key === 'Enter' && currentView() === 'workspace') {
+      const run = document.getElementById('runBtn');
+      if (run && !run.disabled && !isProcessing) {
+        event.preventDefault();
+        run.click();
+      }
+    }
+  });
+}
+
+function _isSheetOpen() {
+  return !document.getElementById('sheetLayer')?.hidden;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Settings page chrome: categories, search, open / close
+// ---------------------------------------------------------------------------------------------------------------
+let _settingsCategory = 'general';
+
+function selectSettingsCategory(category) {
+  _settingsCategory = category;
+  document.querySelectorAll('#settingsCats .set-cat').forEach((button) => {
+    const on = button.dataset.cat === category;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.set-page').forEach((page) => {
+    page.hidden = page.dataset.cat !== category;
+  });
+  const search = document.getElementById('settingsSearch');
+  if (search && search.value) {
+    search.value = '';
+    filterSettings('');
+  }
+  const scroll = document.getElementById('settingsScroll');
+  if (scroll) scroll.scrollTop = 0;
+}
+
+function openSettingsShell(category) {
+  if (currentView() !== 'settings') _viewBeforeSettings = currentView();
+  if (category) selectSettingsCategory(category);
+  const container = document.getElementById('mainContainer');
+  container.setAttribute('data-view', 'settings');
+  document.getElementById('appShell').setAttribute('data-view', 'settings');
+  document.getElementById('navSettingsBtn')?.classList.add('active');
+}
+
+function closeSettingsShell() {
+  const container = document.getElementById('mainContainer');
+  container.removeAttribute('data-view');
+  document.getElementById('appShell').removeAttribute('data-view');
+  setView(_viewBeforeSettings);
+  document.getElementById('navSettingsBtn')?.classList.remove('active');
+}
+
+// Search shows every matching row across all pages; headings and pages without a match disappear.
+function filterSettings(query) {
+  const q = query.trim().toLowerCase();
+  const pane = document.getElementById('settingsPane');
+  const pages = [...document.querySelectorAll('.set-page')];
+  if (!q) {
+    pane.removeAttribute('data-searching');
+    pages.forEach((page) => {
+      page.hidden = page.dataset.cat !== _settingsCategory;
+      page.querySelectorAll('.set-section, .row').forEach((el) => (el.hidden = false));
+    });
+    document.getElementById('settingsEmpty').hidden = true;
+    document.querySelectorAll('#settingsCats li').forEach((li) => (li.hidden = false));
+    return;
+  }
+  pane.setAttribute('data-searching', '');
+  let any = false;
+  pages.forEach((page) => {
+    let pageMatches = false;
+    page.querySelectorAll('.set-section').forEach((section) => {
+      let sectionMatches = false;
+      const heading = section.querySelector('.set-heading')?.textContent.toLowerCase() || '';
+      section.querySelectorAll('.row').forEach((row) => {
+        const hit = heading.includes(q) || row.textContent.toLowerCase().includes(q);
+        row.hidden = !hit;
+        if (hit) sectionMatches = true;
+      });
+      section.hidden = !sectionMatches;
+      if (sectionMatches) pageMatches = true;
+    });
+    page.hidden = !pageMatches;
+    document.querySelector(`#settingsCats [data-cat="${page.dataset.cat}"]`).closest('li').hidden = !pageMatches;
+    if (pageMatches) any = true;
+  });
+  document.getElementById('settingsEmpty').hidden = any;
+}
+
+function initSettingsChrome() {
+  document.querySelectorAll('#settingsCats .set-cat').forEach((button) => {
+    button.addEventListener('click', () => selectSettingsCategory(button.dataset.cat));
+  });
+  document.getElementById('settingsSearch')?.addEventListener('input', (event) => filterSettings(event.target.value));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Inspector summaries (current values of the settings the rows open)
+// ---------------------------------------------------------------------------------------------------------------
+function _selectedText(id) {
+  const select = document.getElementById(id);
+  return select?.selectedOptions?.[0]?.textContent?.trim() || '';
+}
+
+function _shortModelName(value) {
+  return String(value || '')
+    .replace(/\s*\(.*$/, '')
+    .replace(/\s*[-–·].*$/, '')
+    .trim();
+}
+
+function _speechSummary() {
+  const value = document.getElementById('modelSelect')?.value || '';
+  if (value.startsWith('large-v2-sync')) return _shortModelName(getModelDisplayName(currentUiLang, value));
+  return value || '-';
+}
+
+function _deviceSummary() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const value = document.getElementById('deviceSelect')?.value || 'auto';
+  if (value === 'cpu') return 'CPU';
+  if (value.startsWith('cuda:'))
+    return _selectedText('deviceSelect')
+      .replace(/^GPU \d+: /, '')
+      .replace(/^NVIDIA GeForce /, 'NVIDIA ');
+  const name = (typeof _gpuStatusData !== 'undefined' && _gpuStatusData ? _gpuStatusData.name : '').replace(
+    /^NVIDIA GeForce /,
+    'NVIDIA '
+  );
+  if (value === 'cuda') return name || 'GPU';
+  return name || d.deviceAutoShort || 'Auto';
+}
+
+function _translationSummary() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const method = document.getElementById('translationSelect')?.value || 'none';
+  if (method === 'none') return d.inspOff || 'Off';
+  if (method === 'local') {
+    return _selectedText('localModelSelect').replace(/\s*[·(].*$/, '') || 'Hy-MT3';
+  }
+  return _selectedText('translationSelect');
+}
+
+function updateInspectorSummary() {
+  const set = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  set('engineValueSpeech', _speechSummary());
+  set('engineValueTranslation', _translationSummary());
+  set('engineValueDevice', _deviceSummary());
+  const method = document.getElementById('translationSelect')?.value || 'none';
+  const off = document.getElementById('translationOffRow');
+  if (off) off.style.display = method === 'none' ? '' : 'none';
+  if (typeof updateRunKv === 'function') updateRunKv();
+}
+
+function initInspectorSummary() {
+  ['modelSelect', 'deviceSelect', 'translationSelect', 'localModelSelect', 'languageSelect'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', updateInspectorSummary);
+  });
+  const observer = new MutationObserver(() => updateInspectorSummary());
+  ['modelSelect', 'deviceSelect', 'translationSelect', 'localModelSelect'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true, subtree: true, characterData: true });
+  });
+  document.getElementById('targetLanguageList')?.addEventListener('change', () => updateRunKv());
+  updateInspectorSummary();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Workspace modes: compose (file list) and progress (live subtitle document)
+// ---------------------------------------------------------------------------------------------------------------
+function setWorkspaceMode(mode) {
+  const view = document.getElementById('viewWorkspace');
+  if (!view) return;
+  view.dataset.mode = mode;
+  const progress = mode === 'progress';
+  document.getElementById('composeView').hidden = progress;
+  document.getElementById('progressView').hidden = !progress;
+  document.getElementById('inspectorCompose').hidden = progress;
+  document.getElementById('inspectorRun').hidden = !progress;
+  if (progress) {
+    if (!fileQueue[selectedRunIndex]) selectedRunIndex = _defaultRunIndex();
+    renderRunView();
+  }
+  renderSidebarLists();
+}
+
+function _defaultRunIndex() {
+  const active = fileQueue.findIndex((f) => f.status === 'processing' || f.status === 'translating');
+  if (active >= 0) return active;
+  const last = fileQueue
+    .map((f, i) => (f.live || f.status === 'completed' || f.status === 'error' ? i : -1))
+    .filter((i) => i >= 0);
+  return last.length ? last[last.length - 1] : 0;
+}
+
+function selectRunFile(index) {
+  selectedRunIndex = index;
+  if (document.getElementById('viewWorkspace').dataset.mode !== 'progress') setWorkspaceMode('progress');
+  else renderRunView();
+  setView('workspace');
+  renderSidebarLists();
+}
+
+// Called when processing starts: show the file that is being worked on.
+function showRunView() {
+  selectedRunIndex = _defaultRunIndex();
+  setWorkspaceMode('progress');
+  setView('workspace');
+}
+
+function _runFileSteps(file) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  if ((file.status === 'translating' || file.status === 'processing') && file.dlText) return file.dlText;
+  if (file.status === 'translating') return d.progressTranslating;
+  if (file.status === 'processing') return d.progressExtracting;
+  if (file.status === 'completed') return d.qCompleted;
+  if (file.status === 'error') return d.qError;
+  if (file.status === 'stopped') return d.qStopped;
+  if (file.status === 'skipped') return d.qSkipped;
+  return d.qWaiting;
+}
+
+function _fileLabel(file) {
+  return file.path.split(/[\\/]/).pop();
+}
+
+function updateRunKv() {
+  const kv = document.getElementById('runKv');
+  if (!kv || document.getElementById('inspectorRun').hidden) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  const names = d.langNames || {};
+  const file = fileQueue[selectedRunIndex];
+  const targets =
+    file?.runInfo?.targets || (typeof getSelectedTargetLangs === 'function' ? getSelectedTargetLangs() : []);
+  const method = file?.runInfo?.method ?? document.getElementById('translationSelect')?.value;
+  const subtitles = [d.inspOriginal, ...(method && method !== 'none' ? targets.map((c) => names[c] || c) : [])].join(
+    ', '
+  );
+  const info = file?.runInfo || {};
+  const rows = [
+    [d.runSpoken, info.spoken || _selectedText('languageSelect')],
+    [d.inspSubtitles, subtitles],
+    [d.inspSpeech, info.speech || _speechSummary()],
+    [d.inspDevice, info.device || _deviceSummary()],
+  ];
+  if (isSrtFile(file?.path || '')) rows.splice(0, 1);
+  kv.replaceChildren(
+    ...rows.map(([label, value]) => {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value || '-';
+      dd.title = value || '';
+      row.append(dt, dd);
+      return row;
+    })
+  );
+}
+
+function _outputEntries(file) {
+  if (!file) return [];
+  const seen = new Set();
+  const out = [];
+  const add = (p) => {
+    if (p && !seen.has(p)) {
+      seen.add(p);
+      out.push(p);
+    }
+  };
+  if (file.translationInput && file.translationInput !== file.path && /\.srt$/i.test(file.translationInput))
+    add(file.translationInput);
+  Object.values(file.outputs || {}).forEach(add);
+  (file.outputPaths || []).forEach(add);
+  if (!out.length && file.outputPath) add(file.outputPath);
+  return out;
+}
+
+function renderRunOutputs(file) {
+  const list = document.getElementById('runOutputList');
+  const empty = document.getElementById('runOutputEmpty');
+  const folderBtn = document.getElementById('openFolderBtn');
+  const entries = _outputEntries(file);
+  list.replaceChildren(
+    ...entries.map((p) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg>';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = p.split(/[\\/]/).pop();
+      name.title = p;
+      li.appendChild(name);
+      return li;
+    })
+  );
+  empty.hidden = entries.length > 0;
+  folderBtn.disabled = entries.length === 0;
+}
+
+function renderRunView() {
+  const file = fileQueue[selectedRunIndex];
+  const d = I18N[currentUiLang] || I18N.ko;
+  const name = document.getElementById('runFileName');
+  if (!file) {
+    name.textContent = '';
+    renderLiveDoc();
+    return;
+  }
+  name.textContent = _fileLabel(file);
+  name.title = file.path;
+  const active = file.status === 'processing' || file.status === 'translating';
+  const title = document.getElementById('progressTitle');
+  const chip =
+    file.status === 'completed'
+      ? 'chip-success'
+      : file.status === 'error' || file.status === 'stopped'
+        ? 'chip-error'
+        : 'chip-accent';
+  title.className = `chip ${chip}`;
+  if (!active) title.textContent = _runFileSteps(file);
+  document.getElementById('progressContainer').style.display = active || isProcessing ? '' : 'none';
+  document.getElementById('stopBtn').style.display = isProcessing || translationSessionActive ? 'inline-flex' : 'none';
+  document.getElementById('runBackBtn').hidden = isProcessing || translationSessionActive;
+  if (!active) {
+    const pct = file.status === 'completed' ? '100%' : '';
+    document.getElementById('progressText').textContent = pct ? `${pct} · ${_runFileSteps(file)}` : _runFileSteps(file);
+    if (file.status === 'completed') {
+      document.getElementById('progressFill').style.width = '100%';
+      document.getElementById('progressPercent').textContent = '100%';
+      document.getElementById('progressContainer').style.display = '';
+    }
+  }
+  updateRunKv();
+  renderRunOutputs(file);
+  scheduleLiveDocRender(true);
+  void d;
+}
+
+// Called by the queue renderer after every change.
+function onQueueChanged() {
+  renderSidebarLists();
+  updateInspectorSummary();
+  if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress') {
+    // Keep the header chip and outputs in step with the file shown.
+    const file = fileQueue[selectedRunIndex];
+    if (file && !(file.status === 'processing' || file.status === 'translating')) renderRunView();
+    else if (file) renderRunOutputs(file);
+  }
+}
+
+function onLanguageApplied() {
+  renderSidebarLists();
+  renderGpuStatus();
+  updateInspectorSummary();
+  if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress') renderRunView();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sidebar: recent outputs (from history) and in-progress files
+// ---------------------------------------------------------------------------------------------------------------
+function _openRecent(entry) {
+  const target = entry.outputPaths?.[0] || entry.path;
+  if (target) window.electronAPI.openFileLocation(target);
+}
+
+function renderRecent() {
+  const section = document.getElementById('sbRecent');
+  const list = document.getElementById('recentList');
+  if (!section || !list) return;
+  const items = (typeof loadHistory === 'function' ? loadHistory() : [])
+    .filter((x) => x.status !== 'failed')
+    .slice(0, 4);
+  section.hidden = items.length === 0 || document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
+  list.replaceChildren(
+    ...items.map((entry) => {
+      const li = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = entry.name;
+      button.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = entry.name;
+      button.appendChild(name);
+      button.addEventListener('click', () => _openRecent(entry));
+      li.appendChild(button);
+      return li;
+    })
+  );
+}
+
+function _ring(file) {
+  const ring = document.createElement('span');
+  ring.className = 'ring';
+  const pct = Math.max(0, Math.min(100, Math.round(file.progress || 0)));
+  if (file.status === 'completed') {
+    ring.classList.add('done');
+    ring.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>';
+  } else if (file.status === 'error' || file.status === 'stopped') {
+    ring.classList.add('fail');
+    ring.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>';
+  } else if (file.status === 'processing' || file.status === 'translating') {
+    ring.style.setProperty('--p', String(pct));
+    const label = document.createElement('span');
+    label.textContent = `${pct}`;
+    ring.appendChild(label);
+  } else {
+    ring.classList.add('idle');
+  }
+  return ring;
+}
+
+function renderSidebarLists() {
+  renderRecent();
+  const section = document.getElementById('sbProgress');
+  const list = document.getElementById('progressFileList');
+  if (!section || !list) return;
+  const progress = document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
+  section.hidden = !progress || fileQueue.length === 0;
+  if (section.hidden) return;
+  list.replaceChildren(
+    ...fileQueue.map((file, index) => {
+      const li = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `sb-file${index === selectedRunIndex ? ' active' : ''}`;
+      const text = document.createElement('span');
+      text.className = 'sb-file-text';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = _fileLabel(file);
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent =
+        _runFileSteps(file) +
+        (file.progress && (file.status === 'processing' || file.status === 'translating')
+          ? ` · ${file.progress}%`
+          : '');
+      text.append(name, sub);
+      button.append(text, _ring(file));
+      button.addEventListener('click', () => selectRunFile(index));
+      li.appendChild(button);
+      return li;
+    })
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sidebar status: NVIDIA GPU acceleration pack (hidden without NVIDIA) and running model downloads
+// ---------------------------------------------------------------------------------------------------------------
+function _gpuSidebarState(status) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  if (!status?.enabled || ['inactive', 'missing'].includes(status.state)) return null;
+  const base = { label: d.gpuSbLabel, dot: 'busy', progress: null, note: d.gpuSbUntilReady, retry: false };
+  switch (status.state) {
+    case 'active':
+      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbReady}`, dot: 'ok', note: '' };
+    case 'downloading':
+      return {
+        ...base,
+        label: `${d.gpuSbLabel} · ${d.gpuSbDownloading(Math.round(status.percent || 0))}`,
+        progress: status.percent || 0,
+      };
+    case 'extracting':
+    case 'activating':
+      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbPreparing}`, progress: 'indeterminate' };
+    case 'verifying':
+      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbVerifying}`, progress: 'indeterminate' };
+    case 'waiting':
+      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbWaiting}`, dot: 'warn', note: d.gpuSbWaitingNote };
+    case 'paused':
+      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbPaused}`, dot: 'warn', note: d.gpuSbPausedNote };
+    case 'disk-space':
+      return {
+        ...base,
+        label: `${d.gpuSbLabel} · ${d.gpuSbNoSpace(status.needGB)}`,
+        dot: 'bad',
+        note: status.reason === 'app-drive' ? d.gpuSbNoSpaceAppDrive : d.gpuSbUntilReady,
+        retry: status.reason !== 'readonly',
+      };
+    case 'failed':
+      return {
+        ...base,
+        label: `${d.gpuSbLabel} · ${status.reason === 'readonly' ? d.gpuSbReadonly : d.gpuSbFailed}`,
+        dot: 'bad',
+        note: status.reason === 'readonly' ? d.gpuSbReadonlyNote : d.gpuSbUntilReady,
+        retry: status.reason !== 'readonly',
+      };
+    default:
+      return base;
+  }
+}
+
+function renderGpuStatus() {
+  const row = document.getElementById('gpuStatusRow');
+  if (!row) return;
+  const state = _gpuSidebarState(typeof _cudaPackStatus !== 'undefined' ? _cudaPackStatus : null);
+  row.hidden = !state;
+  if (state) {
+    document.getElementById('gpuDot').className = `status-dot ${state.dot}`;
+    document.getElementById('gpuStatusLabel').textContent = state.label;
+    const note = document.getElementById('gpuStatusNote');
+    note.textContent = state.note;
+    note.hidden = !state.note;
+    const bar = document.getElementById('gpuProgress');
+    bar.hidden = state.progress === null;
+    bar.classList.toggle('indeterminate', state.progress === 'indeterminate');
+    document.getElementById('gpuProgressFill').style.width =
+      typeof state.progress === 'number' ? `${state.progress}%` : '';
+    const retry = document.getElementById('gpuRetryBtn');
+    retry.hidden = !state.retry;
+    retry.textContent = (I18N[currentUiLang] || I18N.ko).cudaPackRetry;
+  }
+  refreshStatusVisibility();
+}
+
+function refreshStatusVisibility() {
+  const gpu = !document.getElementById('gpuStatusRow').hidden;
+  const downloads = document.getElementById('downloadStatusList').children.length > 0;
+  document.getElementById('sbStatus').hidden = !(gpu || downloads);
+}
+
+// One row per running model download, fed by the same progress events the Models page uses.
+function renderDownloadStatus() {
+  const box = document.getElementById('downloadStatusList');
+  if (!box) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  const seen = new Set();
+  const rows = [];
+  _downloadingModels.forEach((cardId) => {
+    const entry = MODEL_CATALOG.find((m) => m.id === cardId);
+    if (!entry || (entry.syncEngine && seen.has('sync'))) return;
+    if (entry.syncEngine) seen.add('sync');
+    const progress = _lastModelProgress.get(cardId) || { percent: 0 };
+    const row = document.createElement('div');
+    row.className = 'sb-status-row';
+    const head = document.createElement('div');
+    head.className = 'sb-status-head';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot busy';
+    const label = document.createElement('span');
+    label.className = 'sb-status-label';
+    const name = (d.modelNames && d.modelNames[entry.id]) || entry.name;
+    const stage = progress.stage && d.downloadStage?.[progress.stage];
+    label.textContent = `${name} · ${stage || `${Math.round(progress.percent)}%`}`;
+    head.append(dot, label);
+    const bar = document.createElement('div');
+    bar.className = 'thin-progress';
+    const fill = document.createElement('div');
+    fill.style.width = `${progress.percent}%`;
+    bar.appendChild(fill);
+    row.append(head, bar);
+    rows.push(row);
+  });
+  box.replaceChildren(...rows);
+  refreshStatusVisibility();
+}
+
+function initSidebarStatus() {
+  document.getElementById('gpuRetryBtn')?.addEventListener('click', async () => {
+    applyCudaPackStatus(await window.electronAPI.retryCudaPack());
+  });
+  renderGpuStatus();
+  renderDownloadStatus();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------------------------------------------
+function initShell() {
+  initAppearance();
+  initNavigation();
+  initSettingsChrome();
+  initSheets();
+  initInspectorSummary();
+  initSidebarStatus();
+  renderRecent();
+  document.getElementById('viewWorkspace').dataset.mode = 'compose';
+  // Shortcut hints follow the platform: Ctrl on Windows and Linux, ⌘ on macOS.
+  if (/Mac/i.test(navigator.platform)) {
+    document.querySelectorAll('.kbd').forEach((kbd) => {
+      kbd.textContent = kbd.textContent.replace('Ctrl', '⌘');
+    });
+  }
+}
