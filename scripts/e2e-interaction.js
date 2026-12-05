@@ -110,6 +110,11 @@ async function run() {
   // Every row opens the full list: all speech models including Sync, all seven Hy-MT3 tiers, each with a fit text.
   await w.locator('#wizPicks .wiz-row[data-item="speech"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.waitForFunction(
+    () => [...document.querySelectorAll('#wizChoose .wiz-row-fit')].every((el) => el.textContent.trim()),
+    null,
+    { timeout: 30000 }
+  );
   const speechList = await w.evaluate(() => ({
     ids: [...document.querySelectorAll('#wizChoose .wiz-row')].map((row) => row.dataset.model),
     fits: [...document.querySelectorAll('#wizChoose .wiz-row-fit')].every((el) => el.textContent.trim().length > 0),

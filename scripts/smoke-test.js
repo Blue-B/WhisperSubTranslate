@@ -502,6 +502,8 @@ function runRefactoredLayout() {
   const scripts = [
     'theme-init.js',
     '../../locales/i18n.js',
+    'lang-detect.js',
+    'recommend.js',
     'state.js',
     'features/logs.js',
     'features/progress.js',

@@ -340,10 +340,10 @@ async function _wizardChooseStep(part) {
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';
   body.replaceChildren(list);
-  const hw2 = await readModelsHardware();
   const models = MODEL_CATALOG.filter((m) => m.category === category);
+  // Rows appear at once; the fit text for this PC fills in as each check finishes (checking memory takes a moment).
+  const fitCells = new Map();
   for (const m of models) {
-    const fit = await modelFit(m, hw2);
     const row = _el('button', 'wiz-row is-choice');
     row.type = 'button';
     row.dataset.model = m.id;
@@ -359,8 +359,8 @@ async function _wizardChooseStep(part) {
       _el('span', 'wiz-row-sub', `${d.modelMetaVram || 'VRAM'} ${m.vram.replace('~', '')}`)
     );
     const fitEl = _el('span', 'wiz-row-fit');
-    fitEl.dataset.tone = fit.tone;
-    fitEl.append(_el('span', 'fit-dot'), _el('span', '', d[fit.key] || ''));
+    fitEl.append(_el('span', 'fit-dot'), _el('span', ''));
+    fitCells.set(m, fitEl);
     row.append(text, size, fitEl);
     row.addEventListener('click', () => {
       _wiz.picks[part] = m.id;
@@ -369,6 +369,15 @@ async function _wizardChooseStep(part) {
     });
     list.appendChild(row);
   }
+  const hw2 = await readModelsHardware();
+  await Promise.all(
+    models.map(async (m) => {
+      const fit = await modelFit(m, hw2);
+      const cell = fitCells.get(m);
+      cell.dataset.tone = fit.tone;
+      cell.lastChild.textContent = d[fit.key] || '';
+    })
+  );
 }
 
 // ---- Step 3: downloads, one after another ----

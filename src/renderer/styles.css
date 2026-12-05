@@ -4487,7 +4487,7 @@ button.wiz-row:hover {
 }
 .sb-lang-menu {
   position: absolute;
-  left: 0;
+  right: 0;
   bottom: calc(100% + 8px);
   z-index: 60;
   min-width: 160px;
@@ -4520,4 +4520,14 @@ button.wiz-row:hover {
   background: var(--text);
   mask: var(--glyph-check) center / contain no-repeat;
   -webkit-mask: var(--glyph-check) center / contain no-repeat;
+}
+.wiz-lang {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.wiz-body:empty {
+  min-height: 0;
+  margin-top: 0;
 }
