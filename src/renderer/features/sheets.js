@@ -435,7 +435,7 @@ function _updateWizardProgress() {
         : state === 'skipped'
           ? d.wizSkipped
           : state === 'failed'
-            ? `${d.wizFailed} ${_itemFailReason(item, d)}`.trim()
+            ? [d.wizFailed.replace(/[.。]$/, ''), _itemFailReason(item, d)].filter(Boolean).join('. ')
             : state === 'busy'
               ? d.wizItemPct(percent)
               : d.wizWaiting;
