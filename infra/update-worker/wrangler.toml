@@ -12,6 +12,6 @@ database_name = "wst-usage"
 database_id = "acf7c465-2f0e-4755-acd1-d8101e0cf7de"
 migrations_dir = "migrations"
 
-# Daily cleanup: reports older than 30 days and limit counters older than two days.
+# Hourly cleanup: reports older than 30 days and limit counters (IP hashes) two days after the hour or day they count.
 [triggers]
-crons = ["23 3 * * *"]
+crons = ["23 * * * *"]

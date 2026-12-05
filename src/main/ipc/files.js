@@ -105,6 +105,12 @@ function registerFileHandlers(ipcMain, getMainWindow) {
   });
   ipcMain.handle(C.OPEN_FOLDER, async (_event, folderPath) => {
     if (!isSafeLocalPath(folderPath)) return { success: false, error: 'invalid path' };
+    // Only an existing folder: opening a file here would run programs and shortcuts.
+    try {
+      if (!fs.statSync(folderPath).isDirectory()) return { success: false, error: 'not a folder' };
+    } catch (_error) {
+      return { success: false, error: 'not a folder' };
+    }
     try {
       return (await openPathSafely(folderPath)) ? { success: true } : { success: false, error: 'no handler available' };
     } catch (error) {

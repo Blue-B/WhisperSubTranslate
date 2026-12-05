@@ -35,6 +35,11 @@
     "appId": "com.whispersubtranslate.app",
     "productName": "WhisperSubTranslate",
     "afterPack": "scripts/afterPack.js",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
     "directories": {
       "output": "dist2"
     },

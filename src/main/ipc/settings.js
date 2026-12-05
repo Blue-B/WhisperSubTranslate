@@ -33,6 +33,21 @@ function systemUiLanguage() {
   }
 }
 
+// Unsaved settings laid over the saved ones for a model list or key check. A base URL the caller changed never
+// receives a saved key: the key has to come in the same call, so a changed address cannot collect the stored key.
+function mergeTemporaryKeys(saved, temporary) {
+  const merged = { ...saved, ...(temporary || {}) };
+  const defaults = EnhancedSubtitleTranslator.PROVIDER_DEFAULTS;
+  for (const provider of ['openai', 'gemini', 'claude']) {
+    const urlKey = `${provider}BaseUrl`;
+    if (!temporary || temporary[urlKey] === undefined || temporary[provider]) continue;
+    const asked = String(temporary[urlKey] || '').trim() || defaults[provider].baseUrl;
+    const stored = String(saved[urlKey] || '').trim() || defaults[provider].baseUrl;
+    if (asked.replace(/\/+$/, '') !== stored.replace(/\/+$/, '')) merged[provider] = '';
+  }
+  return merged;
+}
+
 // The anonymous usage count: one worker request per UTC day with a random install id kept in userData.
 // Returns null (ask GitHub without an id) when statistics are off, the endpoint is unset, today was
 // already counted, or the id cannot be stored.
@@ -218,7 +233,7 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
   ipcMain.handle(C.LIST_PROVIDER_MODELS, async (_event, { method, tempKeys } = {}) => {
     try {
       const source = new EnhancedSubtitleTranslator();
-      source.apiKeys = { ...source.apiKeys, ...(tempKeys || {}) };
+      source.apiKeys = mergeTemporaryKeys(source.apiKeys, tempKeys);
       return { success: true, models: await source.listModels(source.resolveProvider(method)) };
     } catch (error) {
       return { success: false, error: error.message };
@@ -228,7 +243,7 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     try {
       if (tempKeys && Object.keys(tempKeys).length) {
         const temporary = new EnhancedSubtitleTranslator();
-        temporary.apiKeys = { ...temporary.apiKeys, ...tempKeys };
+        temporary.apiKeys = mergeTemporaryKeys(temporary.apiKeys, tempKeys);
         return { success: true, results: await temporary.validateApiKeys() };
       }
       return { success: true, results: await translator.validateApiKeys() };
@@ -267,4 +282,8 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
   });
 }
 
-module.exports = { checkForUpdates, registerSettingsHandlers };
+module.exports = {
+  mergeTemporaryKeys,
+  checkForUpdates,
+  registerSettingsHandlers,
+};

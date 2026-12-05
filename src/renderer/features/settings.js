@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
 // 모델 이름 현지화 — select 드롭다운 욵은 한 줄이라 길면 잘린다. 여긴 이름+용량+추천마크만 짧게.
 // 긴 설명은 MODEL_DESC_I18N으로 분리해 select 아래 줄에서 풀로 보여준다.
 
@@ -1340,7 +1341,7 @@ function setProviderSettingsLoading(loading) {
     });
 }
 
-function showSettingsLoadError(error, loadToken, modal, retryLoad) {
+function showSettingsLoadError(error, loadToken, _modal, retryLoad) {
   if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
   const status = document.getElementById('apiKeyStatus');
   if (!status) return;

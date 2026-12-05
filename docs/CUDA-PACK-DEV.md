@@ -12,8 +12,8 @@ To test the real download against a local server:
    (`<packVersion>` and the `v2.6.0` folder come from `src/main/services/cuda-pack-layout.js` / `cuda-pack-manifest.json`;
    the script also writes the `.sha256` next to the zip).
 3. Serve it: `node scripts/dev-cuda-pack-server.js mock-pack 8765`
-4. Start the app with `WST_CUDA_PACK_ORIGIN=http://127.0.0.1:8765`.
+4. Start the app with `WST_DEV_PACK=1` and `WST_CUDA_PACK_ORIGIN=http://127.0.0.1:8765`.
 
-`WST_CUDA_PACK_ORIGIN` is honoured only for a loopback `http://` address (`127.0.0.1`, `localhost`, `[::1]`); any other
-value is ignored, so it cannot redirect the download of a release build to another host. The downloaded files are still
+`WST_CUDA_PACK_ORIGIN` is honoured only when `WST_DEV_PACK=1` is also set, and only for a loopback `http://` address
+(`127.0.0.1`, `localhost`, `[::1]`); any other value is ignored, so it cannot redirect the download of a release build to another host. The downloaded files are still
 verified against the manifest (size and SHA-256) before anything is linked.

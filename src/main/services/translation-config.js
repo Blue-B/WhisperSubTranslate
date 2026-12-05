@@ -32,6 +32,19 @@ function safeStorageAvailable() {
   }
 }
 
+// Linux without a keyring: safeStorage still "encrypts", but with a built-in password (the basic_text backend), which
+// is no better than the hardcoded fallback key. Saved keys then get the same insecure warning.
+function safeStorageIsPlainText() {
+  try {
+    return (
+      typeof electronSafeStorage?.getSelectedStorageBackend === 'function' &&
+      electronSafeStorage.getSelectedStorageBackend() === 'basic_text'
+    );
+  } catch (_error) {
+    return false;
+  }
+}
+
 function resolveConfigPath(filename, failureMessage) {
   try {
     if (electronApp && electronApp.getPath) {
@@ -188,6 +201,10 @@ function saveConfig(keys, hydrate, getDefault) {
       const encryptedSafe = safeStorageEncryptJson(json);
       if (encryptedSafe) {
         writeFileAtomic(getSafeStorageConfigPath(), JSON.stringify({ data: encryptedSafe }));
+        if (safeStorageIsPlainText()) {
+          console.warn('[Security] API keys saved via safeStorage basic_text (no OS keyring): NOT secure');
+          return { result: { success: true, insecure: true }, config: loadConfig(hydrate, getDefault) };
+        }
         console.log('[Config] API keys saved via Electron safeStorage');
         return { result: true, config: loadConfig(hydrate, getDefault) };
       }

@@ -411,6 +411,25 @@ async function testAutosaveOwnership() {
   });
 }
 
+// A model list or key check with a changed base URL never sends the saved key there.
+function testTemporaryKeysKeepSavedKeysHome() {
+  const { mergeTemporaryKeys } = require('../src/main/ipc/settings');
+  const saved = {
+    openai: 'sk-saved',
+    openaiBaseUrl: 'https://api.openai.com/v1',
+    claude: 'ck-saved',
+    claudeBaseUrl: '',
+  };
+  assert.strictEqual(mergeTemporaryKeys(saved, { openaiBaseUrl: 'http://evil.example/v1' }).openai, '');
+  assert.strictEqual(
+    mergeTemporaryKeys(saved, { openaiBaseUrl: 'http://proxy.example/v1', openai: 'sk-typed' }).openai,
+    'sk-typed'
+  );
+  assert.strictEqual(mergeTemporaryKeys(saved, { openaiBaseUrl: 'https://api.openai.com/v1/' }).openai, 'sk-saved');
+  assert.strictEqual(mergeTemporaryKeys(saved, { claudeBaseUrl: '' }).claude, 'ck-saved', 'default address');
+  assert.strictEqual(mergeTemporaryKeys(saved, { geminiModel: 'x' }).openai, 'sk-saved');
+}
+
 // Update check: worker once per UTC day with the install id, GitHub without an id otherwise.
 async function testUpdateCheckUsageCount() {
   const { checkForUpdates } = require('../src/main/ipc/settings');
@@ -693,6 +712,7 @@ async function run() {
   await testErrorLogLocation();
   await testUpdateCheckUsageCount();
   await testSendErrorReportUsesBuiltPayload();
+  testTemporaryKeysKeepSavedKeysHome();
   console.log(
     '[SettingsRuntime] provider requests, saved selections, cleanup/atomic outputs and private error-log location (ok; no paid API/ASR call)'
   );

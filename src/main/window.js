@@ -49,6 +49,7 @@ function createWindow(app, transcription, checkForUpdates) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       preload: path.join(SOURCE_ROOT, 'src', 'preload', 'index.js'),
       webSecurity: true,
       devTools: !app.isPackaged,

@@ -60,6 +60,14 @@ async function run() {
     assert.strictEqual(saved.config.enableCache, false);
     assert.strictEqual(config.loadConfig(hydrate, defaults).selectedLanguage, 'ja');
 
+    // Linux without a keyring: safeStorage's basic_text backend counts as insecure.
+    const basicTextDir = path.join(dir, 'plain-text');
+    fs.mkdirSync(basicTextDir);
+    config = loadConfigModule(basicTextDir, { ...fakeSafeStorage, getSelectedStorageBackend: () => 'basic_text' });
+    saved = config.saveConfig({ apiKey: 'plain-fake' }, hydrate, defaults);
+    assert.deepStrictEqual(saved.result, { success: true, insecure: true });
+    assert.strictEqual(config.loadConfig(hydrate, defaults).apiKey, 'plain-fake');
+
     const legacyDir = path.join(dir, 'legacy');
     fs.mkdirSync(legacyDir);
     config = loadConfigModule(legacyDir, { isEncryptionAvailable: () => false });

@@ -132,7 +132,8 @@ function ipLimitKey(raw) {
 const ipHashOf = (request, env) => hmacHex(env.REPORT_SALT, ipLimitKey(request.headers.get('cf-connecting-ip')));
 
 // Counts one ping for this client IP today in one statement. false once the IP is over PING_PER_IP_PER_DAY; from then on
-// the counter is no longer written either. Without REPORT_SALT, or if the counter fails, pings are counted as before.
+// the counter is no longer written either. Without REPORT_SALT, or if the counter fails, pings are counted as before:
+// then there is no per-IP limit, so random install ids could add rows to daily_installs without bound (README: Deploy).
 async function pingAllowed(request, env, day) {
   if (!env.REPORT_SALT) return true;
   try {
@@ -268,12 +269,21 @@ function normalizeReport(body) {
   return { id, version, os, payload: clean };
 }
 
+// IP-hash counters live two days from the start of the hour or day they count: a period P (YYYY-MM-DD or
+// YYYY-MM-DDTHH) goes once P is at or before the same prefix of now minus 48 hours. The hourly cron runs this, so no
+// row outlives two days by more than an hour.
 async function purgeOld(env, now) {
   const reports = new Date(now.getTime() - REPORT_LIMITS.keepDays * 86400000).toISOString();
-  const counters = new Date(now.getTime() - 2 * 86400000).toISOString().slice(0, 10);
+  const twoDaysAgo = new Date(now.getTime() - 2 * 86400000).toISOString();
+  const day = twoDaysAgo.slice(0, 10);
+  const hour = twoDaysAgo.slice(0, 13);
   await env.DB.prepare('DELETE FROM reports WHERE created_at < ?').bind(reports).run();
-  await env.DB.prepare('DELETE FROM ping_ip_days WHERE day < ?').bind(counters).run();
-  await env.DB.prepare('DELETE FROM report_counters WHERE period < ?').bind(counters).run();
+  await env.DB.prepare('DELETE FROM ping_ip_days WHERE day <= ?').bind(day).run();
+  await env.DB.prepare(
+    'DELETE FROM report_counters WHERE (length(period) = 10 AND period <= ?) OR (length(period) = 13 AND period <= ?)'
+  )
+    .bind(day, hour)
+    .run();
 }
 
 // The limit counters and the report row are written in one D1 batch, which runs as a single transaction: parallel
@@ -330,6 +340,10 @@ function reportLimitBatch(env, { ipHash, installId, now, bytes, row }) {
 // off (503) instead of limiting on the client-chosen id alone.
 async function handleReport(request, env, ctx) {
   if (!env.REPORT_SALT) return json({ error: 'reports are not enabled' }, 503);
+  // JSON only: a web page can send a text/plain POST without asking first, but not an application/json one (that needs
+  // a CORS preflight, which this worker never answers), so other sites cannot use up the day's report quota.
+  const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'unsupported media type' }, 415);
   const text = await readLimited(request, REPORT_MAX_BYTES);
   if (text === null) return json({ error: 'payload too large' }, 413);
   let body;
@@ -374,7 +388,7 @@ export default {
     if (url.pathname === '/v1/stats') return handleStats(request, url, env);
     return json({ error: 'not found' }, 404);
   },
-  // Daily cron (wrangler.toml): reports older than REPORT_LIMITS.keepDays and old limit counters are deleted.
+  // Hourly cron (wrangler.toml): reports older than REPORT_LIMITS.keepDays and limit counters older than two days go.
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(
       purgeOld(env, new Date(Date.now())).catch((error) => console.error('daily cleanup failed:', error?.message))

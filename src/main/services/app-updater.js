@@ -334,7 +334,8 @@ if (Invoke-Retry { Remove-Folder $OldDir }) { Write-Log 'updated' } else { Write
 Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue
 `;
 
-const psLiteral = (value) => `'${String(value).replace(/'/g, "''")}'`;
+// PowerShell also ends a single-quoted string at the curly quotes U+2018-U+201B; each one is doubled like '.
+const psLiteral = (value) => `'${String(value).replace(/['\u2018\u2019\u201A\u201B]/g, (quote) => quote + quote)}'`;
 
 // Starts the swap helper, which waits for this process to exit; restart=false is the "at next exit" path.
 // Node puts child processes in a kill-on-close job, and a detached (console-less) powershell.exe exits at
@@ -426,6 +427,7 @@ module.exports = {
   isBusy,
   offer,
   pickWindowsAssets,
+  psLiteral,
   runDownload,
   runJob,
   _updater: updater,

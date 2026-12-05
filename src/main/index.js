@@ -61,9 +61,11 @@ const JOB_CHANNELS = new Set([
   C.LOCAL_MODEL_DOWNLOAD,
 ]);
 
-// Development only: WST_CUDA_PACK_ORIGIN=http://127.0.0.1:<port> serves the pack from a local mock server
-// (see docs/CUDA-PACK-DEV.md). Only a loopback http address is accepted; anything else is ignored.
+// Development only: WST_DEV_PACK=1 together with WST_CUDA_PACK_ORIGIN=http://127.0.0.1:<port> serves the pack from a
+// local mock server (see docs/CUDA-PACK-DEV.md). Without the flag, or with anything but a loopback http address, the
+// origin is ignored.
 function devPackOrigin() {
+  if (process.env.WST_DEV_PACK !== '1') return '';
   const raw = process.env.WST_CUDA_PACK_ORIGIN || '';
   try {
     const url = new URL(raw);
@@ -128,7 +130,15 @@ function openMainWindow() {
   });
 }
 
+// Deny by default: the app asks for no camera, microphone, location, notifications and so on. Only writing plain text
+// to the clipboard (the Copy buttons) is allowed.
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write']);
+
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
+    callback(ALLOWED_PERMISSIONS.has(permission))
+  );
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission));
   if (!app.isPackaged) {
     app.commandLine.appendSwitch('js-flags', '--expose-gc');
     try {

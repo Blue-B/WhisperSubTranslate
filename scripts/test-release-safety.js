@@ -579,7 +579,7 @@ async function runReportWorkerTests() {
       new Request('https://worker.test/v1/report', {
         method: 'POST',
         body: typeof body === 'string' ? body : JSON.stringify(body),
-        headers: { 'cf-connecting-ip': ip, ...headers },
+        headers: { 'cf-connecting-ip': ip, 'content-type': 'application/json', ...headers },
       }),
       env,
       ctx
@@ -650,6 +650,14 @@ async function runReportWorkerTests() {
     await bad((r) => (r.payload.log = Array.from({ length: 201 }, () => 'line')));
     await bad((r) => (r.payload.log = ['y'.repeat(501)]));
     assert.strictEqual((await post('{not json')).status, 400);
+    // JSON only: a text/plain POST (what any web page may send without a preflight) or none at all is refused.
+    assert.strictEqual((await post(makeReport(), { headers: { 'content-type': 'text/plain' } })).status, 415);
+    assert.strictEqual((await post(makeReport(), { headers: { 'content-type': '' } })).status, 415);
+    assert.strictEqual(
+      (await post(makeReport(), { headers: { 'content-type': 'application/json; charset=utf-8' } })).status,
+      201
+    );
+    db.sqlite.exec('DELETE FROM reports WHERE id = (SELECT MAX(id) FROM reports)');
     assert.strictEqual(stored().length, 1, 'rejected reports are not stored');
 
     // Size: by declared Content-Length (early) and by the real body length.
@@ -759,13 +767,40 @@ async function runReportWorkerTests() {
     db.sqlite.prepare("INSERT INTO report_counters VALUES ('ip_day', 'x', '2026-01-01', 1, 0)").run();
     const waits = [];
     await worker.fetch(
-      new Request('https://worker.test/v1/report', { method: 'POST', body: JSON.stringify(makeReport()) }),
+      new Request('https://worker.test/v1/report', {
+        method: 'POST',
+        body: JSON.stringify(makeReport()),
+        headers: { 'content-type': 'application/json' },
+      }),
       env,
       { waitUntil: (promise) => waits.push(promise) }
     );
     await Promise.all(waits);
     assert.ok(!stored().some((r) => r.install_id === 'old'), 'purged while writing');
     assert.ok(!db.rows("SELECT * FROM report_counters WHERE period = '2026-01-01'").length, 'old counters purged');
+    // IP-hash counters live exactly two days from the start of their hour or day.
+    {
+      const at = (iso) => (clock = Date.parse(iso));
+      const saved = clock;
+      db.sqlite.exec('DELETE FROM report_counters; DELETE FROM ping_ip_days;');
+      const addCounter = (period) =>
+        db.sqlite.prepare("INSERT INTO report_counters VALUES ('ip_hour', 'h', ?, 1, 0)").run(period);
+      addCounter('2026-12-03');
+      addCounter('2026-12-03T10');
+      addCounter('2026-12-03T11');
+      db.sqlite.prepare("INSERT INTO ping_ip_days VALUES ('h', '2026-12-03', 1)").run();
+      const periods = () => db.rows('SELECT period FROM report_counters ORDER BY period').map((r) => r.period);
+      at('2026-12-05T10:59:00.000Z');
+      await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
+      await Promise.all(waits);
+      assert.deepStrictEqual(periods(), ['2026-12-03T11'], 'day and hour periods two days old are gone');
+      assert.strictEqual(db.rows('SELECT * FROM ping_ip_days').length, 0, 'ping counter two days old is gone');
+      at('2026-12-05T11:00:00.000Z');
+      await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
+      await Promise.all(waits);
+      assert.deepStrictEqual(periods(), [], 'the next hour goes an hour later');
+      clock = saved;
+    }
     insertOld('old2');
     await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
@@ -905,6 +940,12 @@ async function runAppUpdaterTests() {
   const updater = require(modulePath);
   try {
     assert.strictEqual(updater.UPDATE_TEST_ORIGIN, origin, 'test origin is honoured outside app.asar only');
+    // PowerShell ends a '...' string at ' and at the curly quotes U+2018-U+201B: all are doubled.
+    assert.strictEqual(
+      updater.psLiteral("C:\\Users\\O'Neil\\\u2018x\u2019"),
+      "'C:\\Users\\O''Neil\\\u2018\u2018x\u2019\u2019'"
+    );
+    assert.strictEqual(updater.psLiteral('a\u201Ab\u201Bc'), "'a\u201A\u201Ab\u201B\u201Bc'");
     assert.strictEqual(updater.compareVersions('2.10.0', '2.9.9'), 1);
     assert.strictEqual(updater.compareVersions('2.6.0', '2.6.0'), 0);
     assert.strictEqual(updater.compareVersions('2.5.2', '2.6.0'), -1);
