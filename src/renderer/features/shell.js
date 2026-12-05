@@ -603,7 +603,13 @@ function renderRunView() {
     document.getElementById('progressContainer').style.display = '';
   }
   updateRunKv();
-  updateRunMeta(file);
+  if (summary) {
+    // The line under the title holds the batch's counts instead of one file's length and languages.
+    document.getElementById('runDuration').textContent = '';
+    document.getElementById('runPair').textContent = summary.counts;
+  } else {
+    updateRunMeta(file);
+  }
   renderRunOutputs(file);
   updatePipeline();
   scheduleLiveDocRender(true);
@@ -1200,6 +1206,8 @@ function updatePipeline() {
   const pipeline = document.getElementById('pipeline');
   const file = fileQueue[selectedRunIndex];
   if (!pipeline || !file) return;
+  // The batch summary is about every file, so one file's steps are not shown under it.
+  pipeline.hidden = !!_batchSummary && !isProcessing && !translationSessionActive;
   const stage = runStageOf(file);
   const order = ['listen', 'write', 'translate'];
   const at = order.indexOf(stage.current);

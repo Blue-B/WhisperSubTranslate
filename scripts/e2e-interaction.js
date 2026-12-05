@@ -1342,6 +1342,41 @@ async function run() {
     ok('Problem report: redacted preview, copy / GitHub / send buttons');
   }
 
+  // A finished batch: the header shows the batch summary until a file is selected, then that file's own view.
+  {
+    const header = await w.evaluate(async () => {
+      const read = () => ({
+        title: document.getElementById('runFileName').textContent,
+        meta: document.getElementById('runPair').textContent,
+        pipeline: document.getElementById('pipeline').hidden,
+      });
+      window.__E2E_HOOK__.setFileQueue([
+        { path: 'C:/fake/one.mp4', name: 'one.mp4', status: 'completed', progress: 100 },
+        { path: 'C:/fake/two.mp4', name: 'two.mp4', status: 'error', lastError: 'Audio conversion failed (code: 1)' },
+      ]);
+      isProcessing = false;
+      setWorkspaceMode('progress');
+      announceBatchEnd();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const batch = read();
+      selectRunFile(0);
+      const picked = read();
+      window.__E2E_HOOK__.setFileQueue([]);
+      setWorkspaceMode('compose');
+      const d = I18N[currentUiLang];
+      return { batch, picked, expected: { title: d.allDoneWithErrors, meta: d.batchSummaryCounts(1, 1, 0) } };
+    });
+    if (
+      header.batch.title !== header.expected.title ||
+      header.batch.meta !== header.expected.meta ||
+      !header.batch.pipeline
+    )
+      fail(`Batch summary not in the header: ${JSON.stringify(header)}`);
+    if (header.picked.title === header.expected.title || header.picked.pipeline)
+      fail(`Selecting a file did not show its own view: ${JSON.stringify(header)}`);
+    ok('Finished batch: the header shows the batch summary until a file is selected');
+  }
+
   // Inspector "also save the original subtitles": plain line without translation, a real toggle with it, mirrored in Settings.
   {
     const original = await w.evaluate(async () => {
