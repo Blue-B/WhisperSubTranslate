@@ -36,6 +36,16 @@ module.exports = {
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
     autoRetryingFailed: (n) => `실패한 ${n}개 파일을 자동으로 재시도합니다...`,
     runBtnCount: (n) => `${n}개 파일 처리 시작`,
+    modelNeedsDownload: (name, size) => `${name}은(는) 한 번만 내려받으면 돼요 (${size}). 다운로드하고 바로 시작할까요?`,
+    modelDownloadDeclined: (name) => `${name} 다운로드를 취소해서 작업을 시작하지 않았어요`,
+    dlDone: (name) => `다운로드 완료: ${name}`,
+    dlSpeechModel: (percent, size) => `음성 인식 모델 내려받는 중 ${percent}%${size ? ` · ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `번역 모델 내려받는 중 ${percent}%${size ? ` · ${size}` : ''}`,
+    filesCount: (n) => `파일 ${n}개`,
+    frFree: (gb) => `${gb} GB 여유`,
+    frTotal: (size) => `총 ${size} · 내려받는 동안에도 앱을 쓸 수 있어요`,
+    gpuSbDownloading: (percent) => `내려받는 중 ${percent}%`,
+    gpuSbNoSpace: (gb) => `${gb}GB 공간 필요`,
     updateMessage: (version) => `v${version} 업데이트가 있습니다`,
     updateDownloading: (version, percent) => `v${version} 업데이트 내려받는 중… ${percent}%`,
     updatePaused: (version) => `v${version} 내려받기를 작업이 끝날 때까지 멈췄어요`,
@@ -43,20 +53,24 @@ module.exports = {
     updateNoSpace: (version, gb) => `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `다른 WhisperSubTranslate 창이 NVIDIA GPU 가속(CUDA)을 설치하고 있어요. 끝날 때까지 기다리는 동안에도 Vulkan/CPU로 계속 쓸 수 있습니다`
+        ? `다른 WhisperSubTranslate 창이 NVIDIA GPU 가속(CUDA)을 설치하고 있어요. 끝날 때까지 기다리는 동안에도 Vulkan/CPU로 계속 쓸 수 있어요`
         : reason === 'readonly'
-        ? `앱 폴더에 쓸 수 없어 NVIDIA GPU 가속(CUDA)을 설치할 수 없어요. 앱 폴더를 쓸 수 있는 위치(예: 문서 폴더)로 옮긴 뒤 다시 실행하세요. 그동안은 Vulkan/CPU로 실행됩니다`
-        : reason === 'app-drive'
-          ? `앱이 있는 드라이브에 NVIDIA GPU 가속(CUDA)을 둘 공간이 부족해요 (${gb}GB 필요). 공간을 확보하거나 앱 폴더를 여유 있는 드라이브로 옮기세요. 그동안은 Vulkan/CPU로 실행됩니다`
-          : state === 'downloading'
-        ? `NVIDIA GPU 가속(CUDA)을 내려받는 중… ${percent}% · 그동안은 Vulkan/CPU로 실행됩니다`
-        : state === 'disk-space'
-          ? `NVIDIA GPU 가속(CUDA)을 받을 디스크 공간이 부족해요 (${gb}GB 필요). Vulkan/CPU로 실행됩니다`
-          : state === 'paused'
-            ? `NVIDIA GPU 가속(CUDA) 내려받기를 작업이 끝날 때까지 멈췄어요`
-            : state === 'failed'
-              ? `NVIDIA GPU 가속(CUDA)을 설치하지 못했어요. Vulkan/CPU로 계속 실행되며 다음 실행 때 다시 시도합니다`
-              : `NVIDIA GPU 가속(CUDA)을 설치하는 중… 그동안은 Vulkan/CPU로 실행됩니다`,
+          ? `앱 폴더에 쓸 수 없어 NVIDIA GPU 가속(CUDA)을 설치할 수 없어요. 앱 폴더를 쓸 수 있는 위치(예: 문서 폴더)로 옮긴 뒤 다시 실행하세요. 그동안은 Vulkan/CPU로 실행돼요`
+          : reason === 'app-drive'
+            ? `앱이 있는 드라이브에 NVIDIA GPU 가속(CUDA)을 둘 공간이 부족해요 (${gb}GB 필요). 공간을 확보하거나 앱 폴더를 여유 있는 드라이브로 옮기세요. 그동안은 Vulkan/CPU로 실행돼요`
+            : state === 'downloading'
+              ? `NVIDIA GPU 가속(CUDA, 970 MB)을 내려받는 중… ${percent}% · 그동안은 Vulkan/CPU로 실행돼요`
+              : state === 'disk-space'
+                ? `NVIDIA GPU 가속(CUDA)을 받을 디스크 공간이 부족해요 (${gb}GB 필요). Vulkan/CPU로 실행돼요`
+                : state === 'paused'
+                  ? `NVIDIA GPU 가속(CUDA) 내려받기를 작업이 끝날 때까지 멈췄어요. 작업이 끝나면 이어서 받아요`
+                  : state === 'failed'
+                    ? `NVIDIA GPU 가속(CUDA)을 설치하지 못했어요. Vulkan/CPU로 계속 실행돼요. 다시 시도를 눌러 보세요`
+                    : state === 'extracting'
+                      ? `NVIDIA GPU 가속(CUDA) 파일을 푸는 중… 그동안은 Vulkan/CPU로 실행돼요`
+                      : state === 'verifying'
+                        ? `NVIDIA GPU 가속(CUDA) 파일을 확인하는 중… 그동안은 Vulkan/CPU로 실행돼요`
+                        : `NVIDIA GPU 가속(CUDA)을 켜는 중… 그동안은 Vulkan/CPU로 실행돼요`,
     langMoreSummary: (name, n) => `${name} 외 ${n}개`,
     logGroupMoreItems: (n) => `외 ${n}개 항목`,
   },
@@ -93,6 +107,16 @@ module.exports = {
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     autoRetryingFailed: (n) => `Auto-retrying ${n} failed file(s)...`,
     runBtnCount: (n) => `Start processing ${n} files`,
+    modelNeedsDownload: (name, size) => `${name} needs a one-time download (${size}). Download and start?`,
+    modelDownloadDeclined: (name) => `Download of ${name} was cancelled, so the job did not start`,
+    dlDone: (name) => `Download complete: ${name}`,
+    dlSpeechModel: (percent, size) => `Downloading speech model ${percent}%${size ? ` · ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `Downloading translation model ${percent}%${size ? ` · ${size}` : ''}`,
+    filesCount: (n) => (n === 1 ? '1 file' : `${n} files`),
+    frFree: (gb) => `${gb} GB free`,
+    frTotal: (size) => `Total ${size} · You can use the app while it downloads`,
+    gpuSbDownloading: (percent) => `downloading ${percent}%`,
+    gpuSbNoSpace: (gb) => `needs ${gb} GB`,
     updateMessage: (version) => `v${version} is available`,
     updateDownloading: (version, percent) => `Downloading v${version}… ${percent}%`,
     updatePaused: (version) => `v${version} download paused until the current job finishes`,
@@ -102,18 +126,22 @@ module.exports = {
       state === 'waiting'
         ? `Another WhisperSubTranslate window is installing NVIDIA GPU acceleration (CUDA). Waiting for it; Vulkan/CPU remain usable meanwhile`
         : reason === 'readonly'
-        ? `The app folder is read-only, so NVIDIA GPU acceleration (CUDA) cannot be installed. Move the app folder to a writable place (for example a folder in Documents) and start it again. Running on Vulkan/CPU meanwhile`
-        : reason === 'app-drive'
-          ? `Not enough free space on the app's drive for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Free some space or move the app folder to a drive with room. Running on Vulkan/CPU meanwhile`
-          : state === 'downloading'
-        ? `Downloading NVIDIA GPU acceleration (CUDA)… ${percent}% · running on Vulkan/CPU meanwhile`
-        : state === 'disk-space'
-          ? `Not enough disk space for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Running on Vulkan/CPU`
-          : state === 'paused'
-            ? `NVIDIA GPU acceleration (CUDA) download paused until the current job finishes`
-            : state === 'failed'
-              ? `Could not install NVIDIA GPU acceleration (CUDA). Continuing on Vulkan/CPU; it will be retried at the next start`
-              : `Installing NVIDIA GPU acceleration (CUDA)… running on Vulkan/CPU meanwhile`,
+          ? `The app folder is read-only, so NVIDIA GPU acceleration (CUDA) cannot be installed. Move the app folder to a writable place (for example a folder in Documents) and start it again. Running on Vulkan/CPU meanwhile`
+          : reason === 'app-drive'
+            ? `Not enough free space on the app's drive for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Free some space or move the app folder to a drive with room. Running on Vulkan/CPU meanwhile`
+            : state === 'downloading'
+              ? `Downloading NVIDIA GPU acceleration (CUDA, 970 MB)… ${percent}% · running on Vulkan/CPU meanwhile`
+              : state === 'disk-space'
+                ? `Not enough disk space for NVIDIA GPU acceleration (CUDA): ${gb} GB needed. Running on Vulkan/CPU`
+                : state === 'paused'
+                  ? `NVIDIA GPU acceleration (CUDA) download paused until the current job finishes, then it resumes`
+                  : state === 'failed'
+                    ? `Could not install NVIDIA GPU acceleration (CUDA). Continuing on Vulkan/CPU. Press Retry to try again`
+                    : state === 'extracting'
+                      ? `Unpacking NVIDIA GPU acceleration (CUDA)… running on Vulkan/CPU meanwhile`
+                      : state === 'verifying'
+                        ? `Verifying NVIDIA GPU acceleration (CUDA) files… running on Vulkan/CPU meanwhile`
+                        : `Activating NVIDIA GPU acceleration (CUDA)… running on Vulkan/CPU meanwhile`,
     langMoreSummary: (name, n) => `${name} +${n}`,
     logGroupMoreItems: (n) => `${n} more items`,
   },
@@ -150,6 +178,16 @@ module.exports = {
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     autoRetryingFailed: (n) => `失敗した${n}件のファイルを自動再試行します...`,
     runBtnCount: (n) => `${n}件のファイルを処理開始`,
+    modelNeedsDownload: (name, size) => `${name} は一度だけダウンロードが必要です (${size})。ダウンロードして開始しますか？`,
+    modelDownloadDeclined: (name) => `${name} のダウンロードをキャンセルしたため、作業を開始しませんでした`,
+    dlDone: (name) => `ダウンロード完了: ${name}`,
+    dlSpeechModel: (percent, size) => `音声認識モデルをダウンロード中 ${percent}%${size ? ` · ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `翻訳モデルをダウンロード中 ${percent}%${size ? ` · ${size}` : ''}`,
+    filesCount: (n) => `${n}件のファイル`,
+    frFree: (gb) => `空き ${gb} GB`,
+    frTotal: (size) => `合計 ${size} · ダウンロード中もアプリを使えます`,
+    gpuSbDownloading: (percent) => `ダウンロード中 ${percent}%`,
+    gpuSbNoSpace: (gb) => `${gb}GB 必要`,
     updateMessage: (version) => `v${version} が利用可能です`,
     updateDownloading: (version, percent) => `v${version} をダウンロード中… ${percent}%`,
     updatePaused: (version) => `作業が終わるまで v${version} のダウンロードを一時停止しています`,
@@ -159,18 +197,22 @@ module.exports = {
       state === 'waiting'
         ? `別の WhisperSubTranslate ウィンドウが NVIDIA GPU アクセラレーション (CUDA) をインストール中です。完了を待つ間も Vulkan/CPU は引き続き使えます`
         : reason === 'readonly'
-        ? `アプリのフォルダーが書き込み不可のため、NVIDIA GPU アクセラレーション (CUDA) をインストールできません。アプリのフォルダーを書き込み可能な場所(例: ドキュメント内)に移動して再起動してください。それまでは Vulkan/CPU で実行します`
-        : reason === 'app-drive'
-          ? `アプリのあるドライブに NVIDIA GPU アクセラレーション (CUDA) の空き容量が足りません (${gb}GB 必要)。空きを作るか、余裕のあるドライブにアプリのフォルダーを移動してください。それまでは Vulkan/CPU で実行します`
-          : state === 'downloading'
-        ? `NVIDIA GPU アクセラレーション (CUDA) をダウンロード中… ${percent}% · それまでは Vulkan/CPU で実行します`
-        : state === 'disk-space'
-          ? `NVIDIA GPU アクセラレーション (CUDA) 用のディスク容量が足りません (${gb}GB 必要)。Vulkan/CPU で実行します`
-          : state === 'paused'
-            ? `作業が終わるまで NVIDIA GPU アクセラレーション (CUDA) のダウンロードを一時停止しています`
-            : state === 'failed'
-              ? `NVIDIA GPU アクセラレーション (CUDA) をインストールできませんでした。Vulkan/CPU で続行し、次回の起動時に再試行します`
-              : `NVIDIA GPU アクセラレーション (CUDA) をインストール中… それまでは Vulkan/CPU で実行します`,
+          ? `アプリのフォルダーが書き込み不可のため、NVIDIA GPU アクセラレーション (CUDA) をインストールできません。アプリのフォルダーを書き込み可能な場所(例: ドキュメント内)に移動して再起動してください。それまでは Vulkan/CPU で実行します`
+          : reason === 'app-drive'
+            ? `アプリのあるドライブに NVIDIA GPU アクセラレーション (CUDA) の空き容量が足りません (${gb}GB 必要)。空きを作るか、余裕のあるドライブにアプリのフォルダーを移動してください。それまでは Vulkan/CPU で実行します`
+            : state === 'downloading'
+              ? `NVIDIA GPU アクセラレーション (CUDA、970 MB) をダウンロード中… ${percent}% · それまでは Vulkan/CPU で実行します`
+              : state === 'disk-space'
+                ? `NVIDIA GPU アクセラレーション (CUDA) 用のディスク容量が足りません (${gb}GB 必要)。Vulkan/CPU で実行します`
+                : state === 'paused'
+                  ? `作業が終わるまで NVIDIA GPU アクセラレーション (CUDA) のダウンロードを一時停止しています。終わったら再開します`
+                  : state === 'failed'
+                    ? `NVIDIA GPU アクセラレーション (CUDA) をインストールできませんでした。Vulkan/CPU で続行します。「再試行」を押してください`
+                    : state === 'extracting'
+                      ? `NVIDIA GPU アクセラレーション (CUDA) を展開中… それまでは Vulkan/CPU で実行します`
+                      : state === 'verifying'
+                        ? `NVIDIA GPU アクセラレーション (CUDA) のファイルを確認中… それまでは Vulkan/CPU で実行します`
+                        : `NVIDIA GPU アクセラレーション (CUDA) を有効にしています… それまでは Vulkan/CPU で実行します`,
     langMoreSummary: (name, n) => `${name} 他${n}件`,
     logGroupMoreItems: (n) => `他 ${n} 件`,
   },
@@ -207,6 +249,16 @@ module.exports = {
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     autoRetryingFailed: (n) => `正在自动重试 ${n} 个失败的文件...`,
     runBtnCount: (n) => `开始处理 ${n} 个文件`,
+    modelNeedsDownload: (name, size) => `${name} 需要一次性下载（${size}）。下载并开始吗？`,
+    modelDownloadDeclined: (name) => `已取消下载 ${name}，任务未开始`,
+    dlDone: (name) => `下载完成：${name}`,
+    dlSpeechModel: (percent, size) => `正在下载语音识别模型 ${percent}%${size ? ` · ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `正在下载翻译模型 ${percent}%${size ? ` · ${size}` : ''}`,
+    filesCount: (n) => `${n} 个文件`,
+    frFree: (gb) => `可用 ${gb} GB`,
+    frTotal: (size) => `共 ${size} · 下载期间仍可使用应用`,
+    gpuSbDownloading: (percent) => `下载中 ${percent}%`,
+    gpuSbNoSpace: (gb) => `需要 ${gb}GB`,
     updateMessage: (version) => `v${version} 已发布`,
     updateDownloading: (version, percent) => `正在下载 v${version}… ${percent}%`,
     updatePaused: (version) => `v${version} 的下载已暂停，当前任务结束后继续`,
@@ -216,18 +268,22 @@ module.exports = {
       state === 'waiting'
         ? `另一个 WhisperSubTranslate 窗口正在安装 NVIDIA GPU 加速（CUDA）。等待期间仍可使用 Vulkan/CPU`
         : reason === 'readonly'
-        ? `应用文件夹不可写，无法安装 NVIDIA GPU 加速（CUDA）。请把应用文件夹移到可写的位置（例如“文档”中的文件夹）后重新启动。期间使用 Vulkan/CPU 运行`
-        : reason === 'app-drive'
-          ? `应用所在驱动器空间不足，无法安装 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。请释放空间，或把应用文件夹移到空间充足的驱动器。期间使用 Vulkan/CPU 运行`
-          : state === 'downloading'
-        ? `正在下载 NVIDIA GPU 加速（CUDA）… ${percent}% · 期间使用 Vulkan/CPU 运行`
-        : state === 'disk-space'
-          ? `磁盘空间不足，无法下载 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。将使用 Vulkan/CPU 运行`
-          : state === 'paused'
-            ? `NVIDIA GPU 加速（CUDA）的下载已暂停，当前任务结束后继续`
-            : state === 'failed'
-              ? `无法安装 NVIDIA GPU 加速（CUDA）。将继续使用 Vulkan/CPU，下次启动时重试`
-              : `正在安装 NVIDIA GPU 加速（CUDA）… 期间使用 Vulkan/CPU 运行`,
+          ? `应用文件夹不可写，无法安装 NVIDIA GPU 加速（CUDA）。请把应用文件夹移到可写的位置（例如“文档”中的文件夹）后重新启动。期间使用 Vulkan/CPU 运行`
+          : reason === 'app-drive'
+            ? `应用所在驱动器空间不足，无法安装 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。请释放空间，或把应用文件夹移到空间充足的驱动器。期间使用 Vulkan/CPU 运行`
+            : state === 'downloading'
+              ? `正在下载 NVIDIA GPU 加速（CUDA，970 MB）… ${percent}% · 期间使用 Vulkan/CPU 运行`
+              : state === 'disk-space'
+                ? `磁盘空间不足，无法下载 NVIDIA GPU 加速（CUDA）（需要 ${gb}GB）。将使用 Vulkan/CPU 运行`
+                : state === 'paused'
+                  ? `NVIDIA GPU 加速（CUDA）的下载已暂停，当前任务结束后继续`
+                  : state === 'failed'
+                    ? `无法安装 NVIDIA GPU 加速（CUDA）。将继续使用 Vulkan/CPU。可点击“重试”再试一次`
+                    : state === 'extracting'
+                      ? `正在解压 NVIDIA GPU 加速（CUDA）… 期间使用 Vulkan/CPU 运行`
+                      : state === 'verifying'
+                        ? `正在校验 NVIDIA GPU 加速（CUDA）文件… 期间使用 Vulkan/CPU 运行`
+                        : `正在启用 NVIDIA GPU 加速（CUDA）… 期间使用 Vulkan/CPU 运行`,
     langMoreSummary: (name, n) => `${name} 等${n}个`,
     logGroupMoreItems: (n) => `另 ${n} 项`,
   },
@@ -264,6 +320,16 @@ module.exports = {
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     autoRetryingFailed: (n) => `Automatyczne ponawianie ${n} nieudanych plików...`,
     runBtnCount: (n) => `Rozpocznij przetwarzanie ${n} plików`,
+    modelNeedsDownload: (name, size) => `${name} wymaga jednorazowego pobrania (${size}). Pobrać i zacząć?`,
+    modelDownloadDeclined: (name) => `Anulowano pobieranie ${name}, więc zadanie nie ruszyło`,
+    dlDone: (name) => `Pobieranie zakończone: ${name}`,
+    dlSpeechModel: (percent, size) => `Pobieranie modelu mowy ${percent}%${size ? ` · ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `Pobieranie modelu tłumaczenia ${percent}%${size ? ` · ${size}` : ''}`,
+    filesCount: (n) => (n === 1 ? '1 plik' : `${n} plików`),
+    frFree: (gb) => `${gb} GB wolne`,
+    frTotal: (size) => `Razem ${size} · Podczas pobierania możesz korzystać z aplikacji`,
+    gpuSbDownloading: (percent) => `pobieranie ${percent}%`,
+    gpuSbNoSpace: (gb) => `potrzeba ${gb} GB`,
     updateMessage: (version) => `v${version} jest dostępna`,
     updateDownloading: (version, percent) => `Pobieranie v${version}… ${percent}%`,
     updatePaused: (version) => `Pobieranie v${version} wstrzymane do końca bieżącego zadania`,
@@ -273,18 +339,22 @@ module.exports = {
       state === 'waiting'
         ? `Inne okno WhisperSubTranslate instaluje przyspieszenie GPU NVIDIA (CUDA). Czekam na nie; w międzyczasie nadal działa Vulkan/CPU`
         : reason === 'readonly'
-        ? `Folder aplikacji jest tylko do odczytu, więc nie można zainstalować przyspieszenia GPU NVIDIA (CUDA). Przenieś folder aplikacji w miejsce z możliwością zapisu (np. folder w Dokumentach) i uruchom ją ponownie. W międzyczasie działa Vulkan/CPU`
-        : reason === 'app-drive'
-          ? `Za mało wolnego miejsca na dysku z aplikacją na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Zwolnij miejsce lub przenieś folder aplikacji na dysk z miejscem. W międzyczasie działa Vulkan/CPU`
-          : state === 'downloading'
-        ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA)… ${percent}% · w międzyczasie działa Vulkan/CPU`
-        : state === 'disk-space'
-          ? `Za mało miejsca na dysku na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Działa Vulkan/CPU`
-          : state === 'paused'
-            ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA) wstrzymane do końca bieżącego zadania`
-            : state === 'failed'
-              ? `Nie udało się zainstalować przyspieszenia GPU NVIDIA (CUDA). Działa Vulkan/CPU; ponowna próba przy następnym uruchomieniu`
-              : `Instalowanie przyspieszenia GPU NVIDIA (CUDA)… w międzyczasie działa Vulkan/CPU`,
+          ? `Folder aplikacji jest tylko do odczytu, więc nie można zainstalować przyspieszenia GPU NVIDIA (CUDA). Przenieś folder aplikacji w miejsce z możliwością zapisu (np. folder w Dokumentach) i uruchom ją ponownie. W międzyczasie działa Vulkan/CPU`
+          : reason === 'app-drive'
+            ? `Za mało wolnego miejsca na dysku z aplikacją na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Zwolnij miejsce lub przenieś folder aplikacji na dysk z miejscem. W międzyczasie działa Vulkan/CPU`
+            : state === 'downloading'
+              ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA, 970 MB)… ${percent}% · w międzyczasie działa Vulkan/CPU`
+              : state === 'disk-space'
+                ? `Za mało miejsca na dysku na przyspieszenie GPU NVIDIA (CUDA): potrzeba ${gb} GB. Działa Vulkan/CPU`
+                : state === 'paused'
+                  ? `Pobieranie przyspieszenia GPU NVIDIA (CUDA) wstrzymane do końca bieżącego zadania, potem zostanie wznowione`
+                  : state === 'failed'
+                    ? `Nie udało się zainstalować przyspieszenia GPU NVIDIA (CUDA). Działa Vulkan/CPU. Naciśnij „Ponów”, aby spróbować ponownie`
+                    : state === 'extracting'
+                      ? `Rozpakowywanie przyspieszenia GPU NVIDIA (CUDA)… w międzyczasie działa Vulkan/CPU`
+                      : state === 'verifying'
+                        ? `Sprawdzanie plików przyspieszenia GPU NVIDIA (CUDA)… w międzyczasie działa Vulkan/CPU`
+                        : `Włączanie przyspieszenia GPU NVIDIA (CUDA)… w międzyczasie działa Vulkan/CPU`,
     logGroupMoreItems: (n) => `${n} więcej`,
     langMoreSummary: (name, n) => `${name} +${n}`,
   },
