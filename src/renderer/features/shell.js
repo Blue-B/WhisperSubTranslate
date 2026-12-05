@@ -397,6 +397,7 @@ function followActiveFile() {
 }
 
 function selectRunFile(index) {
+  _batchSummary = null; // a picked file shows its own view
   _runFollow = index === _activeFileIndex();
   selectedRunIndex = index;
   if (document.getElementById('viewWorkspace').dataset.mode !== 'progress') setWorkspaceMode('progress');
@@ -407,6 +408,7 @@ function selectRunFile(index) {
 
 // Called when processing starts: show the file that is being worked on.
 function showRunView() {
+  _batchSummary = null;
   _runFollow = true;
   selectedRunIndex = _defaultRunIndex();
   setWorkspaceMode('progress');
@@ -558,9 +560,12 @@ function renderRunView() {
     renderLiveDoc();
     return;
   }
-  name.textContent = _fileLabel(file);
-  name.title = file.path;
   const active = file.status === 'processing' || file.status === 'translating';
+  const running = isProcessing || translationSessionActive;
+  // A finished batch: the header shows what the whole batch made until a file is selected.
+  const summary = !active && !running ? _batchSummary : null;
+  name.textContent = summary ? summary.title : _fileLabel(file);
+  name.title = summary ? '' : file.path;
   const title = document.getElementById('progressTitle');
   const chip =
     file.status === 'completed'
@@ -568,12 +573,11 @@ function renderRunView() {
       : file.status === 'error' || file.status === 'stopped'
         ? 'chip-error'
         : 'chip-accent';
-  title.className = `chip ${chip}`;
-  if (!active) title.textContent = _runFileSteps(file);
+  title.className = `chip ${summary ? 'chip-success' : chip}`;
+  if (!active) title.textContent = summary ? d.progressComplete : _runFileSteps(file);
   document.getElementById('progressContainer').style.display = active || isProcessing ? '' : 'none';
   // Stop belongs to the file that is being worked on; a finished or failed file offers Retry / Remove instead.
-  const running = isProcessing || translationSessionActive;
-  const failed = file.status === 'error' || file.status === 'stopped';
+  const failed = !summary && (file.status === 'error' || file.status === 'stopped');
   // Stop stays reachable while a job runs, also when a finished file is on screen.
   document.getElementById('stopBtn').style.display = active || running ? 'inline-flex' : 'none';
   document.getElementById('runRetryBtn').hidden = !failed;
@@ -588,12 +592,12 @@ function renderRunView() {
     // A file that is not being worked on shows its own result, not the running job's progress.
     // A failed or stopped file made nothing: its bar is empty, not frozen where a later file's progress left it.
     const value =
-      file.status === 'completed'
+      summary || file.status === 'completed'
         ? 100
         : ['error', 'stopped'].includes(file.status)
           ? 0
           : Math.round(file.progress || 0);
-    document.getElementById('progressText').textContent = _runFileSteps(file);
+    document.getElementById('progressText').textContent = summary ? summary.counts : _runFileSteps(file);
     document.getElementById('progressFill').style.width = `${value}%`;
     document.getElementById('progressPercent').textContent = `${value}%`;
     document.getElementById('progressContainer').style.display = '';

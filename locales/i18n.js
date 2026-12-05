@@ -690,6 +690,8 @@ const I18N = {
     fileProcessed: (name) => `파일 처리 완료: ${name}`,
     allTasksComplete: (success, error, stopped) =>
       `전체 작업 완료! (성공: ${success}개, 실패: ${error}개, 중지: ${stopped}개)`,
+    batchSummaryCounts: (done, failed, skipped) =>
+      [`완료 ${done}개`, failed && `실패 ${failed}개`, skipped && `건너뜀 ${skipped}개`].filter(Boolean).join(' · '),
     translationTranslatingProgress: (current, total) => `번역 중... ${current}/${total}`,
     filesAddedToQueue: (count) => `${count}개 파일이 대기열에 추가되었습니다.`,
     fileSelectError: (msg) => `파일 선택 중 오류 발생: ${msg}`,
@@ -1466,6 +1468,8 @@ const I18N = {
     fileProcessed: (name) => `File processed: ${name}`,
     allTasksComplete: (success, error, stopped) =>
       `All tasks complete! (Success: ${success}, Failed: ${error}, Stopped: ${stopped})`,
+    batchSummaryCounts: (done, failed, skipped) =>
+      [`${done} done`, failed && `${failed} failed`, skipped && `${skipped} skipped`].filter(Boolean).join(' · '),
     translationTranslatingProgress: (current, total) => `Translating... ${current}/${total}`,
     filesAddedToQueue: (count) => `${count} file(s) added to queue.`,
     fileSelectError: (msg) => `Error selecting file: ${msg}`,
@@ -2243,6 +2247,8 @@ const I18N = {
     fileProcessed: (name) => `ファイル処理完了: ${name}`,
     allTasksComplete: (success, error, stopped) =>
       `全作業完了！ (成功: ${success}件, 失敗: ${error}件, 停止: ${stopped}件)`,
+    batchSummaryCounts: (done, failed, skipped) =>
+      [`完了 ${done}件`, failed && `失敗 ${failed}件`, skipped && `スキップ ${skipped}件`].filter(Boolean).join(' · '),
     translationTranslatingProgress: (current, total) => `翻訳中... ${current}/${total}`,
     filesAddedToQueue: (count) => `${count}件のファイルがキューに追加されました。`,
     fileSelectError: (msg) => `ファイル選択中にエラーが発生: ${msg}`,
@@ -2994,6 +3000,8 @@ const I18N = {
     fileProcessed: (name) => `文件处理完成: ${name}`,
     allTasksComplete: (success, error, stopped) =>
       `全部任务完成！ (成功: ${success}个, 失败: ${error}个, 停止: ${stopped}个)`,
+    batchSummaryCounts: (done, failed, skipped) =>
+      [`完成 ${done} 个`, failed && `失败 ${failed} 个`, skipped && `跳过 ${skipped} 个`].filter(Boolean).join(' · '),
     translationTranslatingProgress: (current, total) => `翻译中... ${current}/${total}`,
     filesAddedToQueue: (count) => `已添加 ${count} 个文件到队列。`,
     fileSelectError: (msg) => `选择文件时出错: ${msg}`,
@@ -3780,6 +3788,8 @@ const I18N = {
     fileProcessed: (name) => `Plik przetworzony: ${name}`,
     allTasksComplete: (success, error, stopped) =>
       `Wszystkie zadania zakończone! (Sukces: ${success}, Błędy: ${error}, Zatrzymane: ${stopped})`,
+    batchSummaryCounts: (done, failed, skipped) =>
+      [`Gotowe: ${done}`, failed && `Błędy: ${failed}`, skipped && `Pominięte: ${skipped}`].filter(Boolean).join(' · '),
     translationTranslatingProgress: (current, total) => `Tłumaczenie... ${current}/${total}`,
     filesAddedToQueue: (count) => `Dodano ${count} plik(ów) do kolejki.`,
     fileSelectError: (msg) => `Błąd wyboru pliku: ${msg}`,

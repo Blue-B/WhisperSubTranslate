@@ -82,6 +82,48 @@ function translationRequest(file, input, method, language, speakerDashes, transc
   return { ...options, filePath: input, sessionId: _processingEpoch };
 }
 
+// The end of a batch: the toast, the log line and, when files were made, the batch summary the header shows until a
+// file is selected (a stopped or all-failed batch keeps the file's own view).
+function announceBatchEnd() {
+  const completedCount = fileQueue.filter((f) => f.status === 'completed').length;
+  const errorCount = fileQueue.filter((f) => f.status === 'error').length;
+  const stoppedCount = fileQueue.filter((f) => f.status === 'stopped').length;
+  const skippedCount = fileQueue.filter((f) => f.status === 'skipped').length;
+
+  const d = I18N[currentUiLang];
+  const summary = (title) => {
+    _batchSummary = { title, counts: d.batchSummaryCounts(completedCount, errorCount, skippedCount) };
+  };
+  if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
+    showToast(d.allStopped || 'Processing stopped.');
+  } else if (errorCount > 0 && completedCount === 0) {
+    stopProgressAnimation(); // the header shows the failed file, never "Complete!"
+    showToast(allFailedMessage(), { tone: 'error' });
+  } else if (skippedCount > 0 && completedCount === 0) {
+    // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
+    summary(d.allDoneNoTr || 'All files completed!');
+    setProgressTarget(100, d.allDoneNoTr || 'All files completed!');
+  } else if (errorCount > 0) {
+    summary(d.allDoneWithErrors);
+    setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);
+    showToast(d.allDoneWithErrors || `Done with ${errorCount} error(s)`, {
+      label: d.toastOpenFolder,
+      onClick: openOutputFolder,
+    });
+  } else {
+    const _k = getAllDoneKey(document.getElementById('translationSelect')?.value);
+    summary(d[_k]);
+    setProgressTarget(100, d[_k]);
+    showToast(d[_k], { label: d.toastOpenFolder, onClick: openOutputFolder });
+    try {
+      playCompletionSound();
+    } catch (error) {
+      console.log('[Audio] Failed to play completion sound:', error.message);
+    }
+  }
+  addOutput(`\n${d.allTasksComplete(completedCount, errorCount, stoppedCount)}\n`);
+}
+
 const _localFitAccepted = new Set();
 
 async function continueProcessing() {
@@ -138,39 +180,7 @@ async function continueProcessing() {
     // 번역 select 재활성화 (완료 경로와 동일하게 — 안 하면 영구 비활성)
     if (typeof updateUIMode === 'function') updateUIMode();
 
-    const completedCount = fileQueue.filter((f) => f.status === 'completed').length;
-    const errorCount = fileQueue.filter((f) => f.status === 'error').length;
-    const stoppedCount = fileQueue.filter((f) => f.status === 'stopped').length;
-    const skippedCount = fileQueue.filter((f) => f.status === 'skipped').length;
-
-    {
-      const d = I18N[currentUiLang];
-      if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
-        showToast(d.allStopped || 'Processing stopped.');
-      } else if (errorCount > 0 && completedCount === 0) {
-        stopProgressAnimation(); // the header shows the failed file, never "Complete!"
-        showToast(allFailedMessage(), { tone: 'error' });
-      } else if (skippedCount > 0 && completedCount === 0) {
-        // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
-        setProgressTarget(100, d.allDoneNoTr || 'All files completed!');
-      } else if (errorCount > 0) {
-        setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);
-        showToast(d.allDoneWithErrors || `Done with ${errorCount} error(s)`, {
-          label: d.toastOpenFolder,
-          onClick: openOutputFolder,
-        });
-      } else {
-        const _k = getAllDoneKey(document.getElementById('translationSelect')?.value);
-        setProgressTarget(100, d[_k]);
-        showToast(d[_k], { label: d.toastOpenFolder, onClick: openOutputFolder });
-        try {
-          playCompletionSound();
-        } catch (error) {
-          console.log('[Audio] Failed to play completion sound:', error.message);
-        }
-      }
-      addOutput(`\n${d.allTasksComplete(completedCount, errorCount, stoppedCount)}\n`);
-    }
+    announceBatchEnd();
     return;
   }
 
@@ -399,6 +409,7 @@ async function continueProcessing() {
       const dlEntry = speechEntry;
       const dlSize = dlEntry?.size || '';
       const dlD = I18N[currentUiLang];
+      const startPercent = Math.round((inFlight && _lastModelProgress.get(dlEntry.id)?.percent) || 0);
       addOutput(`${dlD.downloadingModel}: ${model}${dlSize ? ` (${dlSize})` : ''}\n`);
       setDownloadPhase(file, startPercent, dlD.dlSpeechModel(startPercent, dlSize));
       const stopListening = window.electronAPI.onWhisperModelProgress?.(({ modelName, percent, stage }) => {
@@ -409,7 +420,6 @@ async function continueProcessing() {
           (stage && dlD.downloadStage[stage]) || dlD.dlSpeechModel(Math.round(percent), dlSize)
         );
       });
-      const startPercent = Math.round((inFlight && _lastModelProgress.get(dlEntry.id)?.percent) || 0);
       let dlResult;
       try {
         dlResult = inFlight
@@ -744,38 +754,6 @@ async function continueProcessing() {
     // 번역 select 재활성화 (완료 경로와 동일하게 — 안 하면 영구 비활성)
     if (typeof updateUIMode === 'function') updateUIMode();
 
-    const completedCount = fileQueue.filter((f) => f.status === 'completed').length;
-    const errorCount = fileQueue.filter((f) => f.status === 'error').length;
-    const stoppedCount = fileQueue.filter((f) => f.status === 'stopped').length;
-    const skippedCount = fileQueue.filter((f) => f.status === 'skipped').length;
-
-    {
-      const d = I18N[currentUiLang];
-      if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
-        showToast(d.allStopped || 'Processing stopped.');
-      } else if (errorCount > 0 && completedCount === 0) {
-        stopProgressAnimation(); // the header shows the failed file, never "Complete!"
-        showToast(allFailedMessage(), { tone: 'error' });
-      } else if (skippedCount > 0 && completedCount === 0) {
-        // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
-        setProgressTarget(100, d.allDoneNoTr || 'All files completed!');
-      } else if (errorCount > 0) {
-        setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);
-        showToast(d.allDoneWithErrors || `Done with ${errorCount} error(s)`, {
-          label: d.toastOpenFolder,
-          onClick: openOutputFolder,
-        });
-      } else {
-        const _k = getAllDoneKey(document.getElementById('translationSelect')?.value);
-        setProgressTarget(100, d[_k]);
-        showToast(d[_k], { label: d.toastOpenFolder, onClick: openOutputFolder });
-        try {
-          playCompletionSound();
-        } catch (error) {
-          console.log('[Audio] Failed to play completion sound:', error.message);
-        }
-      }
-      addOutput(`\n${d.allTasksComplete(completedCount, errorCount, stoppedCount)}\n`);
-    }
+    announceBatchEnd();
   }
 }

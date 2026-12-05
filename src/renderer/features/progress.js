@@ -1,5 +1,9 @@
 /* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
 // No job is running and the processing view shows a finished, failed or waiting file.
+// The finished batch's summary for the header ({ title, counts }): shown from the end of a batch until the user selects
+// a file or a new run starts.
+let _batchSummary = null;
+
 function _runViewOwnsHeader() {
   if (isProcessing || translationSessionActive) return false;
   const shown = typeof selectedRunIndex !== 'undefined' ? fileQueue[selectedRunIndex] : null;
