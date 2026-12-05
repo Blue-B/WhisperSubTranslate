@@ -386,41 +386,11 @@ if (window?.electronAPI) {
               // 번역 select 비활성 해제 (배치 종료 후 변경 가능)
               if (typeof updateUIMode === 'function') updateUIMode();
 
-              const completedCount = fileQueue.filter((f) => f.status === 'completed').length;
-              const errorCount = fileQueue.filter((f) => f.status === 'error').length;
-              const stoppedCount = fileQueue.filter((f) => f.status === 'stopped').length;
-
               // UX: 짧은 지연 후 100%로 마무리
               setTimeout(() => {
                 // 이 콜백도 stale이면 (완료 도중 중지/재시작) 토스트/사운드를 건드리지 않는다.
                 if (completeEpoch !== _processingEpoch) return;
-                const d = I18N[currentUiLang];
-                if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
-                  showToast(d.allStopped || 'Processing stopped.');
-                } else if (errorCount > 0 && completedCount === 0) {
-                  // 전원 실패: 완료 효과음 X, 실패 토스트
-                  stopProgressAnimation(); // the header shows the failed file, never "Complete!"
-                  showToast(allFailedMessage(), { tone: 'error' });
-                } else if (errorCount > 0) {
-                  // 부분 실패: 경고 토스트, 효과음 X
-                  setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);
-                  showToast(d.allDoneWithErrors || `Done with ${errorCount} error(s)`, {
-                    label: d.toastOpenFolder,
-                    onClick: openOutputFolder,
-                  });
-                } else {
-                  {
-                    const _k = getAllDoneKey(document.getElementById('translationSelect')?.value);
-                    setProgressTarget(100, d[_k]);
-                    showToast(d[_k], { label: d.toastOpenFolder, onClick: openOutputFolder });
-                  }
-                  try {
-                    playCompletionSound();
-                  } catch (error) {
-                    console.log('[Audio] Failed to play completion sound:', error.message);
-                  }
-                }
-                addOutput(`\n${d.allTasksComplete(completedCount, errorCount, stoppedCount)}\n`);
+                announceBatchEnd();
               }, 400);
             }
           } catch (error) {
