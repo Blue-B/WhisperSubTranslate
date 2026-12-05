@@ -311,7 +311,20 @@ function renderLiveDoc() {
   if (file.status === 'error' && file.lastError) {
     const err = document.createElement('li');
     err.className = 'doc-error';
-    err.textContent = getLocalizedError(file.lastError);
+    const { text, detail } = describeError(file.lastError);
+    const line = document.createElement('p');
+    line.textContent = text;
+    err.appendChild(line);
+    if (detail) {
+      const more = document.createElement('details');
+      more.className = 'doc-error-details';
+      const summary = document.createElement('summary');
+      summary.textContent = (I18N[currentUiLang] || I18N.ko).errorDetails;
+      const pre = document.createElement('pre');
+      pre.textContent = detail;
+      more.append(summary, pre);
+      err.appendChild(more);
+    }
     doc.appendChild(err);
   }
   if (follow) {

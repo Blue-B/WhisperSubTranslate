@@ -521,5 +521,13 @@
   "outLabelOriginal": "Original",
   "outLabelSubtitles": "subtitles",
   "modelSizeSharedTip": "Shared with Large v2 Sync",
-  "allProcessedHint": "All files processed"
+  "allProcessedHint": "All files processed",
+  "errorAudioConvert": "The audio couldn't be converted. The file may be damaged or in an unsupported format.",
+  "errorFileMissing": "The file couldn't be found. Check whether it was moved or deleted.",
+  "errorModelLoad": "The model couldn't be loaded. Downloading it again often fixes this.",
+  "errorOutOfMemory": "Ran out of memory. Close other programs or try a smaller model.",
+  "errorGenericFriendly": "This file couldn't be processed. Details are below.",
+  "errorDetails": "Details",
+  "runRetry": "Retry",
+  "runRemove": "Remove from list"
 }

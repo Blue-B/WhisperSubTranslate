@@ -473,8 +473,30 @@ function getLocalizedError(errorMessage) {
   ) {
     return lang.errorApiQuotaExceeded;
   }
+  // Common failures with a plain-language line; the raw text stays in the details and the log.
+  if (/Audio conversion failed|ffmpeg/i.test(errorMessage)) return lang.errorAudioConvert || errorMessage;
+  if (/ENOENT|no such file|File not found|does not exist/i.test(errorMessage)) {
+    return lang.errorFileMissing || errorMessage;
+  }
+  if (/out of memory|ENOMEM|allocation failed|bad_alloc/i.test(errorMessage)) {
+    return lang.errorOutOfMemory || errorMessage;
+  }
+  if (/Failed to load model|model load|invalid model|LOCAL_MODEL_LOAD/i.test(errorMessage)) {
+    return lang.errorModelLoad || errorMessage;
+  }
 
   return errorMessage;
+}
+
+// The friendly line for a failed file, plus the raw detail when it differs (unknown errors get a generic line).
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by live-doc.js
+function describeError(errorMessage) {
+  const lang = I18N[currentUiLang] || I18N.ko;
+  const raw = String(errorMessage || '').trim();
+  const text = getLocalizedError(raw);
+  if (!raw) return { text, detail: '' };
+  if (text === raw) return { text: lang.errorGenericFriendly || raw, detail: raw };
+  return { text, detail: raw };
 }
 
 function localizeLog(text) {

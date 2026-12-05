@@ -491,9 +491,13 @@ async function continueProcessing() {
       try {
         saveFileToHistory(file, result.error);
       } catch (_e) {}
-      addOutput(
-        `[${i + 1}/${fileQueue.length}] ${I18N[currentUiLang].errorFailed}: ${fileName} - ${getLocalizedError(result.error)}\n`
-      );
+      {
+        // The log keeps the raw reason next to the friendly line.
+        const { text, detail } = describeError(result.error);
+        addOutput(
+          `[${i + 1}/${fileQueue.length}] ${I18N[currentUiLang].errorFailed}: ${fileName} - ${text}${detail && detail !== text ? ` (${detail})` : ''}\n`
+        );
+      }
       // 추출 실패 시 진행률 바 되돌림 (더 이상 처리할 파일이 없으면)
       stopIndeterminate();
       const remaining = fileQueue.filter(

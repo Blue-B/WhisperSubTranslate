@@ -521,5 +521,13 @@
   "outLabelOriginal": "Oryginał",
   "outLabelSubtitles": "napisy",
   "modelSizeSharedTip": "Współdzielone z Large v2 Sync",
-  "allProcessedHint": "Wszystko przetworzone"
+  "allProcessedHint": "Wszystko przetworzone",
+  "errorAudioConvert": "Nie udało się przekonwertować dźwięku. Plik może być uszkodzony lub w nieobsługiwanym formacie.",
+  "errorFileMissing": "Nie znaleziono pliku. Sprawdź, czy nie został przeniesiony lub usunięty.",
+  "errorModelLoad": "Nie udało się wczytać modelu. Ponowne pobranie modelu często pomaga.",
+  "errorOutOfMemory": "Zabrakło pamięci. Zamknij inne programy lub użyj mniejszego modelu.",
+  "errorGenericFriendly": "Nie udało się przetworzyć tego pliku. Szczegóły poniżej.",
+  "errorDetails": "Szczegóły",
+  "runRetry": "Ponów",
+  "runRemove": "Usuń z listy"
 }

@@ -521,5 +521,13 @@
   "outLabelOriginal": "원문",
   "outLabelSubtitles": "자막",
   "modelSizeSharedTip": "Large v2 싱크와 공유",
-  "allProcessedHint": "모두 처리했어요"
+  "allProcessedHint": "모두 처리했어요",
+  "errorAudioConvert": "오디오를 변환하지 못했어요. 파일이 손상됐거나 지원하지 않는 형식일 수 있어요.",
+  "errorFileMissing": "파일을 찾을 수 없어요. 옮기거나 지웠는지 확인해 주세요.",
+  "errorModelLoad": "모델을 불러오지 못했어요. 모델을 다시 받으면 해결되는 경우가 많아요.",
+  "errorOutOfMemory": "메모리가 부족했어요. 다른 프로그램을 닫거나 더 작은 모델을 써 보세요.",
+  "errorGenericFriendly": "이 파일을 처리하지 못했어요. 자세한 내용은 아래에서 볼 수 있어요.",
+  "errorDetails": "자세히 보기",
+  "runRetry": "다시 시도",
+  "runRemove": "목록에서 제거"
 }

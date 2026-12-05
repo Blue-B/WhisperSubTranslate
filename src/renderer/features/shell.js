@@ -113,6 +113,18 @@ function initNavigation() {
   document.getElementById('runBackBtn')?.addEventListener('click', () => {
     setWorkspaceMode('compose');
   });
+  document.getElementById('runRetryBtn')?.addEventListener('click', () => {
+    retryQueueItem(selectedRunIndex);
+    // Not running: the file is pending again, so go back to the list where Create starts it.
+    if (!isProcessing && !translationSessionActive) setWorkspaceMode('compose');
+    else renderRunView();
+  });
+  document.getElementById('runRemoveBtn')?.addEventListener('click', () => {
+    removeFromQueue(selectedRunIndex);
+    selectedRunIndex = Math.min(selectedRunIndex, fileQueue.length - 1);
+    if (!fileQueue.length || (!isProcessing && !translationSessionActive)) setWorkspaceMode('compose');
+    else renderRunView();
+  });
 
   // 1 / 2 / 3 switch views and , opens settings while no field has the focus (as before the redesign).
   document.addEventListener('keydown', (event) => {
@@ -282,7 +294,8 @@ function _translationSummary() {
   if (method === 'local') {
     return _selectedText('localModelSelect').replace(/\s*[·(].*$/, '') || 'Hy-MT3';
   }
-  return _selectedText('translationSelect');
+  // Short label (the name before the parenthesis); the full text is the tooltip.
+  return _selectedText('translationSelect').replace(/\s*[(（].*$/, '');
 }
 
 function updateInspectorSummary() {
@@ -292,6 +305,8 @@ function updateInspectorSummary() {
   };
   set('engineValueSpeech', _speechSummary());
   set('engineValueTranslation', _translationSummary());
+  const trValue = document.getElementById('engineValueTranslation');
+  if (trValue) trValue.title = _selectedText('translationSelect');
   set('engineValueDevice', _deviceSummary());
   renderStageChips();
   const method = document.getElementById('translationSelect')?.value || 'none';
@@ -524,8 +539,13 @@ function renderRunView() {
   title.className = `chip ${chip}`;
   if (!active) title.textContent = _runFileSteps(file);
   document.getElementById('progressContainer').style.display = active || isProcessing ? '' : 'none';
-  document.getElementById('stopBtn').style.display = isProcessing || translationSessionActive ? 'inline-flex' : 'none';
-  document.getElementById('runBackBtn').hidden = isProcessing || translationSessionActive;
+  // Stop belongs to the file that is being worked on; a finished or failed file offers Retry / Remove instead.
+  const running = isProcessing || translationSessionActive;
+  const failed = file.status === 'error' || file.status === 'stopped';
+  document.getElementById('stopBtn').style.display = active ? 'inline-flex' : 'none';
+  document.getElementById('runRetryBtn').hidden = !failed;
+  document.getElementById('runRemoveBtn').hidden = !failed || active;
+  document.getElementById('runBackBtn').hidden = running;
   if (!active) {
     // A file that is not being worked on shows its own result, not the running job's progress.
     const value = file.status === 'completed' ? 100 : Math.round(file.progress || 0);

@@ -885,6 +885,65 @@ async function run() {
   await w.evaluate(() => hideSettingsView());
   ok('Output folder/policy persist; reset and private diagnostic copy buttons work');
 
+  // Failed file view: Retry/Remove instead of Stop, a friendly reason with the raw detail folded below it.
+  {
+    const view = await w.evaluate(() => {
+      const results = {};
+      const cases = {
+        audio: 'Audio conversion failed (code: 1)',
+        missing: "ENOENT: no such file or directory, open 'x.mp4'",
+        model: 'Failed to load model',
+        memory: 'std::bad_alloc: out of memory',
+        unknown: 'zzz strange internal failure 0x1234',
+      };
+      for (const [key, raw] of Object.entries(cases)) {
+        const d = describeError(raw);
+        results[key] = { text: d.text, detail: d.detail, same: d.text === raw };
+      }
+      clearQueue();
+      window.__E2E_HOOK__.setFileQueue([
+        { path: 'C:\\media\\bad.mp4', status: 'error', progress: 0, lastError: cases.audio },
+        { path: 'C:\\media\\next.mp4', status: 'processing', progress: 10 },
+      ]);
+      isProcessing = true;
+      currentProcessingIndex = 1;
+      selectedRunIndex = 0;
+      setWorkspaceMode('progress');
+      setView('workspace');
+      renderRunView();
+      renderLiveDoc();
+      const vis = (id) => {
+        const el = document.getElementById(id);
+        return !el.hidden && getComputedStyle(el).display !== 'none';
+      };
+      results.failedView = {
+        stop: vis('stopBtn'),
+        retry: vis('runRetryBtn'),
+        remove: vis('runRemoveBtn'),
+        details: !!document.querySelector('.doc-error-details pre')?.textContent.includes('Audio conversion'),
+      };
+      selectedRunIndex = 1;
+      renderRunView();
+      results.activeView = { stop: vis('stopBtn'), retry: vis('runRetryBtn') };
+      isProcessing = false;
+      currentProcessingIndex = -1;
+      clearQueue();
+      setWorkspaceMode('compose');
+      return results;
+    });
+    for (const key of ['audio', 'missing', 'model', 'memory']) {
+      if (view[key].same || !view[key].detail)
+        fail(`Error "${key}" is not mapped to a friendly line: ${JSON.stringify(view[key])}`);
+    }
+    if (view.unknown.same || view.unknown.detail !== 'zzz strange internal failure 0x1234')
+      fail('Unknown error needs a generic line plus details');
+    if (view.failedView.stop || !view.failedView.retry || !view.failedView.remove || !view.failedView.details)
+      fail(`Failed file view controls wrong: ${JSON.stringify(view.failedView)}`);
+    if (!view.activeView.stop || view.activeView.retry)
+      fail(`Active file view controls wrong: ${JSON.stringify(view.activeView)}`);
+    ok('Failed file: Stop hidden, Retry/Remove shown, friendly reason with raw details; active file keeps Stop');
+  }
+
   // -------------------------------------------------------------------------
   // Dropdowns: every select and custom list opens, sits inside its box and takes a value (light and dark).
   // -------------------------------------------------------------------------
