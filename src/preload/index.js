@@ -129,6 +129,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
+  buildErrorReport: (input) => ipcRenderer.invoke('build-error-report', input),
+  sendErrorReport: (payload) => ipcRenderer.invoke('send-error-report', payload),
   openErrorLogLocation: () => ipcRenderer.invoke('open-error-log-location'),
 
   // 내려받아 둔 업데이트로 다시 시작

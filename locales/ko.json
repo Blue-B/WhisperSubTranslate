@@ -604,5 +604,18 @@
   "engineCardLocal": "이 PC에서 · 인터넷 없이",
   "engineCardOnline": "온라인 · 내 API 키 사용",
   "engineCardOnlineFree": "온라인 · API 키 없이 무료로 사용",
-  "engineCardPickKey": "API 키를 입력하면 쓸 수 있어요."
+  "engineCardPickKey": "API 키를 입력하면 쓸 수 있어요.",
+  "reportBtn": "문제 보고",
+  "reportTitle": "문제 보고",
+  "reportSub": "아래 내용이 그대로 공유돼요. 파일 이름, 경로, 자막 글자는 지웠어요.",
+  "reportCopy": "복사",
+  "reportIssue": "GitHub 이슈 열기",
+  "reportSend": "개발자에게 보내기",
+  "reportSendNote": "버튼을 누를 때만 보내요. 누르지 않으면 아무것도 전송되지 않아요.",
+  "reportSent": "보냈어요. 고맙습니다.",
+  "reportSendFailed": "보내지 못했어요",
+  "reportRateLimited": "오늘은 더 보낼 수 없어요",
+  "reportCopied": "복사했어요",
+  "reportOpenLogs": "로그 폴더 열기",
+  "reportClose": "닫기"
 }

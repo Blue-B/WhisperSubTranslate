@@ -122,6 +122,9 @@ function initNavigation() {
     if (!isProcessing && !translationSessionActive) setWorkspaceMode('compose');
     else renderRunView();
   });
+  document
+    .getElementById('runReportBtn')
+    ?.addEventListener('click', () => openReportSheet(fileQueue[selectedRunIndex]));
   document.getElementById('runRemoveBtn')?.addEventListener('click', () => {
     removeFromQueue(selectedRunIndex);
     selectedRunIndex = Math.min(selectedRunIndex, fileQueue.length - 1);
@@ -547,6 +550,7 @@ function renderRunView() {
   const failed = file.status === 'error' || file.status === 'stopped';
   document.getElementById('stopBtn').style.display = active ? 'inline-flex' : 'none';
   document.getElementById('runRetryBtn').hidden = !failed;
+  document.getElementById('runReportBtn').hidden = !failed || !file.lastError;
   document.getElementById('runRemoveBtn').hidden = !failed || active;
   document.getElementById('runBackBtn').hidden = running;
   if (!active) {

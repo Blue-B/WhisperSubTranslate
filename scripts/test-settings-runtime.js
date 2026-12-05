@@ -506,6 +506,8 @@ function testSyncBlackwellCpu() {
       'let _gpuInfoCache = null;\n' +
         source.match(/const CUDA12_MIN_COMPUTE = [^]*?const SYNC_UNSUPPORTED_COMPUTE = [\d.]+;/)[0] +
         '\n' +
+        source.match(/function parseNvidiaSmiGpus\([^]*?\n\}/)[0] +
+        '\n' +
         source.match(/function getGpuInfo\([^]*?\n\}/)[0] +
         '\ngetGpuInfo();',
       context

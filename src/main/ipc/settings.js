@@ -7,6 +7,7 @@ const EnhancedSubtitleTranslator = require('../services/translator');
 const appUpdater = require('../services/app-updater');
 const { writeFileAtomic } = require('../services/file-safety');
 const { isAllowedExternalUrl } = require('./files');
+const errorReport = require('../services/error-report');
 
 const CURRENT_VERSION = require('../../../package.json').version;
 const GITHUB_REPO = 'blue-b/WhisperSubTranslate';
@@ -117,6 +118,40 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
       vulkanAvailable: !!gpu.vulkanAvailable,
       ...require('../services/error-logger').getDiagnosticSummary(),
     };
+  });
+  // The report the user sees before anything is shared: redacted text, the payload that would be sent, and a
+  // prefilled GitHub issue address.
+  ipcMain.handle(C.BUILD_ERROR_REPORT, (_event, input) => {
+    const report = errorReport.buildErrorReport({
+      ...(input && typeof input === 'object' ? input : {}),
+      version: CURRENT_VERSION,
+    });
+    const title = `Error ${report.payload.errorCode}: ${report.payload.reason.slice(0, 80)}`;
+    return { ...report, issueUrl: errorReport.githubIssueUrl(GITHUB_REPO, title, report.text) };
+  });
+  // Opt-in, per report: only sent when the user presses the button. Needs the same random install id as the daily count.
+  ipcMain.handle(C.SEND_ERROR_REPORT, async (_event, payload) => {
+    try {
+      if (!payload || typeof payload !== 'object') return { success: false, error: 'invalid report' };
+      const userDataDir = app.getPath('userData');
+      const file = path.join(userDataDir, USAGE_ID_FILE);
+      let usage = {};
+      try {
+        usage = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (_error) {}
+      if (!UUID_PATTERN.test(usage.installId)) {
+        usage = { ...usage, installId: randomUUID() };
+        writeFileAtomic(file, JSON.stringify(usage));
+      }
+      await axios.post(
+        `${UPDATE_ENDPOINT}/v1/report`,
+        { id: usage.installId, version: CURRENT_VERSION, os: process.platform, payload },
+        { timeout: 15000, headers: { 'content-type': 'application/json' }, maxBodyLength: 64 * 1024 }
+      );
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error?.response?.status === 429 ? 'rate-limited' : error.message };
+    }
   });
   ipcMain.handle(C.OPEN_ERROR_LOG_LOCATION, async () => {
     try {

@@ -678,3 +678,78 @@ async function maybeShowFirstRun() {
   if (!keys.firstRunWizard && !(await isFreshInstall(keys))) return;
   await showFirstRunWizard(keys.firstRunWizard);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Problem report: shows exactly what would be shared (redacted in the main process), then copy / GitHub / send.
+// ---------------------------------------------------------------------------------------------------------------
+function _logLines(limit = 200) {
+  const output = document.getElementById('output');
+  return (output?.textContent || '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .slice(-limit);
+}
+
+async function _reportInput(file) {
+  const hw = await readHardware();
+  const info = file?.runInfo || {};
+  const raw = file?.lastError || '';
+  return {
+    engine: {
+      speech: info.speech || document.getElementById('modelSelect')?.value || '',
+      translation: info.method || document.getElementById('translationSelect')?.value || '',
+      device: info.device || document.getElementById('deviceSelect')?.value || '',
+    },
+    hardware: { gpuName: hw.gpuName, vramGB: hw.vramGB, ramGB: hw.ramGB },
+    error: raw,
+    friendly: raw ? describeError(raw).text : '',
+    lines: _logLines(),
+    fileNames: fileQueue.map((f) => f.path),
+  };
+}
+
+async function openReportSheet(file, { diagnosticsOnly = false } = {}) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const sheet = document.getElementById('reportSheet');
+  const input = await _reportInput(file);
+  if (diagnosticsOnly) {
+    input.error = '';
+    input.friendly = '';
+  }
+  const report = await window.electronAPI.buildErrorReport(input);
+  document.getElementById('reportTitle').textContent = d.reportTitle;
+  document.getElementById('reportSub').textContent = d.reportSub;
+  document.getElementById('reportText').textContent = report.text;
+  document.getElementById('reportNote').textContent = d.reportSendNote;
+  const logs = document.getElementById('reportLogs');
+  logs.textContent = d.reportOpenLogs;
+  logs.onclick = () => window.electronAPI.openErrorLogLocation();
+  const copy = document.getElementById('reportCopy');
+  copy.textContent = d.reportCopy;
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(report.text);
+    showToast(d.reportCopied);
+  };
+  const issue = document.getElementById('reportIssue');
+  issue.textContent = d.reportIssue;
+  issue.onclick = () => window.electronAPI.openExternal(report.issueUrl);
+  const send = document.getElementById('reportSend');
+  send.textContent = d.reportSend;
+  send.disabled = false;
+  send.onclick = async () => {
+    send.disabled = true;
+    const result = await window.electronAPI.sendErrorReport(report.payload);
+    showToast(
+      result?.success ? d.reportSent : result?.error === 'rate-limited' ? d.reportRateLimited : d.reportSendFailed,
+      result?.success ? undefined : { tone: 'error' }
+    );
+    send.disabled = !!result?.success;
+  };
+  const close = document.getElementById('reportClose');
+  close.textContent = d.reportClose;
+  close.onclick = () => _closeSheet(false);
+  return new Promise((resolve) => {
+    _showSheet(sheet, resolve);
+    close.focus();
+  });
+}

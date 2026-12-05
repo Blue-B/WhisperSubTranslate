@@ -429,6 +429,60 @@ async function runUpdateWorkerTests() {
   }
 }
 
+// infra/update-worker POST /v1/report: shape, size limit, per-install daily limit, stored columns.
+async function runReportWorkerTests() {
+  const { pathToFileURL } = require('url');
+  const worker = (await import(pathToFileURL(path.join(__dirname, '../infra/update-worker/src/index.js')).href))
+    .default;
+  const stored = [];
+  const DB = {
+    prepare: (sql) => ({
+      bind: (...values) => ({
+        all: async () => ({
+          results: sql.includes('FROM reports') ? [{ n: stored.filter((row) => row[1] === values[0]).length }] : [],
+        }),
+        run: async () => {
+          assert.ok(sql.startsWith('INSERT INTO reports'));
+          stored.push(values);
+        },
+      }),
+    }),
+  };
+  const env = { DB };
+  const id = '3b241101-e2bb-4255-8caf-4136c566a962';
+  const post = (body, headers = {}) =>
+    worker.fetch(
+      new Request('https://worker.test/v1/report', {
+        method: 'POST',
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+        headers,
+      }),
+      env,
+      { waitUntil() {} }
+    );
+  const ok = { id, version: '2.6.0', os: 'win32', payload: { error: 'x', log: ['<path> failed'] } };
+  assert.strictEqual((await post(ok)).status, 201);
+  assert.strictEqual(stored.length, 1);
+  assert.deepStrictEqual(stored[0].slice(2, 4), ['2.6.0', 'win32']);
+  assert.deepStrictEqual(JSON.parse(stored[0][4]), ok.payload, 'the payload is stored as sent');
+  assert.strictEqual((await post({ ...ok, id: 'nope' })).status, 400);
+  assert.strictEqual((await post({ ...ok, version: '2.6;drop' })).status, 400);
+  assert.strictEqual((await post({ ...ok, payload: [1] })).status, 400);
+  assert.strictEqual((await post('{not json')).status, 400);
+  const big = { ...ok, payload: { log: 'x'.repeat(40 * 1024) } };
+  assert.strictEqual((await post(big)).status, 413, 'a payload over 32 KB is rejected');
+  assert.strictEqual(stored.length, 1, 'rejected reports are not stored');
+  assert.strictEqual(
+    (await worker.fetch(new Request('https://worker.test/v1/report'), env, { waitUntil() {} })).status,
+    405
+  );
+  for (let count = 1; count < 10; count++) assert.strictEqual((await post(ok)).status, 201);
+  assert.strictEqual((await post(ok)).status, 429, 'at most 10 reports per install per day');
+  const other = { ...ok, id: '4b241101-e2bb-4255-8caf-4136c566a963' };
+  assert.strictEqual((await post(other)).status, 201, 'the limit is per install id');
+  console.log('[ReportWorker] report shape, 32 KB limit, 10 per install per day, stored as sent (ok)');
+}
+
 // In-app update: allowlist, release asset parsing, SHA-256, idle gating, extraction and the swap helper call.
 async function runAppUpdaterTests() {
   const http = require('http');
@@ -699,6 +753,7 @@ async function runAppUpdaterTests() {
 async function run() {
   await runAppUpdaterTests();
   await runUpdateWorkerTests();
+  await runReportWorkerTests();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-release-safety-'));
   const subtitle = '1\n00:00:01,000 --> 00:00:02,000\nHello there\n';
   const input = path.join(dir, 'movie.srt');

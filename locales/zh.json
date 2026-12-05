@@ -604,5 +604,18 @@
   "engineCardLocal": "在这台电脑上 · 无需联网",
   "engineCardOnline": "在线 · 使用你自己的 API 密钥",
   "engineCardOnlineFree": "在线 · 免费，无需 API 密钥",
-  "engineCardPickKey": "输入 API 密钥后即可使用。"
+  "engineCardPickKey": "输入 API 密钥后即可使用。",
+  "reportBtn": "报告问题",
+  "reportTitle": "报告问题",
+  "reportSub": "以下就是会被分享的全部内容。文件名、路径和字幕文字已被删除。",
+  "reportCopy": "复制",
+  "reportIssue": "打开 GitHub Issue",
+  "reportSend": "发送给开发者",
+  "reportSendNote": "只有在你点击按钮时才会发送，不点击就不会发送任何内容。",
+  "reportSent": "已发送，谢谢。",
+  "reportSendFailed": "发送失败",
+  "reportRateLimited": "今天不能再发送了",
+  "reportCopied": "已复制",
+  "reportOpenLogs": "打开日志文件夹",
+  "reportClose": "关闭"
 }

@@ -1,6 +1,7 @@
 // Update check and anonymous install count for WhisperSubTranslate.
 // GET /v1/update?v=&os=&arch=&lang=&id=  -> latest release fields the app needs (GitHub-shaped subset)
 // GET /v1/stats?from=YYYY-MM-DD&to=YYYY-MM-DD with "Authorization: Bearer <STATS_TOKEN>"
+// POST /v1/report with {id, version, os, payload}: an error report the user chose to send (see handleReport).
 // The request IP is never read or stored.
 
 const RELEASE_CACHE_SECONDS = 600;
@@ -12,6 +13,10 @@ const FIELD = {
   lang: /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/,
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const REPORT_MAX_BYTES = 32 * 1024; // the whole payload as JSON
+const REPORTS_PER_DAY = 10; // per random install id
+const REPORT_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const REPORT_OS = /^[a-z0-9]{1,16}$/;
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -99,10 +104,45 @@ async function handleStats(request, url, env) {
   return json({ from, to, activeInstalls: total[0]?.installs || 0, daily, monthly, versions, os, lang });
 }
 
+// An error report: only sent when the user presses the button in the app. The app already redacted file names, paths
+// and subtitle text; the worker only checks the shape and size, limits each install to REPORTS_PER_DAY per UTC day,
+// and stores the JSON as it came. The request IP is not read or stored.
+async function handleReport(request, env) {
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > REPORT_MAX_BYTES + 1024) return json({ error: 'payload too large' }, 413);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > REPORT_MAX_BYTES + 1024) return json({ error: 'payload too large' }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (_error) {
+    return json({ error: 'invalid json' }, 400);
+  }
+  const { id, version, os, payload } = body || {};
+  if (!UUID.test(id || '') || !REPORT_VERSION.test(version || '') || !REPORT_OS.test(os || ''))
+    return json({ error: 'invalid fields' }, 400);
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return json({ error: 'invalid payload' }, 400);
+  const stored = JSON.stringify(payload);
+  if (new TextEncoder().encode(stored).length > REPORT_MAX_BYTES) return json({ error: 'payload too large' }, 413);
+  const now = new Date();
+  const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM reports WHERE install_id = ? AND created_at >= ?')
+    .bind(id, dayStart)
+    .all();
+  if ((used.results?.[0]?.n || 0) >= REPORTS_PER_DAY) return json({ error: 'too many reports today' }, 429);
+  await env.DB.prepare('INSERT INTO reports (created_at, install_id, app_version, os, payload) VALUES (?, ?, ?, ?, ?)')
+    .bind(now.toISOString(), id, version, os, stored)
+    .run();
+  return json({ ok: true }, 201);
+}
+
 export default {
   async fetch(request, env, ctx) {
-    if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const url = new URL(request.url);
+    if (url.pathname === '/v1/report') {
+      return request.method === 'POST' ? handleReport(request, env) : json({ error: 'method not allowed' }, 405);
+    }
+    if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     if (url.pathname === '/v1/update') return handleUpdate(url, env, ctx);
     if (url.pathname === '/v1/stats') return handleStats(request, url, env);
     return json({ error: 'not found' }, 404);

@@ -1196,17 +1196,10 @@ function initSettingsView() {
   document.getElementById('outputPolicy').addEventListener('change', (event) => {
     localStorage.setItem('outputPolicy', event.target.value);
   });
-  document.getElementById('copyDiagnostics').addEventListener('click', async () => {
-    const d = I18N[currentUiLang];
-    try {
-      const diagnostics = await window.electronAPI.getDiagnostics();
-      await navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2));
-      showToast(d.diagnosticsCopied);
-    } catch (_error) {
-      showToast(d.diagnosticsFailed);
-    }
+  // 진단 정보 복사: the same redacted report as a failed job's, without an error, shown before it is copied.
+  document.getElementById('copyDiagnostics').addEventListener('click', () => {
+    openReportSheet(null, { diagnosticsOnly: true });
   });
-
   document.getElementById('openErrorLogLocation').addEventListener('click', async () => {
     const d = I18N[currentUiLang];
     try {

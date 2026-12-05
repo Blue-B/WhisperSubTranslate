@@ -604,5 +604,18 @@
   "engineCardLocal": "On this PC · no internet needed",
   "engineCardOnline": "Online · uses your own API key",
   "engineCardOnlineFree": "Online · free, no API key needed",
-  "engineCardPickKey": "Enter an API key to use it."
+  "engineCardPickKey": "Enter an API key to use it.",
+  "reportBtn": "Report a problem",
+  "reportTitle": "Report a problem",
+  "reportSub": "This is exactly what would be shared. File names, paths and subtitle text have been removed.",
+  "reportCopy": "Copy",
+  "reportIssue": "Open GitHub issue",
+  "reportSend": "Send to the developer",
+  "reportSendNote": "Sent only when you press the button. Nothing is sent otherwise.",
+  "reportSent": "Sent. Thank you.",
+  "reportSendFailed": "Couldn't send it",
+  "reportRateLimited": "You can't send more today",
+  "reportCopied": "Copied",
+  "reportOpenLogs": "Open log folder",
+  "reportClose": "Close"
 }

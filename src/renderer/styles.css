@@ -4706,3 +4706,27 @@ button.wiz-row:hover {
 .about-text .helper {
   margin: 0;
 }
+
+/* Problem report sheet */
+.sheet-report {
+  align-items: stretch;
+  width: min(760px, 100%);
+}
+.report-text {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  max-height: 340px;
+  overflow: auto;
+  background: var(--bg-sunken);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.sheet-report .sheet-foot {
+  flex-wrap: wrap;
+}

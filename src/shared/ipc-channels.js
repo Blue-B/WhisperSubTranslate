@@ -32,6 +32,8 @@ module.exports = Object.freeze({
   GET_AUDIO_DATA: 'get-audio-data',
   GET_CURRENT_VERSION: 'get-current-version',
   GET_DIAGNOSTICS: 'get-diagnostics',
+  BUILD_ERROR_REPORT: 'build-error-report',
+  SEND_ERROR_REPORT: 'send-error-report',
   OPEN_ERROR_LOG_LOCATION: 'open-error-log-location',
   GET_GPU_INFO: 'get-gpu-info',
   CUDA_PACK_RETRY: 'cuda-pack-retry',

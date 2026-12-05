@@ -542,6 +542,10 @@
                       <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
                       <span id="runRemoveLabel" data-i18n="runRemove">목록에서 제거</span>
                     </button>
+                    <button id="runReportBtn" type="button" class="btn btn-ghost btn-pill" hidden>
+                      <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+                      <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
+                    </button>
                     <button id="runBackBtn" type="button" class="btn btn-secondary btn-pill" hidden>
                       <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
                       <span id="runBackLabel" data-i18n="runBackToFiles">새 자막 만들기</span>
@@ -1770,6 +1774,29 @@
           <div class="sheet-buttons">
             <button type="button" class="btn btn-secondary" id="wizBack" hidden></button>
             <button type="button" class="btn btn-primary" id="wizNext"></button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="sheet sheet-lg sheet-report"
+        id="reportSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reportTitle"
+        hidden
+      >
+        <h2 class="sheet-title sheet-title-sm" id="reportTitle"></h2>
+        <p class="sheet-sub sheet-sub-left" id="reportSub"></p>
+        <pre class="report-text" id="reportText" tabindex="0"></pre>
+        <p class="sheet-note" id="reportNote"></p>
+        <div class="sheet-foot">
+          <button type="button" class="link-btn" id="reportLogs"></button>
+          <div class="sheet-buttons">
+            <button type="button" class="btn btn-secondary" id="reportCopy"></button>
+            <button type="button" class="btn btn-secondary" id="reportIssue"></button>
+            <button type="button" class="btn btn-primary" id="reportSend"></button>
+            <button type="button" class="btn btn-ghost" id="reportClose"></button>
           </div>
         </div>
       </div>

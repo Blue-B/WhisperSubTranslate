@@ -604,5 +604,18 @@
   "engineCardLocal": "Na tym komputerze · bez internetu",
   "engineCardOnline": "Online · z Twoim kluczem API",
   "engineCardOnlineFree": "Online · za darmo, bez klucza API",
-  "engineCardPickKey": "Wpisz klucz API, aby z tego korzystać."
+  "engineCardPickKey": "Wpisz klucz API, aby z tego korzystać.",
+  "reportBtn": "Zgłoś problem",
+  "reportTitle": "Zgłoś problem",
+  "reportSub": "To jest dokładnie to, co zostanie udostępnione. Nazwy plików, ścieżki i tekst napisów zostały usunięte.",
+  "reportCopy": "Kopiuj",
+  "reportIssue": "Otwórz zgłoszenie na GitHubie",
+  "reportSend": "Wyślij deweloperowi",
+  "reportSendNote": "Wysyłane tylko po naciśnięciu przycisku. W przeciwnym razie nic nie jest wysyłane.",
+  "reportSent": "Wysłano. Dziękujemy.",
+  "reportSendFailed": "Nie udało się wysłać",
+  "reportRateLimited": "Dziś nie można wysłać więcej",
+  "reportCopied": "Skopiowano",
+  "reportOpenLogs": "Otwórz folder dzienników",
+  "reportClose": "Zamknij"
 }
