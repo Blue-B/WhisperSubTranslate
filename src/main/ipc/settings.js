@@ -124,19 +124,22 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     };
   });
   // The report the user sees before anything is shared: redacted text, the payload that would be sent, and a
-  // prefilled GitHub issue address.
+  // prefilled GitHub issue address. Sending uses this built payload, never an object from the renderer.
+  let lastReportPayload = null;
   ipcMain.handle(C.BUILD_ERROR_REPORT, (_event, input) => {
     const report = errorReport.buildErrorReport({
       ...(input && typeof input === 'object' ? input : {}),
       version: CURRENT_VERSION,
     });
+    lastReportPayload = report.payload;
     const title = `Error ${report.payload.errorCode}: ${report.payload.reason.slice(0, 80)}`;
     return { ...report, issueUrl: errorReport.githubIssueUrl(GITHUB_REPO, title, report.text) };
   });
   // Opt-in, per report: only sent when the user presses the button. Needs the same random install id as the daily count.
-  ipcMain.handle(C.SEND_ERROR_REPORT, async (_event, payload) => {
+  ipcMain.handle(C.SEND_ERROR_REPORT, async () => {
     try {
-      if (!payload || typeof payload !== 'object') return { success: false, error: 'invalid report' };
+      const payload = lastReportPayload;
+      if (!payload) return { success: false, error: 'invalid report' };
       const userDataDir = app.getPath('userData');
       const file = path.join(userDataDir, USAGE_ID_FILE);
       let usage = {};

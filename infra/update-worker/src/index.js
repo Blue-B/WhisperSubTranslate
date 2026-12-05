@@ -2,8 +2,8 @@
 // GET /v1/update?v=&os=&arch=&lang=&id=  -> latest release fields the app needs (GitHub-shaped subset)
 // GET /v1/stats?from=YYYY-MM-DD&to=YYYY-MM-DD with "Authorization: Bearer <STATS_TOKEN>"
 // POST /v1/report with {id, version, os, payload}: an error report the user chose to send (see handleReport).
-// The request IP is never stored. When the REPORT_SALT secret is set, it is read only to rate-limit and is kept as
-// an HMAC-SHA256 under that secret, never raw.
+// The request IP is never stored raw. When the REPORT_SALT secret is set, it is read only to rate-limit (IPv6 by its /64)
+// and kept as an HMAC-SHA256 under that secret in the limit counters, which are deleted after two days.
 
 const RELEASE_CACHE_SECONDS = 600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -46,15 +46,16 @@ function usageFields(params) {
 }
 const REPORT_MAX_BYTES = 32 * 1024; // the whole request body
 const REPORT_LIMITS = {
-  installPerDay: 10, // per random install id
-  ipPerHour: 5, // per client IP (stored only as a salted HMAC)
+  ipPerHour: 5, // per client IP (IPv6: per /64), per UTC clock hour; the IP is stored only as a salted HMAC
   ipPerDay: 20,
-  globalPerDay: 2000, // all reports of one UTC day; later ones get 429 until the next day
+  installPerDay: 10, // per random install id
+  globalPerDay: 300, // all reports of one UTC day; later ones get 429 until the next day
+  globalBytesPerDay: 8 * 1024 * 1024, // stored payload bytes of one UTC day, same effect
   dedupeHours: 24, // the same normalized report again within this time is answered 200 'duplicate', not stored
-  keepDays: 90, // reports older than this are deleted (daily cron, and while writing)
+  keepDays: 30, // reports older than this are deleted (daily cron, and while writing)
 };
 const PING_PER_IP_PER_DAY = 50; // light limit on counted pings per client IP (the release answer is never withheld)
-const REPORT_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const REPORT_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.-]{1,32})?$/;
 const REPORT_OS = /^[a-z0-9]{1,16}$/;
 // payload fields: every one optional, every one a bounded string; unknown fields are rejected.
 const PAYLOAD_STRINGS = {
@@ -108,19 +109,40 @@ async function latestRelease(env) {
   };
 }
 
-// Counts one ping for this client IP today. false once the IP is over PING_PER_IP_PER_DAY. Without REPORT_SALT, or if the
-// counter cannot be read, pings are counted as before.
+// The per-IP limits key on the full IPv4 address, and on the /64 prefix of an IPv6 address: one subscriber usually gets
+// a whole /64, so moving to another address inside it must not reset the limits.
+function ipLimitKey(raw) {
+  const ip = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (!ip) return 'unknown';
+  if (!ip.includes(':')) return ip;
+  const mappedV4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
+  if (mappedV4) return mappedV4[1];
+  const [head, tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups =
+    tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups
+    .slice(0, 4)
+    .map((group) => (parseInt(group, 16) || 0).toString(16))
+    .join(':')}::/64`;
+}
+const ipHashOf = (request, env) => hmacHex(env.REPORT_SALT, ipLimitKey(request.headers.get('cf-connecting-ip')));
+
+// Counts one ping for this client IP today in one statement. false once the IP is over PING_PER_IP_PER_DAY; from then on
+// the counter is no longer written either. Without REPORT_SALT, or if the counter fails, pings are counted as before.
 async function pingAllowed(request, env, day) {
   if (!env.REPORT_SALT) return true;
   try {
-    const ip = await hmacHex(env.REPORT_SALT, request.headers.get('cf-connecting-ip') || 'unknown');
-    await env.DB.prepare(
-      'INSERT INTO ping_ip_days (ip_hash, day, n) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET n = n + 1'
+    const used = await env.DB.prepare(
+      `INSERT INTO ping_ip_days (ip_hash, day, n) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET n = n + 1 WHERE n <= ${PING_PER_IP_PER_DAY} RETURNING n`
     )
-      .bind(ip, day)
-      .run();
-    const used = await env.DB.prepare('SELECT n FROM ping_ip_days WHERE ip_hash = ? AND day = ?').bind(ip, day).all();
-    return (used.results?.[0]?.n || 0) <= PING_PER_IP_PER_DAY;
+      .bind(await ipHashOf(request, env), day)
+      .all();
+    const n = used.results?.[0]?.n;
+    return n !== undefined && n <= PING_PER_IP_PER_DAY;
   } catch (_error) {
     return true;
   }
@@ -248,16 +270,64 @@ function normalizeReport(body) {
 
 async function purgeOld(env, now) {
   const reports = new Date(now.getTime() - REPORT_LIMITS.keepDays * 86400000).toISOString();
-  const pings = new Date(now.getTime() - 2 * 86400000).toISOString().slice(0, 10);
+  const counters = new Date(now.getTime() - 2 * 86400000).toISOString().slice(0, 10);
   await env.DB.prepare('DELETE FROM reports WHERE created_at < ?').bind(reports).run();
-  await env.DB.prepare('DELETE FROM ping_ip_days WHERE day < ?').bind(pings).run();
+  await env.DB.prepare('DELETE FROM ping_ip_days WHERE day < ?').bind(counters).run();
+  await env.DB.prepare('DELETE FROM report_counters WHERE period < ?').bind(counters).run();
+}
+
+// The limit counters and the report row are written in one D1 batch, which runs as a single transaction: parallel
+// requests cannot all pass the checks before any of them is counted. Each counter is only raised when the cheaper
+// counters before it (IP hour, IP day, install id, then everything of the day) are still within their limits, and stops
+// being written once over its own; the report row is inserted only when all of them are within. 201 or 429 then
+// follows from whether that last INSERT changed a row.
+function reportLimitBatch(env, { ipHash, installId, now, bytes, row }) {
+  const day = now.toISOString().slice(0, 10);
+  const hour = now.toISOString().slice(0, 13);
+  const L = REPORT_LIMITS;
+  const counterKey = {
+    ip_hour: [ipHash, hour],
+    ip_day: [ipHash, day],
+    install_day: [installId, day],
+    all_day: ['', day],
+  };
+  const within = (scope, column, max) => ({
+    sql: `IFNULL((SELECT ${column} FROM report_counters WHERE scope = '${scope}' AND key = ? AND period = ?), 0) <= ${max}`,
+    values: counterKey[scope],
+  });
+  const checks = [
+    [within('ip_hour', 'n', L.ipPerHour)],
+    [within('ip_day', 'n', L.ipPerDay)],
+    [within('install_day', 'n', L.installPerDay)],
+    [within('all_day', 'n', L.globalPerDay), within('all_day', 'bytes', L.globalBytesPerDay)],
+  ];
+  const allOf = (list) => ({
+    sql: list.length ? list.map((check) => check.sql).join(' AND ') : '1',
+    values: list.flatMap((check) => check.values),
+  });
+  const raise = (scope, index, max) => {
+    const gate = allOf(checks.slice(0, index).flat());
+    return env.DB.prepare(
+      `INSERT INTO report_counters (scope, key, period, n, bytes) SELECT ?, ?, ?, 1, ? WHERE ${gate.sql} ON CONFLICT (scope, key, period) DO UPDATE SET n = n + 1, bytes = bytes + excluded.bytes WHERE n <= ${max} AND bytes <= ${L.globalBytesPerDay}`
+    ).bind(scope, ...counterKey[scope], scope === 'all_day' ? bytes : 0, ...gate.values);
+  };
+  const gate = allOf(checks.flat());
+  return [
+    raise('ip_hour', 0, L.ipPerHour),
+    raise('ip_day', 1, L.ipPerDay),
+    raise('install_day', 2, L.installPerDay),
+    raise('all_day', 3, L.globalPerDay),
+    env.DB.prepare(
+      `INSERT INTO reports (created_at, install_id, app_version, os, payload, payload_hash) SELECT ?, ?, ?, ?, ?, ? WHERE ${gate.sql}`
+    ).bind(...row, ...gate.values),
+  ];
 }
 
 // An error report: only sent when the user presses the button in the app. The app already redacted file names, paths
 // and subtitle text; the worker checks the exact shape and size, answers a repeat of the same report with 'duplicate',
-// applies four limits (client IP per hour and per day, install id per day, everything per UTC day) and stores the
-// normalized JSON. The client IP is kept only as an HMAC under REPORT_SALT, never raw; without that secret the endpoint
-// is switched off (503) instead of limiting on the client-chosen id alone.
+// applies the limits of REPORT_LIMITS (see reportLimitBatch) and stores the normalized JSON. The client IP is kept only
+// as an HMAC under REPORT_SALT in the limit counters, not with the report; without that secret the endpoint is switched
+// off (503) instead of limiting on the client-chosen id alone.
 async function handleReport(request, env, ctx) {
   if (!env.REPORT_SALT) return json({ error: 'reports are not enabled' }, 503);
   const text = await readLimited(request, REPORT_MAX_BYTES);
@@ -270,41 +340,25 @@ async function handleReport(request, env, ctx) {
   }
   const report = normalizeReport(body);
   if (!report) return json({ error: 'invalid report' }, 400);
-  const now = new Date();
-  const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
-  const hourAgo = new Date(now.getTime() - 3600000).toISOString();
+  const now = new Date(Date.now());
   const dedupeSince = new Date(now.getTime() - REPORT_LIMITS.dedupeHours * 3600000).toISOString();
-  const count = async (sql, ...values) =>
-    (
-      await env.DB.prepare(sql)
-        .bind(...values)
-        .all()
-    ).results?.[0]?.n || 0;
   const stored = JSON.stringify(report.payload);
   const payloadHash = await sha256Hex(JSON.stringify([report.version, report.os, report.payload]));
-  if (
-    await count(
-      'SELECT COUNT(*) AS n FROM reports WHERE payload_hash = ? AND created_at >= ?',
-      payloadHash,
-      dedupeSince
-    )
-  )
-    return json({ ok: true, duplicate: true });
-  const ipHash = await hmacHex(env.REPORT_SALT, request.headers.get('cf-connecting-ip') || 'unknown');
-  const byIp = 'SELECT COUNT(*) AS n FROM reports WHERE ip_hash = ? AND created_at >= ?';
-  if (
-    (await count('SELECT COUNT(*) AS n FROM reports WHERE created_at >= ?', dayStart)) >= REPORT_LIMITS.globalPerDay ||
-    (await count(byIp, ipHash, hourAgo)) >= REPORT_LIMITS.ipPerHour ||
-    (await count(byIp, ipHash, dayStart)) >= REPORT_LIMITS.ipPerDay ||
-    (await count('SELECT COUNT(*) AS n FROM reports WHERE install_id = ? AND created_at >= ?', report.id, dayStart)) >=
-      REPORT_LIMITS.installPerDay
-  )
-    return json({ error: 'too many reports' }, 429);
-  await env.DB.prepare(
-    'INSERT INTO reports (created_at, install_id, app_version, os, payload, ip_hash, payload_hash) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  )
-    .bind(now.toISOString(), report.id, report.version, report.os, stored, ipHash, payloadHash)
-    .run();
+  const seen = await env.DB.prepare('SELECT 1 AS hit FROM reports WHERE payload_hash = ? AND created_at >= ? LIMIT 1')
+    .bind(payloadHash, dedupeSince)
+    .all();
+  if (seen.results?.length) return json({ ok: true, duplicate: true });
+  const ipHash = await ipHashOf(request, env);
+  const results = await env.DB.batch(
+    reportLimitBatch(env, {
+      ipHash,
+      installId: report.id,
+      now,
+      bytes: encoder.encode(stored).length,
+      row: [now.toISOString(), report.id, report.version, report.os, stored, payloadHash],
+    })
+  );
+  if (!results[results.length - 1]?.meta?.changes) return json({ error: 'too many reports' }, 429);
   ctx?.waitUntil?.(purgeOld(env, now).catch(() => {}));
   return json({ ok: true }, 201);
 }
@@ -320,8 +374,10 @@ export default {
     if (url.pathname === '/v1/stats') return handleStats(request, url, env);
     return json({ error: 'not found' }, 404);
   },
-  // Daily cron (wrangler.toml): reports older than REPORT_LIMITS.keepDays and old ping counters are deleted.
+  // Daily cron (wrangler.toml): reports older than REPORT_LIMITS.keepDays and old limit counters are deleted.
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(purgeOld(env, new Date()));
+    ctx.waitUntil(
+      purgeOld(env, new Date(Date.now())).catch((error) => console.error('daily cleanup failed:', error?.message))
+    );
   },
 };

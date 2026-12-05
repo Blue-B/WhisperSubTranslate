@@ -4,40 +4,56 @@
 const os = require('os');
 
 const MEDIA_EXT = 'mp4|mkv|mov|avi|webm|wmv|flv|m4v|mp3|wav|m4a|aac|flac|ogg|opus|srt|vtt|ass|wma|mka|ac3|eac3';
-const WINDOWS_PATH_WITH_FILE = new RegExp(
-  `[A-Za-z]:\\\\(?:[^\\\\/:*?"<>|\\r\\n]+\\\\)*[^\\\\/:*?"<>|\\r\\n]*?\\.(?:${MEDIA_EXT}|[A-Za-z0-9]{2,5})\\b`,
-  'g'
-);
-const WINDOWS_DIR = /[A-Za-z]:\\(?:[^\s\\/:*?"<>|]+\\?)*/g;
-const UNC_PATH = /\\\\[^\s\\/:*?"<>|]+\\[^\s'"<>|]*/g;
-const POSIX_PATH = /(?:^|[\s'"(=])(\/(?:home|Users|mnt|tmp|var|opt|media|Volumes)\/[^\s'"<>|)]*)/g;
+// Windows paths (C:\ or C:/) and UNC paths. Folder names may hold spaces and any script, so a path runs up to a quote,
+// a pipe or the end of the line; one that ends in a file extension or in a <file> mark stops there. Our own <user> and
+// <file> marks may be inside, so < and > do not end a path.
+const DRIVE = '(?<![A-Za-z0-9])[A-Za-z]:[\\\\/]';
+const UP_TO_FILE = `(?:[^\\\\/:*?"'|\\r\\n]+[\\\\/])*[^\\\\/:*?"'|\\r\\n]*?(?:\\.(?:${MEDIA_EXT}|[A-Za-z0-9]{2,5})\\b|<file>)`;
+const UP_TO_END = `[^'"|\\r\\n]*`;
+const WINDOWS_PATH_WITH_FILE = new RegExp(`${DRIVE}${UP_TO_FILE}`, 'g');
+const WINDOWS_DIR = new RegExp(`${DRIVE}${UP_TO_END}`, 'g');
+const UNC_PATH = new RegExp(`\\\\\\\\[^\\s\\\\/:*?"<>|]+\\\\(?:${UP_TO_FILE}|${UP_TO_END})`, 'g');
+const POSIX_PATH = /(?:^|[\s'"(=])(\/(?:home|Users|mnt|tmp|var|opt|media|Volumes)\/[^\s'"|)]*)/g;
 const FILE_NAME = new RegExp(`[^\\s\\\\/:*?"<>|]+\\.(?:${MEDIA_EXT})\\b`, 'gi');
-const SECRET =
-  /\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|[0-9a-f-]{20,}:fx|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,})/g;
+const SECRET = /\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,})/g;
+// DeepL keys: a UUID, with ':fx' for the free plan.
+const DEEPL_KEY = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::fx)?\b/gi;
+// key=value, key: value and "key": "value" for anything named like a key, token, secret or password.
+const KEY_VALUE =
+  /\b(x-api-key|api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|key)("?\s*[:=]\s*"?)(?!<key>)[^\s"',;&}]+/gi;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const CUE_LINE = /^(\s*(?:\[[^\]]*\]\s*)?)\[(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->\s*[\d:.,]+)\]\s*\S.*$/;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Replaces what must not leave this PC in one line of log or message text.
-function redactText(text, { names = [], user = [] } = {}) {
+const longestFirst = (list) =>
+  [...new Set(list.filter((item) => item && item.length >= 3))].sort((a, b) => b.length - a.length);
+
+// Replaces what must not leave this PC in one line of log or message text. What is known exactly goes first, before
+// any pattern can cut it apart: the queued files' full paths and their folders (plus whatever follows a folder) become
+// <path>, their names <file>, the user name <user>. Then keys, e-mail addresses, paths and media file names by pattern.
+function redactText(text, { paths = [], folders = [], names = [], user = [] } = {}) {
   let out = String(text ?? '');
   const cue = CUE_LINE.exec(out);
   if (cue) return `${cue[1]}[<time>] <text>`;
+  for (const full of longestFirst(paths)) out = out.replace(new RegExp(escapeRegExp(full), 'gi'), '<path>');
+  for (const folder of longestFirst(folders)) {
+    out = out.replace(new RegExp(`${escapeRegExp(folder)}(?:[\\\\/][^'"|\\r\\n]*)?`, 'gi'), '<path>');
+  }
+  for (const name of longestFirst(names)) out = out.replace(new RegExp(escapeRegExp(name), 'gi'), '<file>');
+  for (const who of longestFirst(user)) out = out.replace(new RegExp(escapeRegExp(who), 'gi'), '<user>');
   out = out
     .replace(SECRET, '<key>')
+    .replace(KEY_VALUE, '$1$2<key>')
+    .replace(DEEPL_KEY, '<key>')
+    .replace(EMAIL, '<email>')
     .replace(UNC_PATH, '<path>')
     .replace(WINDOWS_PATH_WITH_FILE, '<path>')
     .replace(WINDOWS_DIR, '<path>')
-    .replace(POSIX_PATH, (match, path) => match.replace(path, '<path>'));
-  for (const name of names) {
-    if (name && name.length >= 3) out = out.replace(new RegExp(escapeRegExp(name), 'gi'), '<file>');
-  }
-  out = out.replace(FILE_NAME, '<file>');
-  for (const who of user) {
-    if (who && who.length >= 3) out = out.replace(new RegExp(escapeRegExp(who), 'gi'), '<user>');
-  }
+    .replace(POSIX_PATH, (match, path) => match.replace(path, '<path>'))
+    .replace(FILE_NAME, '<file>');
   return out.length > 400 ? `${out.slice(0, 400)}…` : out;
 }
 
@@ -51,10 +67,11 @@ function extractErrorCode(raw) {
   return match ? match[1] : 'unknown';
 }
 
+// The account name, the profile folder name (it can differ from the account name) and the PC name.
 function userNames() {
   const names = [];
   try {
-    names.push(os.userInfo().username, os.hostname());
+    names.push(os.userInfo().username, os.hostname(), os.homedir().split(/[\\/]/).pop());
   } catch (_error) {
     /* unknown user */
   }
@@ -64,12 +81,20 @@ function userNames() {
 // input: { version, engine: {speech, translation, device}, hardware: {gpuName, vramGB, ramGB}, error, friendly,
 //          lines: [log lines], fileNames: [names of the queued files] }
 function buildErrorReport(input) {
+  const paths = [];
+  const folders = [];
   const names = [];
-  for (const name of input.fileNames || []) {
-    const base = String(name).split(/[\\/]/).pop();
+  for (const file of input.fileNames || []) {
+    const full = String(file);
+    const base = full.split(/[\\/]/).pop();
+    const folder = full.slice(0, Math.max(0, full.length - base.length - 1));
+    paths.push(full, full.replace(/\\/g, '/'), full.replace(/\//g, '\\'));
+    // A drive root or / alone is not a folder worth replacing.
+    if (folder && !/^[A-Za-z]:$/.test(folder))
+      folders.push(folder, folder.replace(/\\/g, '/'), folder.replace(/\//g, '\\'));
     names.push(base, base.replace(/\.[^.]+$/, ''));
   }
-  const options = { names, user: userNames() };
+  const options = { paths, folders, names, user: userNames() };
   const lines = (input.lines || [])
     .slice(-200)
     .map((line) => redactText(line, options))

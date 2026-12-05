@@ -452,7 +452,7 @@ const I18N = {
       'Windows 포터블 버전에서 새 버전을 앱이 쉬는 동안 내려받고 해시로 확인한 뒤, 다시 시작할 때(또는 다음에 종료할 때) 바꿔 넣어요. 설정·모델 폴더는 건드리지 않아요. 앱 폴더에 쓸 수 없으면(예: Program Files) 알림만 보여요. 끄면 알림만 보여요.',
     usageStatsLabel: '익명 사용 통계 보내기',
     usageStatsDesc:
-      '하루 한 번 시작할 때 업데이트 확인과 함께 다음만 보내요: 앱 버전, OS, CPU 종류, 화면 언어, 이 설치에만 쓰는 무작위 ID, 그래픽카드 종류(NVIDIA·AMD·Intel·없음), 쓰는 음성 인식 모델 이름, 번역 방식(로컬·DeepL·OpenAI·Gemini·Claude·직접 추가·MyMemory·안 씀)과 로컬 번역 모델 이름, 지난번 이후 성공·실패한 작업 수, 실패한 이유의 짧은 코드별 횟수, 처리 시간 구간별 작업 수(1분 미만, 1~5분, 5~20분, 20분 초과). 파일 이름, 경로, 자막, API 키, 클라우드 모델 이름과 프롬프트는 보내지 않고 IP 주소는 저장하지 않아요. 끄면 ID 없이 GitHub에서 바로 업데이트를 확인해요.',
+      '하루 한 번 시작할 때 업데이트 확인과 함께 다음만 보내요: 앱 버전, OS, CPU 종류, 화면 언어, 이 설치에만 쓰는 무작위 ID, 그래픽카드 종류(NVIDIA·AMD·Intel·없음), 쓰는 음성 인식 모델 이름, 번역 방식(로컬·DeepL·OpenAI·Gemini·Claude·직접 추가·MyMemory·안 씀)과 로컬 번역 모델 이름, 지난번 이후 성공·실패한 작업 수, 실패한 이유의 짧은 코드별 횟수, 처리 시간 구간별 작업 수(1분 미만, 1~5분, 5~20분, 20분 초과). 파일 이름, 경로, 자막, API 키, 클라우드 모델 이름과 프롬프트는 보내지 않아요. IP 주소는 그대로 저장하지 않아요. 남용을 막는 데 쓰는 되돌릴 수 없는 값만 이틀 동안 보관해요. 끄면 ID 없이 GitHub에서 바로 업데이트를 확인해요.',
     cudaPackRetry: '다시 시도',
     navNew: '새 자막 만들기',
     navHistory: '기록',
@@ -1219,7 +1219,7 @@ const I18N = {
       'In the Windows portable build, a new version is downloaded while the app is idle, checked by hash, and swapped in when you restart (or at the next exit). Settings and model folders are not touched. If the app folder is not writable (for example Program Files), only the notice is shown. Off: only the notice is shown.',
     usageStatsLabel: 'Send anonymous usage statistics',
     usageStatsDesc:
-      'Once a day at startup, the update check sends only this: app version, OS, CPU type, UI language, a random ID used only for this install, graphics card class (NVIDIA, AMD, Intel, none), the speech model in use, the translation method (local, DeepL, OpenAI, Gemini, Claude, custom, MyMemory, none) and the local translation model, how many jobs succeeded and failed since the last check, how often each short failure code occurred, and how many jobs fell into each processing-time range (under 1 min, 1-5, 5-20, over 20). No file names, paths, subtitles, API keys, cloud model names or prompts are sent, and IP addresses are not stored. Off: updates are checked directly on GitHub without an ID.',
+      'Once a day at startup, the update check sends only this: app version, OS, CPU type, UI language, a random ID used only for this install, graphics card class (NVIDIA, AMD, Intel, none), the speech model in use, the translation method (local, DeepL, OpenAI, Gemini, Claude, custom, MyMemory, none) and the local translation model, how many jobs succeeded and failed since the last check, how often each short failure code occurred, and how many jobs fell into each processing-time range (under 1 min, 1-5, 5-20, over 20). No file names, paths, subtitles, API keys, cloud model names or prompts are sent. IP addresses are not stored as they are: only a value that cannot be turned back into the address is kept for two days, to prevent abuse. Off: updates are checked directly on GitHub without an ID.',
     cudaPackRetry: 'Retry',
     navNew: 'New subtitles',
     navHistory: 'History',
@@ -1988,7 +1988,7 @@ const I18N = {
       'Windows のポータブル版では、アプリが待機中に新しいバージョンをダウンロードしてハッシュで確認し、再起動時(または次の終了時)に入れ替えます。設定とモデルのフォルダーには触れません。アプリのフォルダーに書き込めない場合(Program Files など)は通知だけを表示します。オフにすると通知だけを表示します。',
     usageStatsLabel: '匿名の利用統計を送信',
     usageStatsDesc:
-      '1日1回、起動時のアップデート確認で次のものだけを送ります: アプリのバージョン、OS、CPU の種類、表示言語、このインストール専用のランダムな ID、グラフィックカードの種類(NVIDIA・AMD・Intel・なし)、使用中の音声認識モデル、翻訳方式(ローカル・DeepL・OpenAI・Gemini・Claude・追加・MyMemory・なし)とローカル翻訳モデル、前回から成功・失敗した作業数、失敗理由の短いコードごとの回数、処理時間の区分ごとの作業数(1分未満、1〜5分、5〜20分、20分超)。ファイル名、パス、字幕、API キー、クラウドモデル名とプロンプトは送らず、IP アドレスは保存しません。オフにすると ID なしで GitHub から直接アップデートを確認します。',
+      '1日1回、起動時のアップデート確認で次のものだけを送ります: アプリのバージョン、OS、CPU の種類、表示言語、このインストール専用のランダムな ID、グラフィックカードの種類(NVIDIA・AMD・Intel・なし)、使用中の音声認識モデル、翻訳方式(ローカル・DeepL・OpenAI・Gemini・Claude・追加・MyMemory・なし)とローカル翻訳モデル、前回から成功・失敗した作業数、失敗理由の短いコードごとの回数、処理時間の区分ごとの作業数(1分未満、1〜5分、5〜20分、20分超)。ファイル名、パス、字幕、API キー、クラウドモデル名とプロンプトは送りません。IP アドレスはそのまま保存しません。不正利用を防ぐための元に戻せない値だけを2日間保管します。オフにすると ID なしで GitHub から直接アップデートを確認します。',
     cudaPackRetry: '再試行',
     navNew: '新しい字幕',
     navHistory: '履歴',
@@ -2732,7 +2732,7 @@ const I18N = {
       '在 Windows 便携版中，应用空闲时下载新版本并用哈希校验，在重启时（或下次退出时）替换。不会改动设置和模型文件夹。如果应用文件夹不可写（例如 Program Files），只显示通知。关闭后只显示通知。',
     usageStatsLabel: '发送匿名使用统计',
     usageStatsDesc:
-      '每天一次，启动时的更新检查只会发送以下内容：应用版本、操作系统、CPU 类型、界面语言、仅用于本次安装的随机 ID、显卡类别(NVIDIA、AMD、Intel、无)、使用的语音识别模型、翻译方式(本地、DeepL、OpenAI、Gemini、Claude、自定义、MyMemory、不翻译)和本地翻译模型、自上次以来成功和失败的任务数、各失败原因短代码的次数，以及各处理时长区间的任务数(1 分钟内、1-5 分钟、5-20 分钟、超过 20 分钟)。不发送文件名、路径、字幕、API 密钥、云端模型名称和提示词，也不保存 IP 地址。关闭后不带 ID，直接从 GitHub 检查更新。',
+      '每天一次，启动时的更新检查只会发送以下内容：应用版本、操作系统、CPU 类型、界面语言、仅用于本次安装的随机 ID、显卡类别(NVIDIA、AMD、Intel、无)、使用的语音识别模型、翻译方式(本地、DeepL、OpenAI、Gemini、Claude、自定义、MyMemory、不翻译)和本地翻译模型、自上次以来成功和失败的任务数、各失败原因短代码的次数，以及各处理时长区间的任务数(1 分钟内、1-5 分钟、5-20 分钟、超过 20 分钟)。不发送文件名、路径、字幕、API 密钥、云端模型名称和提示词。IP 地址不会被原样保存，只保留一个用于防止滥用、无法还原的值，保存两天。关闭后不带 ID，直接从 GitHub 检查更新。',
     cudaPackRetry: '重试',
     navNew: '新建字幕',
     navHistory: '历史',
@@ -3504,7 +3504,7 @@ const I18N = {
       'W przenośnej wersji dla Windows nowa wersja jest pobierana, gdy aplikacja jest bezczynna, sprawdzana skrótem i podmieniana po ponownym uruchomieniu (lub przy następnym zamknięciu). Foldery ustawień i modeli nie są zmieniane. Jeśli do folderu aplikacji nie można zapisywać (np. Program Files), pokazywane jest tylko powiadomienie. Wyłączone: tylko powiadomienie.',
     usageStatsLabel: 'Wysyłaj anonimowe statystyki użycia',
     usageStatsDesc:
-      'Raz dziennie przy uruchomieniu sprawdzanie aktualizacji wysyła tylko to: wersję aplikacji, system, typ procesora, język interfejsu, losowy identyfikator używany tylko dla tej instalacji, rodzaj karty graficznej (NVIDIA, AMD, Intel, brak), używany model rozpoznawania mowy, sposób tłumaczenia (lokalny, DeepL, OpenAI, Gemini, Claude, własny, MyMemory, brak) i lokalny model tłumaczenia, liczbę udanych i nieudanych zadań od ostatniego razu, liczbę wystąpień każdego krótkiego kodu błędu oraz liczbę zadań w każdym przedziale czasu (poniżej 1 min, 1-5, 5-20, ponad 20). Nazwy plików, ścieżki, napisy, klucze API, nazwy modeli w chmurze i podpowiedzi nie są wysyłane, a adresy IP nie są zapisywane. Wyłączone: aktualizacje są sprawdzane bezpośrednio w GitHubie bez identyfikatora.',
+      'Raz dziennie przy uruchomieniu sprawdzanie aktualizacji wysyła tylko to: wersję aplikacji, system, typ procesora, język interfejsu, losowy identyfikator używany tylko dla tej instalacji, rodzaj karty graficznej (NVIDIA, AMD, Intel, brak), używany model rozpoznawania mowy, sposób tłumaczenia (lokalny, DeepL, OpenAI, Gemini, Claude, własny, MyMemory, brak) i lokalny model tłumaczenia, liczbę udanych i nieudanych zadań od ostatniego razu, liczbę wystąpień każdego krótkiego kodu błędu oraz liczbę zadań w każdym przedziale czasu (poniżej 1 min, 1-5, 5-20, ponad 20). Nazwy plików, ścieżki, napisy, klucze API, nazwy modeli w chmurze i podpowiedzi nie są wysyłane. Adres IP nie jest zapisywany w postaci jawnej: przez dwa dni przechowywana jest tylko nieodwracalna wartość służąca do ochrony przed nadużyciami. Wyłączone: aktualizacje są sprawdzane bezpośrednio w GitHubie bez identyfikatora.',
     cudaPackRetry: 'Spróbuj ponownie',
     navNew: 'Nowe napisy',
     navHistory: 'Historia',

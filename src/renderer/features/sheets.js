@@ -714,7 +714,7 @@ async function _reportInput(file) {
 let _reportCooldownMs = 60000;
 const REPORT_MAX_ATTEMPTS = 3;
 
-function createReportSender({ send, copy, status, d, payload }) {
+function createReportSender({ send, copy, status, d }) {
   const state = { attempts: 0, sent: false, busy: false, timer: null };
   const say = (text, tone) => {
     status.textContent = text;
@@ -750,7 +750,7 @@ function createReportSender({ send, copy, status, d, payload }) {
     say(d.reportSending);
     let result;
     try {
-      result = await window.electronAPI.sendErrorReport(payload);
+      result = await window.electronAPI.sendErrorReport();
     } catch (_error) {
       result = { success: false, error: 'unavailable' };
     }
@@ -803,7 +803,7 @@ async function openReportSheet(file, { diagnosticsOnly = false } = {}) {
   status.dataset.tone = '';
   copy.classList.remove('btn-primary');
   copy.classList.add('btn-secondary');
-  const sender = createReportSender({ send, copy, status, d, payload: report.payload });
+  const sender = createReportSender({ send, copy, status, d });
   send.onclick = sender.click;
   const close = document.getElementById('reportClose');
   close.textContent = d.reportClose;

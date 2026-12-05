@@ -493,6 +493,38 @@ async function testUpdateCheckUsageCount() {
   }
 }
 
+// Sending an error report posts the payload the main process built last; an object from the renderer is ignored.
+async function testSendErrorReportUsesBuiltPayload() {
+  const { registerSettingsHandlers } = require('../src/main/ipc/settings');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-report-send-'));
+  const handlers = new Map();
+  registerSettingsHandlers(
+    { handle: (name, fn) => handlers.set(name, fn) },
+    { getPath: () => dir },
+    { translator: {}, getGpuStatus: () => ({}) }
+  );
+  const originalPost = axios.post;
+  const posts = [];
+  axios.post = async (url, body) => {
+    posts.push({ url, body });
+    return { status: 201, data: { ok: true } };
+  };
+  try {
+    const before = await handlers.get(C.SEND_ERROR_REPORT)({}, { injected: 'x' });
+    assert.deepStrictEqual(before, { success: false, error: 'invalid report' }, 'nothing built yet: nothing sent');
+    assert.strictEqual(posts.length, 0);
+    const built = handlers.get(C.BUILD_ERROR_REPORT)({}, { error: 'ENOENT', friendly: 'Missing file.', lines: ['a'] });
+    const result = await handlers.get(C.SEND_ERROR_REPORT)({}, { error: 'raw C:\\Users\\bob\\secret.mp4', extra: 1 });
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(posts.length, 1);
+    assert.deepStrictEqual(posts[0].body.payload, built.payload, 'the built payload is sent, not the renderer object');
+    assert.ok(!JSON.stringify(posts[0].body).includes('secret.mp4'));
+  } finally {
+    axios.post = originalPost;
+    fs.rmSync(dir, { recursive: true, force: true }); // Only this test's mkdtemp fixture.
+  }
+}
+
 function testSyncBlackwellCpu() {
   // RTX 50(Compute 12.x)은 싱크 엔진이 지원하지 않는다: getGpuInfo가 그 GPU를 표시하고(화면 안내), 싱크는 그 GPU에서 CPU로 돈다.
   const source = fs.readFileSync(path.join(__dirname, '../src/main/services/transcription.js'), 'utf8');
@@ -660,6 +692,7 @@ async function run() {
   await testCleanup();
   await testErrorLogLocation();
   await testUpdateCheckUsageCount();
+  await testSendErrorReportUsesBuiltPayload();
   console.log(
     '[SettingsRuntime] provider requests, saved selections, cleanup/atomic outputs and private error-log location (ok; no paid API/ASR call)'
   );

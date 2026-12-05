@@ -510,51 +510,57 @@ async function runUpdateWorkerTests() {
   }
 }
 
-// infra/update-worker POST /v1/report and the per-IP ping limit, against an in-memory stand-in for the D1 tables.
-function fakeReportDb() {
-  const db = { reports: [], pings: new Map(), installs: [], purged: [] };
-  const hits = (rows, predicate) => ({ results: [{ n: rows.filter(predicate).length }] });
-  db.prepare = (sql) => ({
-    bind: (...v) => ({
-      all: async () => {
-        if (sql.includes('FROM reports WHERE payload_hash'))
-          return hits(db.reports, (r) => r.payload_hash === v[0] && r.created_at >= v[1]);
-        if (sql.includes('FROM reports WHERE ip_hash'))
-          return hits(db.reports, (r) => r.ip_hash === v[0] && r.created_at >= v[1]);
-        if (sql.includes('FROM reports WHERE install_id'))
-          return hits(db.reports, (r) => r.install_id === v[0] && r.created_at >= v[1]);
-        if (sql.includes('FROM reports WHERE created_at')) return hits(db.reports, (r) => r.created_at >= v[0]);
-        if (sql.includes('FROM ping_ip_days')) return { results: [{ n: db.pings.get(`${v[0]}|${v[1]}`) || 0 }] };
-        return { results: [] };
-      },
-      run: async () => {
-        if (sql.startsWith('INSERT INTO reports')) {
-          const [created_at, install_id, app_version, os, payload, ip_hash, payload_hash] = v;
-          db.reports.push({ created_at, install_id, app_version, os, payload, ip_hash, payload_hash });
-        } else if (sql.startsWith('INSERT INTO ping_ip_days')) {
-          const key = `${v[0]}|${v[1]}`;
-          db.pings.set(key, (db.pings.get(key) || 0) + 1);
-        } else if (sql.startsWith('INSERT OR IGNORE INTO daily_installs')) {
-          if (!db.installs.some((row) => row[0] === v[0] && row[1] === v[1])) db.installs.push(v);
-        } else if (sql.startsWith('DELETE FROM reports')) {
-          db.purged.push(v[0]);
-          db.reports = db.reports.filter((r) => r.created_at >= v[0]);
-        } else if (sql.startsWith('DELETE FROM ping_ip_days')) {
-          for (const key of [...db.pings.keys()]) if (key.split('|')[1] < v[0]) db.pings.delete(key);
-        }
-      },
-    }),
+// infra/update-worker POST /v1/report and the per-IP ping limit, against an in-memory SQLite database with the real
+// migrations. batch() runs its statements in one transaction without yielding, as D1 does, so concurrent requests
+// interleave everywhere except inside it.
+function sqliteD1() {
+  const { DatabaseSync } = require('node:sqlite');
+  const sqlite = new DatabaseSync(':memory:');
+  const migrations = path.join(__dirname, '../infra/update-worker/migrations');
+  for (const file of fs.readdirSync(migrations).sort())
+    sqlite.exec(fs.readFileSync(path.join(migrations, file), 'utf8'));
+  const execute = (sql, values) => {
+    const statement = sqlite.prepare(sql);
+    if (/^\s*SELECT|\bRETURNING\b/i.test(sql)) return { results: statement.all(...values), meta: { changes: 0 } };
+    return { results: [], meta: { changes: Number(statement.run(...values).changes) } };
+  };
+  const prepared = (sql, values = []) => ({
+    sql,
+    values,
+    bind: (...bound) => prepared(sql, bound),
+    all: async () => execute(sql, values),
+    run: async () => execute(sql, values),
   });
-  return db;
+  return {
+    sqlite,
+    rows: (sql, ...values) => sqlite.prepare(sql).all(...values),
+    prepare: (sql) => prepared(sql),
+    batch: async (statements) => {
+      await Promise.resolve();
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => execute(statement.sql, statement.values));
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
 }
 
 async function runReportWorkerTests() {
   const { pathToFileURL } = require('url');
   const worker = (await import(pathToFileURL(path.join(__dirname, '../infra/update-worker/src/index.js')).href))
     .default;
-  const db = fakeReportDb();
+  const db = sqliteD1();
   const env = { DB: db, REPORT_SALT: 'test-salt', GITHUB_REPO: 'Blue-B/WhisperSubTranslate' };
   const ctx = { waitUntil() {} };
+  const realNow = Date.now;
+  let clock = Date.parse('2026-12-05T10:00:00.000Z');
+  Date.now = () => clock;
+  const later = (hours) => (clock += hours * 3600000);
   let counter = 0;
   const newId = () => {
     counter++;
@@ -578,178 +584,284 @@ async function runReportWorkerTests() {
       env,
       ctx
     );
-  const age = (hours) => {
-    for (const row of db.reports) row.created_at = new Date(Date.parse(row.created_at) - hours * 3600000).toISOString();
-  };
-  const resetReports = () => {
-    db.reports = [];
-  };
+  const stored = () => db.rows('SELECT * FROM reports ORDER BY id');
+  const reset = () => db.sqlite.exec('DELETE FROM reports; DELETE FROM report_counters; DELETE FROM ping_ip_days;');
+  const statuses = async (requests) => (await Promise.all(requests)).map((response) => response.status);
+  const countOf = (list, status) => list.filter((value) => value === status).length;
 
-  // The report the app really builds is accepted by the server's schema (client and worker agree).
-  const built = require('../src/main/services/error-report').buildErrorReport({
-    version: '2.6.0',
-    engine: { speech: 'large-v3-turbo', translation: 'local', device: 'auto' },
-    hardware: { gpuName: 'NVIDIA GeForce RTX 2060', vramGB: 6, ramGB: 62 },
-    error: 'Audio conversion failed (code: 1) C:\\Users\\me\\a.mp4',
-    friendly: 'The audio could not be converted.',
-    lines: Array.from({ length: 300 }, (_, i) => `line ${i} ${'x'.repeat(900)}`),
-    fileNames: ['a.mp4'],
-  });
-  assert.strictEqual(
-    (await post({ id: newId(), version: '2.6.0', os: 'win32', payload: built.payload }, { ip: '198.51.100.77' }))
-      .status,
-    201,
-    'a real report passes the schema'
-  );
-  resetReports();
+  try {
+    // The report the app really builds is accepted by the server's schema (client and worker agree).
+    const built = require('../src/main/services/error-report').buildErrorReport({
+      version: '2.6.0',
+      engine: { speech: 'large-v3-turbo', translation: 'local', device: 'auto' },
+      hardware: { gpuName: 'NVIDIA GeForce RTX 2060', vramGB: 6, ramGB: 62 },
+      error: 'Audio conversion failed (code: 1) C:\\Users\\me\\a.mp4',
+      friendly: 'The audio could not be converted.',
+      lines: Array.from({ length: 300 }, (_, i) => `line ${i} ${'x'.repeat(900)}`),
+      fileNames: ['a.mp4'],
+    });
+    assert.strictEqual(
+      (await post({ id: newId(), version: '2.6.0', os: 'win32', payload: built.payload }, { ip: '198.51.100.77' }))
+        .status,
+      201,
+      'a real report passes the schema'
+    );
+    reset();
 
-  // Accepted: stored normalized, the IP only as a hash.
-  const ok = makeReport();
-  assert.strictEqual((await post(ok)).status, 201);
-  assert.strictEqual(db.reports.length, 1);
-  assert.deepStrictEqual(JSON.parse(db.reports[0].payload), ok.payload, 'the payload is stored as sent');
-  assert.ok(!JSON.stringify(db.reports).includes('203.0.113.7'), 'the raw IP is never stored');
-  assert.match(db.reports[0].ip_hash, /^[0-9a-f]{64}$/);
-  // Without the secret the endpoint is off instead of trusting the client id alone.
-  const noSalt = await worker.fetch(
-    new Request('https://worker.test/v1/report', { method: 'POST', body: JSON.stringify(makeReport()) }),
-    { DB: db },
-    ctx
-  );
-  assert.strictEqual(noSalt.status, 503);
-
-  // Shape: invalid fields, unknown fields at every level, wrong types, bounds.
-  const bad = async (mutate, status = 400) => {
-    const report = makeReport();
-    mutate(report);
-    assert.strictEqual((await post(report)).status, status, JSON.stringify(report).slice(0, 120));
-  };
-  await bad((r) => (r.id = 'nope'));
-  await bad((r) => (r.version = '2.6;drop'));
-  await bad((r) => (r.payload = [1]));
-  await bad((r) => (r.extra = 'x'));
-  await bad((r) => (r.payload.extra = 'x'));
-  await bad((r) => (r.payload.engine = { speechModel: 'tiny', secret: 'x' }));
-  await bad((r) => (r.payload.error = 5));
-  await bad((r) => (r.payload.error = 'x'.repeat(601)));
-  await bad((r) => (r.payload.log = Array.from({ length: 201 }, () => 'line')));
-  await bad((r) => (r.payload.log = ['y'.repeat(501)]));
-  assert.strictEqual((await post('{not json')).status, 400);
-  assert.strictEqual(db.reports.length, 1, 'rejected reports are not stored');
-
-  // Size: by declared Content-Length (early) and by the real body length.
-  assert.strictEqual((await post(makeReport(), { headers: { 'content-length': '99999' } })).status, 413);
-  const big = makeReport();
-  big.payload.log = Array.from({ length: 100 }, () => 'z'.repeat(400));
-  assert.strictEqual((await post(JSON.stringify(big) + ' '.repeat(40 * 1024))).status, 413, 'real length over 32 KB');
-  assert.strictEqual((await worker.fetch(new Request('https://worker.test/v1/report'), env, ctx)).status, 405);
-
-  // Dedupe: the same report within 24 h is answered 200 'duplicate' and not stored again (any install id).
-  resetReports();
-  const first = makeReport();
-  assert.strictEqual((await post(first, { ip: '198.51.100.1' })).status, 201);
-  const again = await post({ ...first, id: newId() }, { ip: '198.51.100.2' });
-  assert.strictEqual(again.status, 200);
-  assert.strictEqual((await again.json()).duplicate, true);
-  assert.strictEqual(db.reports.length, 1);
-  age(25);
-  assert.strictEqual(
-    (await post({ ...first, id: newId() }, { ip: '198.51.100.3' })).status,
-    201,
-    'after 24 h it counts again'
-  );
-
-  // Per install id: 10 a day, whatever the IP.
-  resetReports();
-  const installId = newId();
-  for (let i = 0; i < 10; i++)
-    assert.strictEqual((await post(makeReport({ id: installId }), { ip: `192.0.2.${i}` })).status, 201);
-  assert.strictEqual((await post(makeReport({ id: installId }), { ip: '192.0.2.200' })).status, 429);
-  assert.strictEqual((await post(makeReport(), { ip: '192.0.2.201' })).status, 201, 'the limit is per install id');
-
-  // Per IP: 5 an hour and 20 a day, whatever the install id (a client cannot get around it with new random ids).
-  resetReports();
-  const spam = '203.0.113.99';
-  for (let i = 0; i < 5; i++) assert.strictEqual((await post(makeReport(), { ip: spam })).status, 201);
-  assert.strictEqual((await post(makeReport(), { ip: spam })).status, 429, 'sixth within the hour');
-  assert.strictEqual((await post(makeReport(), { ip: '203.0.113.100' })).status, 201, 'another IP is not affected');
-  for (let round = 0; round < 3; round++) {
-    age(2);
-    for (let i = 0; i < 5; i++) assert.strictEqual((await post(makeReport(), { ip: spam })).status, 201);
-  }
-  age(2);
-  assert.strictEqual(db.reports.filter((r) => r.ip_hash === db.reports[0].ip_hash).length, 20);
-  assert.strictEqual((await post(makeReport(), { ip: spam })).status, 429, 'twenty a day per IP');
-
-  // Global cap per UTC day: after 2,000 reports everything gets 429 until the next day.
-  resetReports();
-  const now = new Date().toISOString();
-  for (let i = 0; i < 2000; i++)
-    db.reports.push({ created_at: now, install_id: `other-${i}`, ip_hash: `h${i}`, payload_hash: `p${i}` });
-  assert.strictEqual((await post(makeReport(), { ip: '198.51.100.50' })).status, 429);
-  for (const row of db.reports) row.created_at = new Date(Date.now() - 36 * 3600000).toISOString();
-  assert.strictEqual((await post(makeReport(), { ip: '198.51.100.50' })).status, 201, 'the next day it works again');
-
-  // Retention: reports older than 90 days are deleted by the cron and while writing.
-  resetReports();
-  const old = new Date(Date.now() - 91 * 86400000).toISOString();
-  db.reports.push({ created_at: old, install_id: 'old', ip_hash: 'x', payload_hash: 'old' });
-  const waits = [];
-  await worker.fetch(
-    new Request('https://worker.test/v1/report', { method: 'POST', body: JSON.stringify(makeReport()) }),
-    env,
-    { waitUntil: (promise) => waits.push(promise) }
-  );
-  await Promise.all(waits);
-  assert.ok(!db.reports.some((r) => r.install_id === 'old'), 'purged while writing');
-  db.reports.push({ created_at: old, install_id: 'old2', ip_hash: 'x', payload_hash: 'old2' });
-  await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
-  await Promise.all(waits);
-  assert.ok(!db.reports.some((r) => r.install_id === 'old2'), 'purged by the daily cron');
-  assert.ok(db.reports.length >= 1, 'recent reports stay');
-  assert.ok(fs.readFileSync(path.join(__dirname, '../infra/update-worker/wrangler.toml'), 'utf8').includes('crons ='));
-
-  // The usage ping keeps working for old clients (the payload of f0a04a7: v, os, arch, lang, id) and for new ones.
-  const ping = (id, ip, extra = '') =>
-    worker.fetch(
-      new Request(`https://worker.test/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=${id}${extra}`, {
-        headers: { 'cf-connecting-ip': ip },
-      }),
-      env,
+    // Accepted: stored normalized, the IP only as a hash. A prerelease version is accepted too.
+    const ok = makeReport();
+    assert.strictEqual((await post(ok)).status, 201);
+    assert.strictEqual(stored().length, 1);
+    assert.deepStrictEqual(JSON.parse(stored()[0].payload), ok.payload, 'the payload is stored as sent');
+    assert.ok(!JSON.stringify(stored()).includes('203.0.113.7'), 'the raw IP is never stored');
+    assert.ok(!JSON.stringify(db.rows('SELECT * FROM report_counters')).includes('203.0.113.7'));
+    assert.strictEqual(stored()[0].ip_hash, null, 'the IP hash lives only in the two-day counters');
+    assert.ok(
+      db
+        .rows('SELECT key FROM report_counters WHERE scope = ?', 'ip_day')
+        .every((row) => /^[0-9a-f]{64}$/.test(row.key))
+    );
+    assert.strictEqual((await post(makeReport({ version: '2.7.0-beta.1' }))).status, 201, 'prerelease version');
+    // Without the secret the endpoint is off instead of trusting the client id alone.
+    const noSalt = await worker.fetch(
+      new Request('https://worker.test/v1/report', { method: 'POST', body: JSON.stringify(makeReport()) }),
+      { DB: db },
       ctx
     );
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () =>
-    Response.json({
-      tag_name: 'v2.7.0',
-      name: 'x',
-      html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v2.7.0',
-      assets: [],
-    });
-  try {
-    const oldClient = await ping(newId(), '203.0.113.10');
-    assert.strictEqual(oldClient.status, 200);
-    assert.strictEqual((await oldClient.json()).tag_name, 'v2.7.0');
-    assert.strictEqual(db.installs.length, 1);
-    assert.ok(
-      db.installs[0].slice(6).every((value) => value === null),
-      'old payload: usage fields stay NULL'
+    assert.strictEqual(noSalt.status, 503);
+    reset();
+    assert.strictEqual((await post(makeReport())).status, 201);
+
+    // Shape: invalid fields, unknown fields at every level, wrong types, bounds.
+    const bad = async (mutate, status = 400) => {
+      const report = makeReport();
+      mutate(report);
+      assert.strictEqual((await post(report)).status, status, JSON.stringify(report).slice(0, 120));
+    };
+    await bad((r) => (r.id = 'nope'));
+    await bad((r) => (r.version = '2.6;drop'));
+    await bad((r) => (r.version = '2.6.0-' + 'x'.repeat(40)));
+    await bad((r) => (r.payload = [1]));
+    await bad((r) => (r.extra = 'x'));
+    await bad((r) => (r.payload.extra = 'x'));
+    await bad((r) => (r.payload.engine = { speechModel: 'tiny', secret: 'x' }));
+    await bad((r) => (r.payload.error = 5));
+    await bad((r) => (r.payload.error = 'x'.repeat(601)));
+    await bad((r) => (r.payload.log = Array.from({ length: 201 }, () => 'line')));
+    await bad((r) => (r.payload.log = ['y'.repeat(501)]));
+    assert.strictEqual((await post('{not json')).status, 400);
+    assert.strictEqual(stored().length, 1, 'rejected reports are not stored');
+
+    // Size: by declared Content-Length (early) and by the real body length.
+    assert.strictEqual((await post(makeReport(), { headers: { 'content-length': '99999' } })).status, 413);
+    const big = makeReport();
+    big.payload.log = Array.from({ length: 100 }, () => 'z'.repeat(400));
+    assert.strictEqual((await post(JSON.stringify(big) + ' '.repeat(40 * 1024))).status, 413, 'real length over 32 KB');
+    assert.strictEqual((await worker.fetch(new Request('https://worker.test/v1/report'), env, ctx)).status, 405);
+
+    // Dedupe: the same report within 24 h is answered 200 'duplicate' and not stored again (any install id).
+    reset();
+    const first = makeReport();
+    assert.strictEqual((await post(first, { ip: '198.51.100.1' })).status, 201);
+    const again = await post({ ...first, id: newId() }, { ip: '198.51.100.2' });
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual((await again.json()).duplicate, true);
+    assert.strictEqual(stored().length, 1);
+    later(25);
+    assert.strictEqual(
+      (await post({ ...first, id: newId() }, { ip: '198.51.100.3' })).status,
+      201,
+      'after 24 h it counts again'
     );
-    // Light per-IP limit: 50 counted pings a day; the release answer is never withheld.
-    const noisy = '203.0.113.20';
-    for (let i = 0; i < 50; i++) await ping(newId(), noisy);
-    const rowsBefore = db.installs.length;
-    const over = await ping(newId(), noisy);
-    assert.strictEqual(over.status, 200, 'the update answer still comes');
-    assert.strictEqual(db.installs.length, rowsBefore, 'the 51st ping of one IP is not counted');
-    await ping(newId(), '203.0.113.21');
-    assert.strictEqual(db.installs.length, rowsBefore + 1, 'another IP is counted');
-    assert.ok(![...db.pings.keys()].some((key) => key.includes('203.0.113')), 'no raw IP in the counter');
+
+    // Per install id: 10 a day, whatever the IP.
+    reset();
+    const installId = newId();
+    for (let i = 0; i < 10; i++)
+      assert.strictEqual((await post(makeReport({ id: installId }), { ip: `192.0.2.${i}` })).status, 201);
+    assert.strictEqual((await post(makeReport({ id: installId }), { ip: '192.0.2.200' })).status, 429);
+    assert.strictEqual((await post(makeReport(), { ip: '192.0.2.201' })).status, 201, 'the limit is per install id');
+
+    // Per IP: 5 an hour and 20 a day, whatever the install id (a client cannot get around it with new random ids).
+    reset();
+    clock = Date.parse('2026-12-06T00:10:00.000Z');
+    const spam = '203.0.113.99';
+    for (let i = 0; i < 5; i++) assert.strictEqual((await post(makeReport(), { ip: spam })).status, 201);
+    assert.strictEqual((await post(makeReport(), { ip: spam })).status, 429, 'sixth within the hour');
+    assert.strictEqual((await post(makeReport(), { ip: '203.0.113.100' })).status, 201, 'another IP is not affected');
+    for (let round = 0; round < 3; round++) {
+      later(2);
+      for (let i = 0; i < 5; i++) assert.strictEqual((await post(makeReport(), { ip: spam })).status, 201);
+    }
+    later(2);
+    assert.strictEqual(stored().length, 21, 'twenty from the spamming IP and one from another');
+    assert.strictEqual((await post(makeReport(), { ip: spam })).status, 429, 'twenty a day per IP');
+    const ipDay = db.rows("SELECT n FROM report_counters WHERE scope = 'ip_day'").map((row) => row.n);
+    assert.ok(
+      ipDay.every((n) => n <= 21),
+      'a counter is no longer raised once over its limit'
+    );
+
+    // IPv6: the per-IP limits key on the /64, so new addresses inside it do not help; another /64 is separate.
+    reset();
+    for (let i = 1; i <= 5; i++)
+      assert.strictEqual((await post(makeReport(), { ip: `2001:db8:1:2::${i.toString(16)}` })).status, 201);
+    assert.strictEqual((await post(makeReport(), { ip: '2001:db8:1:2:ffff:1:2:3' })).status, 429, 'same /64');
+    assert.strictEqual((await post(makeReport(), { ip: '2001:0db8:0001:0002::abcd' })).status, 429, 'written longer');
+    assert.strictEqual((await post(makeReport(), { ip: '2001:db8:1:3::1' })).status, 201, 'another /64');
+
+    // Global caps per UTC day: 300 reports or 8 MB of payload, then 429 for everyone until the next day.
+    reset();
+    const day = new Date(clock).toISOString().slice(0, 10);
+    db.sqlite.prepare("INSERT INTO report_counters VALUES ('all_day', '', ?, 300, 1000)").run(day);
+    assert.strictEqual((await post(makeReport(), { ip: '198.51.100.50' })).status, 429, '300 a day in total');
+    later(24);
+    assert.strictEqual((await post(makeReport(), { ip: '198.51.100.51' })).status, 201, 'the next day it works again');
+    const nextDay = new Date(clock).toISOString().slice(0, 10);
+    db.sqlite
+      .prepare("UPDATE report_counters SET bytes = ? WHERE scope = 'all_day' AND period = ?")
+      .run(8 * 1024 * 1024 - 50, nextDay);
+    assert.strictEqual((await post(makeReport(), { ip: '198.51.100.52' })).status, 429, 'over the daily byte budget');
+    assert.strictEqual(stored().length, 1);
+
+    // Concurrency: parallel requests cannot get past any cap, because counting and storing are one transaction.
+    reset();
+    later(24);
+    let results = await statuses(Array.from({ length: 30 }, () => post(makeReport(), { ip: '203.0.113.150' })));
+    assert.strictEqual(countOf(results, 201), 5, `IP hour cap under concurrency: ${results}`);
+    assert.strictEqual(countOf(results, 429), 25);
+    const racingId = newId();
+    results = await statuses(
+      Array.from({ length: 30 }, (_, i) => post(makeReport({ id: racingId }), { ip: `192.0.2.${100 + i}` }))
+    );
+    assert.strictEqual(countOf(results, 201), 10, `install cap under concurrency: ${results}`);
+    const today = new Date(clock).toISOString().slice(0, 10);
+    db.sqlite.prepare("UPDATE report_counters SET n = 295 WHERE scope = 'all_day' AND period = ?").run(today);
+    const before = stored().length;
+    results = await statuses(Array.from({ length: 40 }, (_, i) => post(makeReport(), { ip: `198.18.0.${i}` })));
+    assert.strictEqual(countOf(results, 201), 5, `global cap under concurrency: ${results}`);
+    assert.strictEqual(stored().length, before + 5);
+    assert.strictEqual(
+      db.rows("SELECT n FROM report_counters WHERE scope = 'all_day' AND period = ?", today)[0].n,
+      301
+    );
+
+    // Retention: reports older than 30 days and counters older than two days are deleted by the cron and while writing.
+    reset();
+    const old = new Date(clock - 31 * 86400000).toISOString();
+    const insertOld = (id) =>
+      db.sqlite
+        .prepare(
+          "INSERT INTO reports (created_at, install_id, app_version, os, payload) VALUES (?, ?, '2.6.0', 'win32', '{}')"
+        )
+        .run(old, id);
+    insertOld('old');
+    db.sqlite.prepare("INSERT INTO report_counters VALUES ('ip_day', 'x', '2026-01-01', 1, 0)").run();
+    const waits = [];
+    await worker.fetch(
+      new Request('https://worker.test/v1/report', { method: 'POST', body: JSON.stringify(makeReport()) }),
+      env,
+      { waitUntil: (promise) => waits.push(promise) }
+    );
+    await Promise.all(waits);
+    assert.ok(!stored().some((r) => r.install_id === 'old'), 'purged while writing');
+    assert.ok(!db.rows("SELECT * FROM report_counters WHERE period = '2026-01-01'").length, 'old counters purged');
+    insertOld('old2');
+    await worker.scheduled({}, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+    assert.ok(!stored().some((r) => r.install_id === 'old2'), 'purged by the daily cron');
+    assert.ok(stored().length >= 1, 'recent reports stay');
+    assert.ok(
+      fs.readFileSync(path.join(__dirname, '../infra/update-worker/wrangler.toml'), 'utf8').includes('crons =')
+    );
+    // A failing cleanup is logged instead of surfacing as an unhandled rejection.
+    const originalError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args.join(' '));
+    try {
+      const failing = [];
+      const brokenDb = { prepare: () => ({ bind: () => ({ run: async () => Promise.reject(new Error('d1 down')) }) }) };
+      await worker.scheduled({}, { DB: brokenDb }, { waitUntil: (promise) => failing.push(promise) });
+      await Promise.all(failing);
+    } finally {
+      console.error = originalError;
+    }
+    assert.ok(
+      logged.some((line) => line.includes('d1 down')),
+      'cron failure is logged'
+    );
+
+    // The usage ping keeps working for old clients (the payload of f0a04a7: v, os, arch, lang, id) and for new ones.
+    const ping = (id, ip, extra = '') =>
+      worker.fetch(
+        new Request(`https://worker.test/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=${id}${extra}`, {
+          headers: { 'cf-connecting-ip': ip },
+        }),
+        env,
+        ctx
+      );
+    const installs = () => db.rows('SELECT * FROM daily_installs');
+    const pingWaits = [];
+    const pingCtx = { waitUntil: (promise) => pingWaits.push(promise) };
+    const pingAndSettle = async (id, ip) => {
+      const response = await worker.fetch(
+        new Request(`https://worker.test/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=${id}`, {
+          headers: { 'cf-connecting-ip': ip },
+        }),
+        env,
+        pingCtx
+      );
+      await Promise.all(pingWaits.splice(0));
+      return response;
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      Response.json({
+        tag_name: 'v2.7.0',
+        name: 'x',
+        html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v2.7.0',
+        assets: [],
+      });
+    try {
+      const oldClient = await pingAndSettle(newId(), '203.0.113.10');
+      assert.strictEqual(oldClient.status, 200);
+      assert.strictEqual((await oldClient.json()).tag_name, 'v2.7.0');
+      assert.strictEqual(installs().length, 1);
+      const usageColumns = ['gpu', 'speech_model', 'translation', 'local_model', 'jobs_ok', 'jobs_failed', 'failures'];
+      assert.ok(
+        usageColumns.every((column) => installs()[0][column] === null),
+        'old payload: usage fields stay NULL'
+      );
+      // Light per-IP limit: 50 counted pings a day; the release answer is never withheld; the counter stops at 51.
+      const noisy = '203.0.113.20';
+      for (let i = 0; i < 50; i++) await pingAndSettle(newId(), noisy);
+      const rowsBefore = installs().length;
+      const over = await pingAndSettle(newId(), noisy);
+      assert.strictEqual(over.status, 200, 'the update answer still comes');
+      await pingAndSettle(newId(), noisy);
+      assert.strictEqual(installs().length, rowsBefore, 'pings over 50 of one IP are not counted');
+      assert.strictEqual(Math.max(...db.rows('SELECT n FROM ping_ip_days').map((row) => row.n)), 51);
+      await pingAndSettle(newId(), '203.0.113.21');
+      assert.strictEqual(installs().length, rowsBefore + 1, 'another IP is counted');
+      // IPv6 pings share the limit of their /64.
+      for (let i = 1; i <= 50; i++) await pingAndSettle(newId(), `2001:db8:9:9::${i.toString(16)}`);
+      const v6Before = installs().length;
+      await pingAndSettle(newId(), '2001:db8:9:9:aaaa::1');
+      assert.strictEqual(installs().length, v6Before, 'the 51st ping of one /64 is not counted');
+      assert.ok(
+        !JSON.stringify(db.rows('SELECT * FROM ping_ip_days')).includes('203.0.113'),
+        'no raw IP in the counter'
+      );
+      await ping(newId(), '203.0.113.30');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   } finally {
-    globalThis.fetch = originalFetch;
+    Date.now = realNow;
+    db.sqlite.close();
   }
   console.log(
-    '[ReportWorker] shape, size (declared and real), dedupe, per install / IP hour / IP day / global limits, retention, old ping payload, per-IP ping limit (ok)'
+    '[ReportWorker] shape, size, dedupe, IP hour / IP day (IPv6 /64) / install / global count and bytes limits, caps under concurrency, retention, cron logging, old ping payload, per-IP ping limit (ok)'
   );
 }
 
