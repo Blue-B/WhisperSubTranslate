@@ -411,7 +411,7 @@
   "autoUpdateLabel": "Automatically download updates",
   "autoUpdateDesc": "In the Windows portable build, a new version is downloaded while the app is idle, checked by hash, and swapped in when you restart (or at the next exit). Settings and model folders are not touched. If the app folder is not writable (for example Program Files), only the notice is shown. Off: only the notice is shown.",
   "usageStatsLabel": "Send anonymous usage statistics",
-  "usageStatsDesc": "Once a day at startup, the update check sends the app version, OS, CPU type, UI language and a random ID used only for this install, so we can count how many people use which version. No file names, paths, subtitles or hardware details are sent, and IP addresses are not stored. Off: updates are checked directly on GitHub without an ID.",
+  "usageStatsDesc": "Once a day at startup, the update check sends only this: app version, OS, CPU type, UI language, a random ID used only for this install, graphics card class (NVIDIA, AMD, Intel, none), the speech model in use, the translation method (local, DeepL, OpenAI, Gemini, Claude, custom, MyMemory, none) and the local translation model, how many jobs succeeded and failed since the last check, how often each short failure code occurred, and how many jobs fell into each processing-time range (under 1 min, 1-5, 5-20, over 20). No file names, paths, subtitles, API keys, cloud model names or prompts are sent, and IP addresses are not stored. Off: updates are checked directly on GitHub without an ID.",
   "cudaPackRetry": "Retry",
   "navNew": "New subtitles",
   "navHistory": "History",

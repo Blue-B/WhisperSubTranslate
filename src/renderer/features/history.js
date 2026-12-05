@@ -111,7 +111,23 @@ function deleteHistoryItem(ts) {
 }
 window.deleteHistoryItem = deleteHistoryItem;
 
+// One finished job for the anonymous daily counts (only ok, a short error code and how long it took).
+function recordJobForStats(file, errorMsg) {
+  if (!file || file._statsRecorded || !window.electronAPI?.recordJobResult) return;
+  if (!['completed', 'error'].includes(file.status)) return;
+  file._statsRecorded = true;
+  const ok = file.status === 'completed';
+  const code = ok
+    ? ''
+    : (/\b(E[A-Z]{3,}|ERR_[A-Z_]+|[A-Z_]{4,}_[A-Z_]{3,}|\d{3})\b/.exec(String(errorMsg || file.lastError || '')) ||
+        [])[1] || 'unknown';
+  window.electronAPI
+    .recordJobResult({ ok, code, seconds: file._startedAt ? (Date.now() - file._startedAt) / 1000 : 0 })
+    .catch(() => {});
+}
+
 function saveFileToHistory(file, errorMsg) {
+  recordJobForStats(file, errorMsg);
   if (!file || !file.path) return;
   if (!isHistoryEnabled()) return; // 설정에서 OFF 면 기록 건너뜀
   try {

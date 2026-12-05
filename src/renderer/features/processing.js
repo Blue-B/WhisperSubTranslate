@@ -334,6 +334,8 @@ async function continueProcessing() {
   console.log('[continueProcessing] Processing file, index:', i, 'fileName:', file.path.split(/[\\/]/).pop());
   currentProcessingIndex = i;
   file.status = 'processing';
+  file._startedAt = Date.now();
+  file._statsRecorded = false;
   file.progress = 0;
   updateQueueDisplay();
 

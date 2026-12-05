@@ -106,7 +106,21 @@ function createWindow(app, transcription, checkForUpdates) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     try {
       const settings = transcription.translator.apiKeys || {};
-      const result = await checkForUpdates(settings);
+      // The anonymous daily numbers: GPU vendor class, models, engine, job counts (see services/usage-stats.js).
+      let vendorId;
+      try {
+        const gpu = await app.getGPUInfo('basic');
+        vendorId = (gpu?.gpuDevice?.find((device) => device.active) || gpu?.gpuDevice?.[0])?.vendorId;
+      } catch (_error) {
+        /* unknown vendor: counted as none */
+      }
+      const usageFields = require('./services/usage-stats').collect(
+        app.getPath('userData'),
+        settings,
+        vendorId,
+        transcription.hasNvidiaGpu()
+      );
+      const result = await checkForUpdates(settings, { usageFields });
       if (result?.hasUpdate && !window.isDestroyed()) {
         const send = (status) => {
           if (!window.isDestroyed()) window.webContents.send(C.UPDATE_AVAILABLE, status);

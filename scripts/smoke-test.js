@@ -4882,6 +4882,7 @@ async function run() {
   require('./test-recommend')();
   require('./test-gpu-info')();
   require('./test-error-report')();
+  require('./test-usage-stats')();
   await runRetryOn429Case();
   await runThrottleSerialization();
   runCacheKeyConsistency();

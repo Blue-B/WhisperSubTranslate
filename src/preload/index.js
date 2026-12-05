@@ -130,6 +130,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
   buildErrorReport: (input) => ipcRenderer.invoke('build-error-report', input),
+  recordJobResult: (result) => ipcRenderer.invoke('record-job-result', result),
   sendErrorReport: (payload) => ipcRenderer.invoke('send-error-report', payload),
   openErrorLogLocation: () => ipcRenderer.invoke('open-error-log-location'),
 

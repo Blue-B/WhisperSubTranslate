@@ -397,8 +397,38 @@ async function runUpdateWorkerTests() {
     await get(`/v1/update?v=2.6.0;drop&os=win32&arch=x64&lang=ko&id=${id}`);
     await Promise.all(waits);
     assert.strictEqual(rows.length, 1, 'one row per install per day; none without a valid id');
-    assert.deepStrictEqual(rows[0].slice(2), ['2.6.0', 'win32', 'x64', 'ko']);
-    assert.strictEqual(rows[0].length, 6, 'nothing but id, day, version, os, arch and lang is stored');
+    assert.deepStrictEqual(rows[0].slice(2, 6), ['2.6.0', 'win32', 'x64', 'ko']);
+    assert.ok(
+      rows[0].slice(6).every((value) => value === null),
+      'without usage fields they are NULL'
+    );
+    // Usage fields: stored when they match the fixed patterns, NULL otherwise; the row never depends on them.
+    const second = '4b241101-e2bb-4255-8caf-4136c566a963';
+    await get(
+      `/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=${second}&gpu=nvidia&sm=large-v3-turbo&te=local&lm=mt3-1.8b&ok=7&fail=2&cat=ENOENT:1,network:1&t=3:2:1:1`
+    );
+    await get(
+      `/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=5b241101-e2bb-4255-8caf-4136c566a964&gpu=C:/Users/me&sm=my%20movie.mp4&te=gpt-6.2-sol&ok=-1&cat=secret%20name:1&t=1:2`
+    );
+    await Promise.all(waits);
+    assert.deepStrictEqual(rows[1].slice(6), [
+      'nvidia',
+      'large-v3-turbo',
+      'local',
+      'mt3-1.8b',
+      7,
+      2,
+      'ENOENT:1,network:1',
+      3,
+      2,
+      1,
+      1,
+    ]);
+    assert.ok(
+      rows[2].slice(6).every((value) => value === null),
+      'invalid usage fields are dropped, not stored'
+    );
+    assert.strictEqual(rows.length, 3);
     githubOk = false;
     assert.strictEqual((await get(`/v1/update?${query}`)).status, 502, 'the app falls back to GitHub');
     assert.strictEqual((await get('/v1/stats')).status, 401);

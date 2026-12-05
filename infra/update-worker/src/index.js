@@ -13,6 +13,36 @@ const FIELD = {
   lang: /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/,
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// Optional anonymous usage fields of the daily ping. A field that is missing or does not match is stored as NULL; the
+// row itself never depends on them. No file name, path, text, API key or cloud model name can match these patterns.
+const USAGE = {
+  gpu: /^(nvidia|amd|intel|none)$/,
+  sm: /^[a-z0-9][a-z0-9.-]{0,39}$/, // speech model id
+  te: /^(local|deepl|openai|gemini|claude|custom|mymemory|none)$/, // translation engine
+  lm: /^[a-z0-9][a-z0-9.-]{0,39}$/, // local translation model id
+  ok: /^\d{1,6}$/,
+  fail: /^\d{1,6}$/,
+  t: /^\d{1,6}:\d{1,6}:\d{1,6}:\d{1,6}$/, // jobs by time: under 1 min : 1-5 : 5-20 : over 20
+};
+const FAILURE_LIST = /^[A-Za-z0-9_]{1,24}:\d{1,6}(,[A-Za-z0-9_]{1,24}:\d{1,6}){0,7}$/; // friendly error code : count
+
+function usageFields(params) {
+  const field = (key) => (USAGE[key].test(params[key] || '') ? params[key] : null);
+  const [lt1, m1to5, m5to20, gt20] = (field('t') || ':::').split(':').map((n) => (n === '' ? null : Number(n)));
+  return [
+    field('gpu'),
+    field('sm'),
+    field('te'),
+    field('lm'),
+    field('ok') === null ? null : Number(params.ok),
+    field('fail') === null ? null : Number(params.fail),
+    FAILURE_LIST.test(params.cat || '') ? params.cat : null,
+    lt1,
+    m1to5,
+    m5to20,
+    gt20,
+  ];
+}
 const REPORT_MAX_BYTES = 32 * 1024; // the whole payload as JSON
 const REPORTS_PER_DAY = 10; // per random install id
 const REPORT_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
@@ -51,9 +81,9 @@ async function handleUpdate(url, env, ctx) {
   if (valid) {
     const day = new Date().toISOString().slice(0, 10);
     const insert = env.DB.prepare(
-      'INSERT OR IGNORE INTO daily_installs (install_id, day, version, os, arch, lang) VALUES (?, ?, ?, ?, ?, ?)'
+      'INSERT OR IGNORE INTO daily_installs (install_id, day, version, os, arch, lang, gpu, speech_model, translation, local_model, jobs_ok, jobs_failed, failures, t_lt1, t_1_5, t_5_20, t_gt20) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )
-      .bind(params.id, day, params.v, params.os, params.arch, params.lang)
+      .bind(params.id, day, params.v, params.os, params.arch, params.lang, ...usageFields(params))
       .run();
     ctx.waitUntil(insert.catch(() => {}));
   }

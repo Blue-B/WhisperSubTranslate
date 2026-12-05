@@ -8,6 +8,7 @@ const appUpdater = require('../services/app-updater');
 const { writeFileAtomic } = require('../services/file-safety');
 const { isAllowedExternalUrl } = require('./files');
 const errorReport = require('../services/error-report');
+const usageStats = require('../services/usage-stats');
 
 const CURRENT_VERSION = require('../../../package.json').version;
 const GITHUB_REPO = 'blue-b/WhisperSubTranslate';
@@ -35,7 +36,7 @@ function systemUiLanguage() {
 // The anonymous usage count: one worker request per UTC day with a random install id kept in userData.
 // Returns null (ask GitHub without an id) when statistics are off, the endpoint is unset, today was
 // already counted, or the id cannot be stored.
-async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now) {
+async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now, usageFields = null) {
   if (!endpoint || settings.usageStats === false || !userDataDir) return null;
   const file = path.join(userDataDir, USAGE_ID_FILE);
   let usage = {};
@@ -55,10 +56,12 @@ async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now) {
       arch: process.arch,
       lang: settings.uiLanguage || systemUiLanguage(),
       id: usage.installId,
+      ...(usageFields?.fields || {}),
     });
     const response = await axios.get(`${endpoint}/v1/update?${query}`, { timeout: 10000 });
     if (typeof response.data?.tag_name !== 'string') throw new Error('Update worker returned no release');
     writeFileAtomic(file, JSON.stringify({ ...usage, lastReportDay: day }));
+    usageFields?.commit?.(); // the counters start again from the ping that went through
     return response.data;
   } catch (error) {
     console.warn('[Update] Update worker unavailable, asking GitHub:', error.message);
@@ -71,10 +74,11 @@ async function checkForUpdates(settings = {}, options = {}) {
     endpoint = UPDATE_ENDPOINT,
     userDataDir = require('electron').app?.getPath('userData'),
     now = new Date(),
+    usageFields = null,
   } = options;
   try {
     const release =
-      (await fetchFromUpdateWorker(settings, endpoint, userDataDir, now)) ||
+      (await fetchFromUpdateWorker(settings, endpoint, userDataDir, now, usageFields)) ||
       (
         await axios.get(
           `${appUpdater.UPDATE_TEST_ORIGIN || 'https://api.github.com'}/repos/${GITHUB_REPO}/releases/latest`,
@@ -152,6 +156,16 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     } catch (error) {
       return { success: false, error: error?.response?.status === 429 ? 'rate-limited' : error.message };
     }
+  });
+  // One finished job for the anonymous daily counts: only ok, a short error code and the duration are kept.
+  ipcMain.handle(C.RECORD_JOB_RESULT, (_event, result) => {
+    if (!result || typeof result !== 'object') return false;
+    usageStats.recordJob(app.getPath('userData'), {
+      ok: !!result.ok,
+      code: typeof result.code === 'string' ? result.code : '',
+      seconds: Number(result.seconds),
+    });
+    return true;
   });
   ipcMain.handle(C.OPEN_ERROR_LOG_LOCATION, async () => {
     try {

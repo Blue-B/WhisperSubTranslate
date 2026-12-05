@@ -1046,7 +1046,7 @@ async function run() {
       !page.asr.fits
     )
       fail(`Speech tab layout wrong: ${JSON.stringify(page.asr)}`);
-    if (page.mt.selected !== 'true' || page.mt.groups.length !== 3 || page.mt.featured !== 1 || page.mt.rows !== 6)
+    if (page.mt.selected !== 'true' || page.mt.groups.length !== 3 || page.mt.featured !== 1 || page.mt.rows !== 7)
       fail(`Translation tab layout wrong: ${JSON.stringify(page.mt)}`);
     if (!page.storage.path || !/\d/.test(page.storage.text))
       fail(`Storage block empty: ${JSON.stringify(page.storage)}`);
