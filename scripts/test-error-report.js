@@ -39,6 +39,17 @@ function run() {
     redactText('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "secret source line")', opts),
     '로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "<text>")'
   );
+  // The subtitle itself may hold quotes: everything up to the end of the line is still text.
+  assert.strictEqual(
+    redactText('Translating 3/31 · “He said “hi” to me”', opts),
+    'Translating 3/31 · “<text>”',
+    'a curly quote inside the preview does not end it'
+  );
+  assert.strictEqual(
+    redactText('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "say "no" now")', opts),
+    '로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "<text>")',
+    'a straight quote inside the source line does not end it'
+  );
   assert.strictEqual(redactText('key sk-abcdefghijklmnopqrstuvwxyz123456 used', opts), 'key <key> used');
   assert.strictEqual(redactText('Authorization: Bearer abcdefghijklmnop1234', opts), 'Authorization: <key>');
   assert.strictEqual(redactText('\\\\server\\share\\a\\b.mkv problem', opts), '<path> problem');

@@ -28,9 +28,10 @@ const CUE = /\[\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->/;
 // The Activity log's own "12:34:56  ✓  " prefix (time and category icon) in front of every line.
 const LOG_PREFIX = /^\d{2}:\d{2}:\d{2}\s+\S{1,2}\s+/;
 // Subtitle text the app quotes in its own lines: the translation preview “…” and the local translator's
-// (3/9 "source line") note. A quote cut at the end of a line counts to the end.
-const CURLY_QUOTE = /“[^”\r\n]*(?:”|$)/g;
-const COUNTED_QUOTE = /(\(\d+\/\d+\s+)"[^"\r\n]*(?:"|$)/g;
+// (3/9 "source line") note. Both always close at the end of the line and the subtitle may hold quotes of its own, so
+// everything from the opening quote to the end of the line is text.
+const CURLY_QUOTE = /“[^\r\n]*$/gm;
+const COUNTED_QUOTE = /(\(\d+\/\d+\s+)"[^\r\n]*$/gm;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -46,7 +47,7 @@ function redactText(text, { paths = [], folders = [], names = [], user = [] } = 
   let out = String(text ?? '').replace(LOG_PREFIX, '');
   const cue = CUE.exec(out);
   if (cue) out = `${out.slice(0, cue.index)}[<time>] <text>`;
-  out = out.replace(CURLY_QUOTE, '“<text>”').replace(COUNTED_QUOTE, '$1"<text>"');
+  out = out.replace(CURLY_QUOTE, '“<text>”').replace(COUNTED_QUOTE, '$1"<text>")');
   for (const full of longestFirst(paths)) out = out.replace(new RegExp(escapeRegExp(full), 'gi'), '<path>');
   for (const folder of longestFirst(folders)) {
     out = out.replace(new RegExp(`${escapeRegExp(folder)}(?:[\\\\/][^'"|\\r\\n]*)?`, 'gi'), '<path>');
