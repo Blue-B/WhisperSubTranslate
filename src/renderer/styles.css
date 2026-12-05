@@ -1911,7 +1911,7 @@ textarea:focus-visible {
 }
 .model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 84px 112px 150px;
+  grid-template-columns: minmax(0, 1fr) 104px 84px 112px 150px;
   gap: 16px;
   align-items: center;
   padding: 12px 16px;
@@ -1948,13 +1948,15 @@ textarea:focus-visible {
   color: var(--text-3);
 }
 .model-row-meta-value {
+  display: block;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .model-row-meta-value.is-text,
-.model-row-meta-item:last-child .model-row-meta-value {
+.model-row-meta-item[data-meta='speed'] .model-row-meta-value {
   font-family: var(--font-sans);
 }
 .model-row-actions {
@@ -1981,7 +1983,7 @@ textarea:focus-visible {
 }
 @media (max-width: 1100px) {
   .model-row {
-    grid-template-columns: minmax(0, 1fr) 70px 70px 92px auto;
+    grid-template-columns: minmax(0, 1fr) 104px 64px 92px auto;
     gap: 12px;
   }
 }
@@ -2739,4 +2741,9 @@ textarea:focus-visible {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The model list menu keeps a wider scrollbar thumb so it can be grabbed at the very edge. */
+.combo-menu::-webkit-scrollbar-thumb {
+  border-width: 1px;
 }

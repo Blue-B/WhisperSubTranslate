@@ -70,9 +70,9 @@ async function run() {
     window.__E2E_HOOK__.updateQueueDisplayImmediate();
   });
   let state = await w.evaluate(() => ({
-    modelHidden: document.getElementById('modelSelect')?.closest('.setting-card')?.style.display === 'none',
-    languageHidden: document.getElementById('languageSelect')?.closest('.setting-card')?.style.display === 'none',
-    deviceHidden: document.getElementById('deviceSelect')?.closest('.setting-card')?.style.display === 'none',
+    modelHidden: document.getElementById('engineRowSpeech')?.style.display === 'none',
+    languageHidden: document.getElementById('groupLanguage')?.style.display === 'none',
+    deviceHidden: document.getElementById('engineRowDevice')?.style.display === 'none',
     mixed: !!document.getElementById('mixedFileWarning'),
   }));
   if (state.modelHidden) fail('Normal mode: model card should be visible');
@@ -90,9 +90,9 @@ async function run() {
     window.__E2E_HOOK__.updateUIMode();
   });
   state = await w.evaluate(() => ({
-    modelHidden: document.getElementById('modelSelect')?.closest('.setting-card')?.style.display === 'none',
-    languageHidden: document.getElementById('languageSelect')?.closest('.setting-card')?.style.display === 'none',
-    translationHidden: document.getElementById('translationSelect')?.closest('.setting-card')?.style.display === 'none',
+    modelHidden: document.getElementById('engineRowSpeech')?.style.display === 'none',
+    languageHidden: document.getElementById('groupLanguage')?.style.display === 'none',
+    translationHidden: document.getElementById('engineRowTranslation')?.style.display === 'none',
     dropHint: document.getElementById('dropHint1')?.textContent,
   }));
   if (!state.modelHidden) fail('SRT mode: model card should be hidden');
@@ -113,7 +113,7 @@ async function run() {
   });
   state = await w.evaluate(() => ({
     mixed: !!document.getElementById('mixedFileWarning'),
-    modelHidden: document.getElementById('modelSelect')?.closest('.setting-card')?.style.display === 'none',
+    modelHidden: document.getElementById('engineRowSpeech')?.style.display === 'none',
   }));
   if (!state.mixed) fail('Mixed mode: mixedFileWarning element should exist');
   if (state.modelHidden) fail('Mixed mode: model card should still be visible (has video)');
@@ -201,7 +201,7 @@ async function run() {
   // -------------------------------------------------------------------------
   // 6. Navigation and provider controls
   // -------------------------------------------------------------------------
-  await w.locator('.rail-btn[data-view="history"]').click();
+  await w.locator('.nav-item[data-view="history"]').click();
   if (!(await w.locator('.main-container').getAttribute('data-view')).includes('history')) {
     fail('History rail button did not switch the visible view');
   }
@@ -209,18 +209,19 @@ async function run() {
   if ((await w.locator('.main-container').getAttribute('data-view')) !== null) {
     fail('Workspace keyboard shortcut did not restore the workspace view');
   }
-  await w.locator('#railSettingsBtn').click();
-  while ((await w.locator('#settingsModal').getAttribute('aria-busy')) === 'true') await w.waitForTimeout(20);
+  await w.locator('#navSettingsBtn').click();
+  while ((await w.locator('#viewSettings').getAttribute('aria-busy')) === 'true') await w.waitForTimeout(20);
+  await w.locator('.set-cat[data-cat="translation"]').click();
   await w.locator('.provider-tab[data-panel="gemini"]').click();
   const providerControls = await w.evaluate(() => ({
-    modalOpen: document.getElementById('settingsModal').classList.contains('active'),
+    modalOpen: isSettingsViewOpen(),
     geminiVisible: !document.querySelector('.provider-panel[data-panel="gemini"]').hidden,
     deeplHidden: document.querySelector('.provider-panel[data-panel="deepl"]').hidden,
   }));
   if (!providerControls.modalOpen || !providerControls.geminiVisible || !providerControls.deeplHidden) {
     fail(`Provider tab control failed: ${JSON.stringify(providerControls)}`);
   }
-  await w.evaluate(() => hideSettingsModal());
+  await w.evaluate(() => hideSettingsView());
   ok('Navigation rail/keyboard and provider tab controls switch visible views');
 
   // The Models card and the line under the local model dropdown name the same speed for each Hy-MT model.
@@ -233,7 +234,7 @@ async function run() {
       id: model.id,
       line: model.requirements.speed,
       card: document.querySelector(
-        `.model-card[data-card-id="hy-mt-${model.id}"] .model-card-meta-item:last-child .model-card-meta-value`
+        `.model-row[data-card-id="hy-mt-${model.id}"] .model-row-meta-item[data-meta="speed"] .model-row-meta-value`
       )?.textContent,
     }));
     window.__E2E_HOOK__.setUiLang(lang);
@@ -296,8 +297,8 @@ async function run() {
   // 7. Settings unsaved-change guard
   // -------------------------------------------------------------------------
   const settingsGuard = await w.evaluate(async () => {
-    showSettingsModal();
-    while (document.getElementById('settingsModal')?.getAttribute('aria-busy') === 'true') {
+    showSettingsView('translation');
+    while (document.getElementById('viewSettings')?.getAttribute('aria-busy') === 'true') {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     const prompt = document.getElementById('translationPrompt');
@@ -309,11 +310,11 @@ async function run() {
       confirmCalls++;
       return false;
     };
-    const refused = requestHideSettingsModal();
-    const stayedOpen = document.getElementById('settingsModal').classList.contains('active');
+    const refused = requestHideSettingsView();
+    const stayedOpen = isSettingsViewOpen();
     window.confirm = () => true;
-    const discarded = requestHideSettingsModal();
-    const closed = !document.getElementById('settingsModal').classList.contains('active');
+    const discarded = requestHideSettingsView();
+    const closed = !isSettingsViewOpen();
     window.confirm = originalConfirm;
     return { refused, stayedOpen, discarded, closed, confirmCalls };
   });
@@ -324,8 +325,8 @@ async function run() {
   ok('Settings: unsaved provider input blocks close until discard is confirmed');
 
   const saveRace = await w.evaluate(async () => {
-    showSettingsModal();
-    while (document.getElementById('settingsModal')?.getAttribute('aria-busy') === 'true') {
+    showSettingsView('translation');
+    while (document.getElementById('viewSettings')?.getAttribute('aria-busy') === 'true') {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     const prompt = document.getElementById('translationPrompt');
@@ -334,19 +335,19 @@ async function run() {
     document.getElementById('saveSettingsBtn').click();
     prompt.value = 'EDIT_DURING_SAVE';
     prompt.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 1700));
-    const active = document.getElementById('settingsModal').classList.contains('active');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const active = isSettingsViewOpen();
     const value = prompt.value;
     const originalConfirm = window.confirm;
     window.confirm = () => true;
-    requestHideSettingsModal();
+    requestHideSettingsView();
     window.confirm = originalConfirm;
     return { active, value };
   });
   if (!saveRace.active || saveRace.value !== 'EDIT_DURING_SAVE') {
     fail(`Settings save race lost new input: ${JSON.stringify(saveRace)}`);
   }
-  ok('Settings: edits made during save remain dirty and keep the modal open');
+  ok('Settings: edits made during save remain dirty and the page stays open');
 
   const settingsLoadRecovery = await w.evaluate(async () => {
     let attempts = 0;
@@ -354,19 +355,19 @@ async function run() {
       attempts++;
       return attempts === 1 ? Promise.reject(new Error('E2E_SETTINGS_LOAD_FAILURE')) : window.electronAPI.loadApiKeys();
     };
-    showSettingsModal(failOnce);
+    showSettingsView('translation', failOnce);
     while (!document.querySelector('#apiKeyStatus button')) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     const prompt = document.getElementById('translationPrompt');
     const lockedAfterFailure = prompt.disabled;
     document.querySelector('#apiKeyStatus button').click();
-    while (document.getElementById('settingsModal')?.getAttribute('aria-busy') === 'true') {
+    while (document.getElementById('viewSettings')?.getAttribute('aria-busy') === 'true') {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     const unlockedAfterRetry = !prompt.disabled;
     const retryCleared = document.getElementById('apiKeyStatus').style.display === 'none';
-    hideSettingsModal();
+    hideSettingsView();
     return { attempts, lockedAfterFailure, unlockedAfterRetry, retryCleared };
   });
   const expectedLoadError = consoleErrors.findIndex((message) => message.includes('E2E_SETTINGS_LOAD_FAILURE'));
@@ -381,29 +382,24 @@ async function run() {
   }
   ok('Settings: failed load stays locked and Retry restores editable values');
 
-  const queueHeader = await w.evaluate(() => {
-    const panel = document.getElementById('queueContainer');
-    const title = document.getElementById('queueTitle');
-    const actions = document.querySelector('.queue-actions');
+  const layout = await w.evaluate(() => {
+    const inspector = document.getElementById('inspector');
+    const title = document.getElementById('composeTitle');
     return {
-      defaultWidth: panel.getBoundingClientRect().width,
+      inspectorWidth: inspector.getBoundingClientRect().width,
       titleWidth: title.getBoundingClientRect().width,
       titleScrollWidth: title.scrollWidth,
-      actionsBelowTitle: actions.getBoundingClientRect().top >= title.getBoundingClientRect().bottom,
     };
   });
-  if (Math.abs(queueHeader.defaultWidth - 360) > 1) {
-    fail(`Queue panel default width is not 360px: ${JSON.stringify(queueHeader)}`);
-  }
-  if (queueHeader.titleWidth + 1 < queueHeader.titleScrollWidth || !queueHeader.actionsBelowTitle) {
-    fail(`Queue header is clipped at the 360px default: ${JSON.stringify(queueHeader)}`);
-  }
-  ok('Queue panel: default width is 360px');
-  ok('Queue header: title stays visible with actions wrapped below at the default width');
+  if (Math.abs(layout.inspectorWidth - 320) > 1)
+    fail(`Inspector default width is not 320px: ${JSON.stringify(layout)}`);
+  if (layout.titleWidth + 1 < layout.titleScrollWidth) fail(`Page title is clipped: ${JSON.stringify(layout)}`);
+  ok('Inspector: default width is 320px');
+  ok('Page header: title stays visible');
 
   const comboSetup = await w.evaluate(async () => {
-    showSettingsModal();
-    while (document.getElementById('settingsModal')?.getAttribute('aria-busy') === 'true') {
+    showSettingsView('translation');
+    while (document.getElementById('viewSettings')?.getAttribute('aria-busy') === 'true') {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     showProviderPanel('gemini');
@@ -415,20 +411,20 @@ async function run() {
       addComboOption(menu, `gemini-test-${String(index).padStart(3, '0')}`, input);
     }
     positionComboMenu(menu);
-    const body = document.querySelector('.modal-body');
+    const body = document.getElementById('settingsScroll');
     return {
       modalScrollTop: body.scrollTop,
       bodyLocked: body.classList.contains('combo-open') && getComputedStyle(body).overflowY === 'hidden',
     };
   });
-  if (!comboSetup.bodyLocked) fail('Model combo did not lock the settings modal body');
+  if (!comboSetup.bodyLocked) fail('Model combo did not lock the settings page scroll');
   const combo = w.locator('.provider-panel[data-panel="gemini"] .combo-menu');
   const comboBox = await combo.boundingBox();
   if (!comboBox) fail('Model combo menu did not open');
   await w.mouse.move(comboBox.x + comboBox.width / 2, comboBox.y + comboBox.height / 2);
   await w.mouse.wheel(0, 240);
   const comboWheel = await w.evaluate(() => ({
-    modalScrollTop: document.querySelector('.modal-body').scrollTop,
+    modalScrollTop: document.getElementById('settingsScroll').scrollTop,
     menuScrollTop: document.querySelector('.provider-panel[data-panel="gemini"] .combo-menu').scrollTop,
   }));
   if (comboWheel.modalScrollTop !== comboSetup.modalScrollTop || comboWheel.menuScrollTop === 0) {
@@ -444,18 +440,18 @@ async function run() {
   });
   await w.mouse.up();
   const comboDrag = await w.evaluate(() => {
-    const body = document.querySelector('.modal-body');
+    const body = document.getElementById('settingsScroll');
     const menu = document.querySelector('.provider-panel[data-panel="gemini"] .combo-menu');
     const during = { modalScrollTop: body.scrollTop, menuScrollTop: menu.scrollTop };
     closeAllCombos();
     const unlocked = !body.classList.contains('combo-open') && getComputedStyle(body).overflowY === 'auto';
-    hideSettingsModal();
+    hideSettingsView();
     return { ...during, unlocked };
   });
   if (comboDrag.modalScrollTop !== comboSetup.modalScrollTop || comboDrag.menuScrollTop === 0 || !comboDrag.unlocked) {
     fail(`Model combo drag isolation failed: ${JSON.stringify({ comboSetup, comboDrag })}`);
   }
-  ok('Settings model combo: wheel and scrollbar drag stay isolated, modal scrolling restores on close');
+  ok('Settings model combo: wheel and scrollbar drag stay isolated, settings scrolling restores on close');
 
   // -------------------------------------------------------------------------
   // 8. Empty queue
@@ -466,10 +462,10 @@ async function run() {
     window.__E2E_HOOK__.updateQueueDisplayImmediate();
   });
   const emptyState = await w.evaluate(() => {
-    const el = document.querySelector('.queue-empty');
-    return { hasEmpty: !!el, hasImg: !!document.querySelector('.queue-empty img, .queue-empty svg') };
+    const el = document.querySelector('#dropZone.is-empty');
+    return { hasEmpty: !!el, hasImg: !!document.querySelector('#dropZone.is-empty svg') };
   });
-  if (!emptyState.hasEmpty) fail('Empty queue: .queue-empty element missing');
+  if (!emptyState.hasEmpty) fail('Empty queue: the large drop target is missing');
   ok(`Empty queue: empty state rendered (hasImg=${emptyState.hasImg})`);
 
   // Regression: idle 상태에서 대기열 삭제를 눌러도 진행 패널('자막 추출 준비 중...')이 나타나면 안 된다.
@@ -515,7 +511,7 @@ async function run() {
         el.textContent.includes(unsupported)
       ).length,
       mixed: !!document.getElementById('mixedFileWarning'),
-      modelHidden: document.getElementById('modelSelect')?.closest('.setting-card')?.style.display === 'none',
+      modelHidden: document.getElementById('engineRowSpeech')?.style.display === 'none',
     };
     addToQueue('C:/fake/sub.srt');
     result.mixedWithSrt = !!document.getElementById('mixedFileWarning');
@@ -531,6 +527,8 @@ async function run() {
   // The log follows new lines only at the bottom; a scrolled-up view stays put, also through pruning
   // and the in-place translating line.
   const logScroll = await w.evaluate(async () => {
+    setWorkspaceMode('progress');
+    document.getElementById('activityPanel').open = true;
     const output = document.getElementById('output');
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const atBottom = () => output.scrollHeight - output.scrollTop - output.clientHeight <= 1;
@@ -573,6 +571,7 @@ async function run() {
     await frame();
     r.followsTranslating = atBottom() && output.lastElementChild.textContent.startsWith('Translating... 4/50');
     window.__E2E_HOOK__.clearOutput();
+    setWorkspaceMode('compose');
     return r;
   });
   if (Object.values(logScroll).some((value) => value !== true)) fail(`Log scroll: ${JSON.stringify(logScroll)}`);
@@ -597,29 +596,26 @@ async function run() {
         setView('models');
         await renderModels();
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const clipped = [...document.querySelectorAll('.model-card-desc, .model-card-meta-value')]
+        const clipped = [...document.querySelectorAll('.model-row-desc, .model-row-meta-value')]
           .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
           .map((el) => el.textContent);
-        const rows = new Map();
-        for (const card of document.querySelectorAll('.model-card')) {
-          const key = `${card.closest('.model-section-grid').parentElement.className}|${Math.round(card.getBoundingClientRect().top)}`;
-          if (!rows.has(key)) rows.set(key, []);
-          rows.get(key).push(card);
-        }
+        // List rows keep their stat columns and buttons on the same vertical lines.
         const uneven = [];
         let rowsWithTwoOrMore = 0;
-        for (const row of rows.values()) {
-          if (row.length > 1) rowsWithTwoOrMore++;
-          for (const part of ['.model-card-meta', '.model-card-actions']) {
-            const tops = row.map((card) => Math.round(card.querySelector(part).getBoundingClientRect().top));
-            if (Math.max(...tops) - Math.min(...tops) > 1) uneven.push(`${part}: ${tops.join(',')}`);
+        for (const list of document.querySelectorAll('.model-list')) {
+          const rows = [...list.querySelectorAll('.model-row')];
+          if (rows.length > 1) rowsWithTwoOrMore++;
+          for (const part of ['[data-meta="size"]', '[data-meta="speed"]', '.model-row-actions']) {
+            const lefts = rows.map((row) => Math.round(row.querySelector(part).getBoundingClientRect().right));
+            if (Math.max(...lefts) - Math.min(...lefts) > 1) uneven.push(`${part}: ${lefts.join(',')}`);
           }
         }
         return { clipped, uneven, rowsWithTwoOrMore };
       }, lang);
       if (cards.clipped.length) fail(`Model cards clip text (${lang}/${size}): ${cards.clipped.join(' | ')}`);
-      if (cards.uneven.length) fail(`Model card rows uneven (${lang}/${size}): ${cards.uneven.join(' ; ')}`);
-      if (!cards.rowsWithTwoOrMore) fail(`Model cards (${lang}/${size}) never share a row, alignment untested`);
+      if (cards.uneven.length) fail(`Model list columns uneven (${lang}/${size}): ${cards.uneven.join(' ; ')}`);
+      if (!cards.rowsWithTwoOrMore)
+        fail(`Model cards (${lang}/${size}) have no list with two rows, alignment untested`);
       if (process.env.E2E_SCREENSHOT_DIR) {
         fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
         // Viewport shots down the scrolling models pane; a section can be taller than the window.
@@ -641,7 +637,7 @@ async function run() {
     }
   }
   await w.evaluate(() => setView('workspace'));
-  ok('Model cards: full descriptions and stats, level rows in all five locales at wide and narrow widths');
+  ok('Model list: full descriptions and stats, aligned columns in all five locales at wide and narrow widths');
 
   // Match the client area of the supported minimum Windows window (1000x760).
   await app.evaluate(({ BrowserWindow }) => {
@@ -672,22 +668,11 @@ async function run() {
       );
       await w.waitForTimeout(100);
       const clipped = await w.evaluate(() => {
-        const zone = document.querySelector('.dropzone').getBoundingClientRect();
-        const clippedCards = [...document.querySelectorAll('.setting-card')].filter(
-          (card) => card.getClientRects().length && card.scrollHeight > card.clientHeight + 1
-        );
-        if (clippedCards.length) throw new Error('Minimum window clips setting card descriptions');
-        const cards = [...document.querySelectorAll('.settings-grid > .setting-card')];
-        for (let i = 2; i < cards.length; i++) {
-          if (!cards[i].getClientRects().length) continue;
-          const previous = cards[i - 2].getBoundingClientRect();
-          if (previous.bottom > cards[i].getBoundingClientRect().top + 1) {
-            throw new Error('Minimum window overlaps settings rows');
-          }
-        }
-        return ['.drop-title', '.drop-hint', '#selectFileBtn', '.drop-formats-row'].filter((selector) => {
+        if (document.getElementById('mainContainer').getAttribute('data-view')) setView('workspace');
+        const zone = document.querySelector('#dropZone').getBoundingClientRect();
+        return ['.drop-title', '.drop-hint', '#selectFileBtn', '.drop-formats'].filter((selector) => {
           const rect = document.querySelector(selector).getBoundingClientRect();
-          return rect.top < zone.top || rect.bottom > zone.bottom;
+          return rect.top < zone.top || rect.bottom > zone.bottom || rect.left < zone.left || rect.right > zone.right;
         });
       });
       if (clipped.length) fail(`Minimum window clips ${lang}/${method}: ${clipped.join(', ')}`);
@@ -700,7 +685,7 @@ async function run() {
     ['ja', '翻訳を開始します...'],
     ['zh', '开始翻译...'],
   ]) {
-    await w.selectOption('#uiLanguageSelect', lang);
+    await w.selectOption('#uiLanguageSelect', lang, { force: true });
     const subtitle = '[00:00:01.000 --> 00:00:03.000]   Starting translation... 오류가 발생했습니다';
     const filename = 'Completed: /videos/Starting translation....mkv';
     await app.evaluate(({ BrowserWindow }, text) => {
@@ -717,10 +702,14 @@ async function run() {
   ok('Real IPC log display: mixed status/subtitle chunks and English filename preserved in ja/zh');
 
   // NVIDIA CUDA pack status reaches the device card through the real main -> preload -> renderer path.
-  await w.selectOption('#uiLanguageSelect', 'en');
+  await w.selectOption('#uiLanguageSelect', 'en', { force: true });
+  await w.evaluate(() => showSettingsView('gpu'));
+  await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
   if (await w.locator('#cudaPackStatus').isVisible()) fail('CUDA pack card must stay hidden when no pack is managed');
+  if (await w.evaluate(() => !document.getElementById('gpuStatusRow').hidden))
+    fail('Sidebar GPU status must stay hidden when no pack is managed');
   for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
-    await w.selectOption('#uiLanguageSelect', lang);
+    await w.selectOption('#uiLanguageSelect', lang, { force: true });
     for (const status of [
       { enabled: true, state: 'downloading', percent: 42, needGB: 0 },
       { enabled: true, state: 'extracting', percent: 0, needGB: 0 },
@@ -740,6 +729,14 @@ async function run() {
       );
       await w.waitForFunction((text) => document.getElementById('cudaPackText').textContent === text, expected);
       if (!(await w.locator('#cudaPackStatus').isVisible())) fail(`CUDA pack status hidden: ${lang} ${status.state}`);
+      // The sidebar is hidden while the settings page is open, so check its state instead of its visibility.
+      const sidebar = await w.evaluate(() => ({
+        shown: !document.getElementById('gpuStatusRow').hidden && !document.getElementById('sbStatus').hidden,
+        text: document.getElementById('gpuStatusRow').textContent.trim(),
+        progress: !document.getElementById('gpuProgress').hidden,
+      }));
+      if (!sidebar.shown || !sidebar.text) fail(`Sidebar GPU status missing: ${lang} ${status.state}`);
+      if (status.state === 'downloading' && !sidebar.progress) fail('Sidebar GPU progress bar missing');
       const retryVisible = await w.locator('#cudaPackRetryBtn').isVisible();
       if (retryVisible !== (['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly'))
         fail(`Retry button: ${lang} ${status.state} ${status.reason || ''}`);
@@ -762,6 +759,7 @@ async function run() {
   });
   await w.locator('#cudaPackRetryBtn').click();
   await w.waitForFunction(() => document.getElementById('cudaPackStatus').style.display === 'none');
+  await w.evaluate(() => hideSettingsView());
   ok(
     'CUDA pack device card: downloading/extracting/paused/failed/no-space texts, retry button and hide on retry in all five locales'
   );
@@ -781,9 +779,10 @@ async function run() {
     const strings = require(path.join(ROOT, 'locales', `${lang}.json`));
     if (!strings.reduceRepetitionDesc.includes('large-v3')) fail(`Missing quiet-speech guidance: ${lang}`);
     if (!strings.dropHint1.includes('SRT')) fail(`Missing SRT input guidance: ${lang}`);
-    await w.selectOption('#uiLanguageSelect', lang);
-    await w.locator('#railSettingsBtn').click();
-    await w.waitForFunction(() => document.getElementById('settingsModal').getAttribute('aria-busy') !== 'true');
+    await w.selectOption('#uiLanguageSelect', lang, { force: true });
+    await w.locator('#navSettingsBtn').click();
+    await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+    await w.locator('.set-cat[data-cat="transcription"]').click();
     const hint = w.locator('#reduceRepetitionDesc');
     await hint.scrollIntoViewIfNeeded();
     if ((await hint.textContent()).trim() !== strings.reduceRepetitionDesc) fail(`Stale settings help: ${lang}`);
@@ -795,6 +794,7 @@ async function run() {
       fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
       await w.screenshot({ path: path.join(process.env.E2E_SCREENSHOT_DIR, `settings-${lang}.png`) });
     }
+    await w.locator('.set-cat[data-cat="translation"]').click();
     await w.locator('.provider-tab[data-panel="openai"]').click();
     const refresh = w.locator('button[data-target="openaiModel"]');
     for (const count of modelCounts) {
@@ -807,17 +807,18 @@ async function run() {
       );
       await w.waitForFunction(() => !document.querySelector('button[data-target="openaiModel"]').disabled);
     }
-    await w.evaluate(() => hideSettingsModal());
+    await w.evaluate(() => hideSettingsView());
     ok(`Locale '${lang}': full help visible; model counts 0/1/2/5/12/22 rendered via real button and IPC`);
   }
 
   // Output controls and diagnostics: real buttons/IPC, isolated file-picker response.
-  await w.selectOption('#uiLanguageSelect', 'en');
+  await w.selectOption('#uiLanguageSelect', 'en', { force: true });
   await app.evaluate(({ dialog }, directory) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
   }, userData);
-  await w.locator('#railSettingsBtn').click();
-  await w.waitForFunction(() => document.getElementById('settingsModal').getAttribute('aria-busy') !== 'true');
+  await w.locator('#navSettingsBtn').click();
+  await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+  await w.locator('.set-cat[data-cat="output"]').click();
   await w.locator('#chooseOutputDirectory').click();
   await w.waitForFunction((dir) => document.getElementById('outputDirectory').value === dir, userData);
   await w.selectOption('#outputPolicy', 'skip');
@@ -827,6 +828,7 @@ async function run() {
       window.__diagnosticText = text;
     };
   });
+  await w.locator('.set-cat[data-cat="about"]').click();
   await w.locator('#copyDiagnostics').click();
   await w.waitForFunction(() => !!window.__diagnosticText);
   // Malformed diagnostic JSON must fail this test; run().catch reports the error.
@@ -843,14 +845,15 @@ async function run() {
     'lastFailure',
   ].sort();
   if (JSON.stringify(diagnosticKeys) !== JSON.stringify(expectedKeys)) fail('Diagnostic payload leaked extra fields');
-  await w.evaluate(() => hideSettingsModal());
-  await w.locator('#railSettingsBtn').click();
-  await w.waitForFunction(() => document.getElementById('settingsModal').getAttribute('aria-busy') !== 'true');
+  await w.evaluate(() => hideSettingsView());
+  await w.locator('#navSettingsBtn').click();
+  await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+  await w.locator('.set-cat[data-cat="output"]').click();
   if ((await w.inputValue('#outputPolicy')) !== 'skip') fail('Output policy did not persist');
   await w.locator('#resetOutputDirectory').click();
   await w.waitForFunction(() => document.getElementById('outputDirectory').value === '');
   await w.selectOption('#outputPolicy', 'rename');
-  await w.evaluate(() => hideSettingsModal());
+  await w.evaluate(() => hideSettingsView());
   ok('Output folder/policy persist; reset and private diagnostic copy buttons work');
 
   // Real translator + handler + UI. Only the network translation response is simulated.
@@ -884,6 +887,8 @@ async function run() {
   await w.locator('#runBtn').click();
   await w.waitForFunction(() => !isProcessing && fileQueue[0]?.partial === true);
   if (!(await w.locator('#queueList').textContent()).includes('Partial')) fail('Partial result missing from queue');
+  // A finished run stays in the processing view; "New subtitles" returns to the file list.
+  await w.locator('#runBackBtn').click();
   await w.locator('#queueList button[data-action="retry"]').click();
   await w.locator('#runBtn').click();
   await w.waitForFunction(() => !isProcessing && fileQueue[0]?.status === 'completed');
@@ -903,6 +908,7 @@ async function run() {
         ? setTimeout(() => send(channel, data, ...rest), 300)
         : send(channel, data, ...rest);
   });
+  await w.locator('#runBackBtn').click();
   const nextInput = path.join(userData, 'next.srt');
   fs.writeFileSync(nextInput, '1\n00:00:01,000 --> 00:00:02,000\nHello there\n');
   await w.evaluate(

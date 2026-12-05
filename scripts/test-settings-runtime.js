@@ -541,7 +541,8 @@ async function testProcessingFitStopRestart() {
       },
       localModelFitWarning: () => (pendingCheck === 'fit' ? deferred : Promise.resolve('warning')),
       getSelectedLocalModelId: () => 'mt3-1.8b',
-      confirm: () => {
+      MODEL_CATALOG: [{ id: 'hy-mt-mt3-1.8b', hyId: 'mt3-1.8b', name: 'Hy-MT3 1.8B', size: '1.35 GB' }],
+      askModelDownload: async () => {
         confirmations++;
         return true;
       },

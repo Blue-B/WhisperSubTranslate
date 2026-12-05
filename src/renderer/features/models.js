@@ -528,15 +528,15 @@ async function renderModels() {
           <h3 class="model-row-name model-card-name">${_esc((D.modelNames && D.modelNames[m.id]) || m.name)}${recommended}${badge}</h3>
           <p class="model-row-desc model-card-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
         </div>
-        <div class="model-row-meta-item">
+        <div class="model-row-meta-item" data-meta="size">
           <span class="model-row-meta-label">${D.modelMetaSize || 'Size'}</span>
           <span class="model-row-meta-value${m.sizeKey === 'shared' ? ' is-text' : ''}">${m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size}</span>
         </div>
-        <div class="model-row-meta-item">
+        <div class="model-row-meta-item" data-meta="vram">
           <span class="model-row-meta-label">${D.modelMetaVram || 'VRAM'}</span>
           <span class="model-row-meta-value">${m.vram}</span>
         </div>
-        <div class="model-row-meta-item">
+        <div class="model-row-meta-item" data-meta="speed">
           <span class="model-row-meta-label">${D.modelMetaSpeed || 'Speed'}</span>
           <span class="model-row-meta-value">${(D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey}</span>
         </div>

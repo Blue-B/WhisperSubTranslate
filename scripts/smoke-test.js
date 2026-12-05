@@ -412,6 +412,9 @@ function readRendererSource() {
     'src/renderer/features/providers.js',
     'src/renderer/features/models.js',
     'src/renderer/features/history.js',
+    'src/renderer/features/live-doc.js',
+    'src/renderer/features/sheets.js',
+    'src/renderer/features/shell.js',
     'src/renderer/index.js',
   ]);
 }
@@ -497,6 +500,7 @@ function runRefactoredLayout() {
   );
   const html = fs.readFileSync(path.join(root, 'src/renderer/index.html'), 'utf8');
   const scripts = [
+    'theme-init.js',
     '../../locales/i18n.js',
     'state.js',
     'features/logs.js',
@@ -507,6 +511,9 @@ function runRefactoredLayout() {
     'features/settings.js',
     'features/providers.js',
     'features/processing.js',
+    'features/live-doc.js',
+    'features/sheets.js',
+    'features/shell.js',
     'index.js',
   ];
   assert.deepStrictEqual(

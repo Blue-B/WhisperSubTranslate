@@ -114,6 +114,17 @@ function initNavigation() {
     setWorkspaceMode('compose');
   });
 
+  // 1 / 2 / 3 switch views and , opens settings while no field has the focus (as before the redesign).
+  document.addEventListener('keydown', (event) => {
+    const tag = (event.target && event.target.tagName) || '';
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || event.target?.isContentEditable) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || _isSheetOpen() || currentView() === 'settings') return;
+    if (event.key === '1') setView('workspace');
+    else if (event.key === '2') setView('history');
+    else if (event.key === '3') setView('models');
+    else if (event.key === ',') showSettingsView();
+  });
+
   document.addEventListener('keydown', (event) => {
     const mod = event.ctrlKey || event.metaKey;
     if (!mod || event.altKey || _isSheetOpen()) return;
