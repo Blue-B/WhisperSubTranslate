@@ -5,7 +5,9 @@
 // PowerShell helper swap the folders after the app exits. Linux/mac and unsuitable installs keep
 // the banner that links to the release page.
 
-const fs = require('fs');
+// Inside Electron, 'fs' treats every app.asar as a folder, so an old version or an extracted update (each holds a
+// resources/app.asar) could never be removed: rm fails with EBUSY on 'rmdir ...app.asar'. The plain file system can.
+const fs = process.versions.electron ? require('original-fs') : require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
