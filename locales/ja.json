@@ -506,5 +506,6 @@
   "gpuSbNoSpaceAppDrive": "アプリのドライブに空き容量が必要です",
   "gpuReadyToast": "GPUアクセラレーションの準備ができました。次の作業から CUDA を使います。",
   "gpuReadyLog": "GPU アクセラレーション (CUDA) の準備完了: 次の作業から CUDA で実行します",
-  "gpuStillDownloadingLog": "GPU アクセラレーション (CUDA) はまだ準備中のため、この作業は Vulkan/CPU で実行します"
+  "gpuStillDownloadingLog": "GPU アクセラレーション (CUDA) はまだ準備中のため、この作業は Vulkan/CPU で実行します",
+  "sbFiles": "ファイル"
 }

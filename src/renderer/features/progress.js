@@ -15,6 +15,7 @@ function updateProgress(progress, text) {
     progressFill.style.width = _downloadPhase.percent + '%';
     if (progressPercent) progressPercent.textContent = `${Math.round(_downloadPhase.percent)}%`;
     progressText.textContent = _downloadPhase.text;
+    if (progressTitle) progressTitle.textContent = (I18N[currentUiLang] || I18N.ko).btnDownloading || 'Downloading…';
     return;
   }
   progressFill.style.width = lastProgress + '%';

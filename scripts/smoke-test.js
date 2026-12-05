@@ -4868,6 +4868,7 @@ async function run() {
   await runMyMemoryNormalPhrase();
   await runProviderModelFiltering();
   await require('./test-settings-runtime')();
+  require('./test-live-doc')();
   await runRetryOn429Case();
   await runThrottleSerialization();
   runCacheKeyConsistency();

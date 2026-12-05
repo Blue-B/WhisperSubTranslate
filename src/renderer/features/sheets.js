@@ -268,7 +268,7 @@ async function isFreshInstall() {
     const res = await window.electronAPI.loadApiKeys();
     const keys = res?.keys || {};
     if (keys.firstRunDone) return false;
-    const touched = ['selectedModel', 'selectedLanguage', 'selectedDevice', 'selectedTranslation', 'uiLanguage'];
+    const touched = ['selectedModel', 'selectedLanguage', 'selectedDevice', 'selectedTranslation'];
     if (touched.some((k) => keys[k])) return false;
     return (await ensureHistoryLoaded()).length === 0;
   } catch (_e) {

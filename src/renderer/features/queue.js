@@ -307,7 +307,7 @@ let _addBatchActive = false;
 function addToQueue(filePath) {
   // deduplicate files (중복 파일 체크)
   if (fileQueue.some((file) => file.path === filePath)) {
-    addOutput(`${I18N[currentUiLang].alreadyInQueue(filePath.split('\\').pop() || filePath.split('/').pop())}\n`);
+    addOutput(`${I18N[currentUiLang].alreadyInQueue(filePath.split(/[\\/]/).pop())}\n`);
     return;
   }
 
@@ -377,7 +377,7 @@ function removeFromQueue(index) {
     }
 
     const removedFile = fileQueue.splice(index, 1)[0];
-    const fileName = removedFile.path.split('\\').pop() || removedFile.path.split('/').pop();
+    const fileName = removedFile.path.split(/[\\/]/).pop();
 
     // adjust current index (현재 처리 인덱스 조정)
     if (currentProcessingIndex > index) {
@@ -614,7 +614,7 @@ function updateQueueDisplayImmediate() {
     queueList,
     fileQueue
       .map((file, index) => {
-        const fullFileName = file.path.split('\\').pop() || file.path.split('/').pop();
+        const fullFileName = file.path.split(/[\\/]/).pop();
         const ext = fullFileName.lastIndexOf('.') > 0 ? fullFileName.substring(fullFileName.lastIndexOf('.')) : '';
         const isSrt = ext.toLowerCase() === '.srt';
         const nameWithoutExt = fullFileName.substring(0, fullFileName.length - ext.length);

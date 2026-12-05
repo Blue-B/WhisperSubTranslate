@@ -506,5 +506,6 @@
   "gpuSbNoSpaceAppDrive": "Free space on the app drive",
   "gpuReadyToast": "GPU acceleration is ready. The next jobs use CUDA.",
   "gpuReadyLog": "GPU acceleration (CUDA) is ready: next jobs run on CUDA",
-  "gpuStillDownloadingLog": "GPU acceleration (CUDA) is still being prepared, so this job runs on Vulkan/CPU"
+  "gpuStillDownloadingLog": "GPU acceleration (CUDA) is still being prepared, so this job runs on Vulkan/CPU",
+  "sbFiles": "Files"
 }

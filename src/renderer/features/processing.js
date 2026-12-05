@@ -52,7 +52,7 @@ async function continueProcessing() {
   console.log('[continueProcessing] Called, isProcessing:', isProcessing);
   console.log(
     '[continueProcessing] Queue status:',
-    fileQueue.map((f) => ({ path: f.path.split('\\').pop() || f.path.split('/').pop(), status: f.status }))
+    fileQueue.map((f) => ({ path: f.path.split(/[\\/]/).pop(), status: f.status }))
   );
 
   const model = document.getElementById('modelSelect').value;
@@ -73,9 +73,7 @@ async function continueProcessing() {
 
   for (let i = 0; i < fileQueue.length; i++) {
     const file = fileQueue[i];
-    console.log(
-      `[continueProcessing] File ${i}: status=${file.status}, path=${file.path.split('\\').pop() || file.path.split('/').pop()}`
-    );
+    console.log(`[continueProcessing] File ${i}: status=${file.status}, path=${file.path.split(/[\\/]/).pop()}`);
 
     if (
       file.status !== 'completed' &&
@@ -183,7 +181,7 @@ async function continueProcessing() {
 
   // A retry reuses the extracted SRT and only sends the failed target languages.
   if (isSrtFile(file.path) || file.retryTranslation) {
-    const fileName = file.path.split('\\').pop() || file.path.split('/').pop();
+    const fileName = file.path.split(/[\\/]/).pop();
 
     // SRT 파일은 번역만 수행 - 번역 방법이 선택되지 않으면 스킵
     if (methodAtStart === 'none') {
@@ -290,7 +288,7 @@ async function continueProcessing() {
       saveFileToHistory(file, 'unsupported format');
     } catch (_e) {}
     updateQueueDisplay();
-    addOutput(`${I18N[currentUiLang].unsupportedFormat(file.path.split('\\').pop() || file.path.split('/').pop())}\n`);
+    addOutput(`${I18N[currentUiLang].unsupportedFormat(file.path.split(/[\\/]/).pop())}\n`);
     // 다음 파일 처리 계속
     setTimeout(() => continueProcessing(), 100);
     return;
@@ -333,12 +331,7 @@ async function continueProcessing() {
     }
   }
 
-  console.log(
-    '[continueProcessing] Processing file, index:',
-    i,
-    'fileName:',
-    file.path.split('\\').pop() || file.path.split('/').pop()
-  );
+  console.log('[continueProcessing] Processing file, index:', i, 'fileName:', file.path.split(/[\\/]/).pop());
   currentProcessingIndex = i;
   file.status = 'processing';
   file.progress = 0;
@@ -347,7 +340,7 @@ async function continueProcessing() {
   // 파일별 처리 시작 시 프로그래스바 초기화
   resetProgress('prepare');
 
-  const fileName = file.path.split('\\').pop() || file.path.split('/').pop();
+  const fileName = file.path.split(/[\\/]/).pop();
   addOutput(`\n${I18N[currentUiLang].processingFile(i + 1, fileQueue.length, fileName)}\n`);
 
   try {
@@ -665,10 +658,7 @@ async function continueProcessing() {
 
   // 번역 없이 자막 추출만 한 경우 즉시 완료 처리
   if (file.status === 'completed') {
-    setProgressTarget(
-      100,
-      I18N[currentUiLang].fileProcessed(file.path.split('\\').pop() || file.path.split('/').pop())
-    );
+    setProgressTarget(100, I18N[currentUiLang].fileProcessed(file.path.split(/[\\/]/).pop()));
   }
 
   // 자동 처리: 다음 파일 확인 및 처리 (재귀 호출)
@@ -679,7 +669,7 @@ async function continueProcessing() {
   console.log('[continueProcessing] Auto-process check:', {
     remainingFiles,
     shouldStop,
-    fileQueue: fileQueue.map((f) => ({ path: f.path.split('\\').pop() || f.path.split('/').pop(), status: f.status })),
+    fileQueue: fileQueue.map((f) => ({ path: f.path.split(/[\\/]/).pop(), status: f.status })),
   });
 
   if (remainingFiles > 0 && !shouldStop) {

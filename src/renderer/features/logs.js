@@ -51,23 +51,6 @@ function showToast(message, options = {}) {
 
   const toast = document.createElement('div');
   toast.className = 'toast-notification';
-  toast.style.cssText = `
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    background: #333;
-    color: #fff;
-    padding: 12px 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 14px;
-    animation: slideIn 0.3s ease;
-  `;
-
   const text = document.createElement('span');
   text.textContent = message;
   toast.appendChild(text);
@@ -75,15 +58,6 @@ function showToast(message, options = {}) {
   if (options.label && options.onClick) {
     const btn = document.createElement('button');
     btn.textContent = options.label;
-    btn.style.cssText = `
-      background: #4CAF50;
-      color: white;
-      border: none;
-      padding: 6px 12px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 12px;
-    `;
     btn.onclick = () => {
       options.onClick();
       toast.remove();

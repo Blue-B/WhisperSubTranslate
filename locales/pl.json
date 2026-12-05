@@ -506,5 +506,6 @@
   "gpuSbNoSpaceAppDrive": "Zwolnij miejsce na dysku aplikacji",
   "gpuReadyToast": "Przyspieszenie GPU gotowe. Kolejne zadania użyją CUDA.",
   "gpuReadyLog": "Przyspieszenie GPU (CUDA) gotowe: kolejne zadania będą działać na CUDA",
-  "gpuStillDownloadingLog": "Przyspieszenie GPU (CUDA) jest jeszcze przygotowywane, więc to zadanie działa na Vulkan/CPU"
+  "gpuStillDownloadingLog": "Przyspieszenie GPU (CUDA) jest jeszcze przygotowywane, więc to zadanie działa na Vulkan/CPU",
+  "sbFiles": "Pliki"
 }

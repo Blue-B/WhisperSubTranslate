@@ -62,6 +62,32 @@ async function run() {
   if (!hookReady) throw new Error('__E2E_HOOK__ not installed (preload E2E_SMOKE flag failed?)');
 
   // -------------------------------------------------------------------------
+  // 0. First run: a fresh profile shows the setup sheet once; "Later" dismisses it for good.
+  // -------------------------------------------------------------------------
+  await w.waitForSelector('#firstRunSheet:not([hidden])', { timeout: 15000 });
+  const firstRun = await w.evaluate(() => ({
+    rows: [...document.querySelectorAll('#frChecklist .fr-item')].map((row) => row.dataset.item),
+    hardware: document.getElementById('frHardware').textContent.trim().length > 0,
+    total: document.getElementById('frTotal').textContent.trim().length > 0,
+  }));
+  if (
+    !firstRun.rows.includes('speech') ||
+    !firstRun.rows.includes('translation') ||
+    !firstRun.hardware ||
+    !firstRun.total
+  ) {
+    fail(`First-run sheet incomplete: ${JSON.stringify(firstRun)}`);
+  }
+  await w.locator('#frLater').click();
+  await w.waitForSelector('#sheetLayer', { state: 'hidden' });
+  await w
+    .waitForFunction(async () => (await window.electronAPI.loadApiKeys()).keys.firstRunDone === true, null, {
+      timeout: 10000,
+    })
+    .catch(() => fail('First-run dismissal was not saved'));
+  ok('First run: hardware line, checklist and total shown on a fresh profile; Later dismisses and is remembered');
+
+  // -------------------------------------------------------------------------
   // 1. Normal mode (1 video)
   // -------------------------------------------------------------------------
   await w.evaluate(() => {

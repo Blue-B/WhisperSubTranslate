@@ -251,7 +251,10 @@ function _shortModelName(value) {
 
 function _speechSummary() {
   const value = document.getElementById('modelSelect')?.value || '';
-  if (value.startsWith('large-v2-sync')) return _shortModelName(getModelDisplayName(currentUiLang, value));
+  // The friendly catalogue name ("Large v3 Turbo"), not the raw key.
+  const names = (I18N[currentUiLang] || I18N.ko).modelNames || {};
+  const friendly = names[`whisper-${value}`];
+  if (friendly) return friendly.replace(/^Whisper\s*·\s*/, '');
   return value || '-';
 }
 
@@ -535,7 +538,7 @@ function renderRecent() {
 function _ring(file) {
   const ring = document.createElement('span');
   ring.className = 'ring';
-  const pct = Math.max(0, Math.min(100, Math.round(file.progress || 0)));
+  const pct = Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)));
   if (file.status === 'completed') {
     ring.classList.add('done');
     ring.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>';
@@ -561,6 +564,10 @@ function renderSidebarLists() {
   const progress = document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
   section.hidden = !progress || fileQueue.length === 0;
   if (section.hidden) return;
+  const busy = fileQueue.some((f) => f.status === 'processing' || f.status === 'translating');
+  const heading = document.getElementById('sbProgressTitle');
+  const dd = I18N[currentUiLang] || I18N.ko;
+  if (heading) heading.textContent = busy || !dd.sbFiles ? dd.sbInProgress : dd.sbFiles;
   list.replaceChildren(
     ...fileQueue.map((file, index) => {
       const li = document.createElement('li');

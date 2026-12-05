@@ -506,5 +506,6 @@
   "gpuSbNoSpaceAppDrive": "앱이 있는 드라이브에 공간이 필요해요",
   "gpuReadyToast": "GPU 가속이 준비됐어요. 다음 작업부터 CUDA로 빨라져요.",
   "gpuReadyLog": "GPU 가속(CUDA) 준비 완료: 다음 작업부터 CUDA로 실행합니다",
-  "gpuStillDownloadingLog": "GPU 가속(CUDA)을 아직 받는 중이라 이번 작업은 Vulkan/CPU로 실행해요"
+  "gpuStillDownloadingLog": "GPU 가속(CUDA)을 아직 받는 중이라 이번 작업은 Vulkan/CPU로 실행해요",
+  "sbFiles": "파일"
 }

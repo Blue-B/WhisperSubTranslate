@@ -506,5 +506,6 @@
   "gpuSbNoSpaceAppDrive": "应用所在驱动器需要空间",
   "gpuReadyToast": "GPU 加速已就绪，之后的任务将使用 CUDA。",
   "gpuReadyLog": "GPU 加速（CUDA）已就绪：之后的任务将使用 CUDA 运行",
-  "gpuStillDownloadingLog": "GPU 加速（CUDA）仍在准备中，本次任务将使用 Vulkan/CPU 运行"
+  "gpuStillDownloadingLog": "GPU 加速（CUDA）仍在准备中，本次任务将使用 Vulkan/CPU 运行",
+  "sbFiles": "文件"
 }
