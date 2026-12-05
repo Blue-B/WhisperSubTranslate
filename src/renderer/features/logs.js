@@ -70,15 +70,14 @@ function showToast(message, options = {}) {
   }
 
   document.body.appendChild(toast);
+  // The log can open, close or change height while the toast shows (a resize refits it): keep following it.
   _placeToast(toast);
-  // After a resize the log refits its height in the next frame; place the toast once that has happened.
-  const replace = () => requestAnimationFrame(() => requestAnimationFrame(() => _placeToast(toast)));
-  window.addEventListener('resize', replace);
+  const follow = setInterval(() => _placeToast(toast), 250);
 
   // 5초 후 자동 제거
   setTimeout(() => {
     toast.remove();
-    window.removeEventListener('resize', replace);
+    clearInterval(follow);
   }, 5000);
 }
 
