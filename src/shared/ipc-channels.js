@@ -17,6 +17,7 @@ module.exports = Object.freeze({
   OPEN_FOLDER: 'open-folder',
   READ_SRT_TEXT: 'read-srt-text',
   OPEN_MODELS_FOLDER: 'open-models-folder',
+  GET_MODELS_STORAGE: 'get-models-storage',
   SECURE_CLEAR_HISTORY: 'secure-clear-history',
   HISTORY_LOAD: 'history-load',
   HISTORY_SAVE: 'history-save',

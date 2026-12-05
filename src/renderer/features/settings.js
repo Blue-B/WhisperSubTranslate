@@ -56,16 +56,15 @@ function renderCudaPackStatus(lang = currentUiLang) {
   if (!box) return;
   const status = _cudaPackStatus;
   if (typeof renderGpuStatus === 'function') renderGpuStatus();
-  const shown = !!status?.enabled && !['inactive', 'missing', 'active'].includes(status.state);
+  const shown = !!status?.enabled && !['inactive', 'missing'].includes(status.state);
   box.style.display = shown ? '' : 'none';
   if (!shown) return;
   const l = I18N[lang] || I18N.ko;
-  document.getElementById('cudaPackText').textContent = l.cudaPackStatus(
-    status.state,
-    status.percent,
-    status.needGB,
-    status.reason
-  );
+  document.getElementById('modelsPackLabel').textContent = l.modelsPackLabel;
+  document.getElementById('cudaPackText').textContent =
+    status.state === 'active'
+      ? l.modelsPackInstalled
+      : l.cudaPackStatus(status.state, status.percent, status.needGB, status.reason);
   const retry = document.getElementById('cudaPackRetryBtn');
   retry.textContent = l.cudaPackRetry;
   retry.style.display = ['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly' ? '' : 'none';
@@ -108,6 +107,30 @@ function getDeviceStatusMarkup(lang) {
   return l.gpuDetectedHtml ? l.gpuDetectedHtml(name, _gpuStatusData.backend) : l.deviceStatusHtml;
 }
 
+// The translation page shows the same device choice: one setting (#deviceSelect) runs transcription and local
+// translation, so #localDeviceSelect mirrors its options and value, and a change on either side updates both.
+function syncLocalDevice() {
+  const source = document.getElementById('deviceSelect');
+  const mirror = document.getElementById('localDeviceSelect');
+  if (!source || !mirror) return;
+  mirror.replaceChildren(...[...source.options].map((o) => new Option(o.textContent, o.value)));
+  mirror.value = source.value;
+  const mirrorStatus = document.getElementById('localDeviceStatus');
+  if (mirrorStatus) setStatusMarkup(mirrorStatus, getDeviceStatusMarkup(currentUiLang));
+}
+
+function initLocalDeviceMirror() {
+  const source = document.getElementById('deviceSelect');
+  const mirror = document.getElementById('localDeviceSelect');
+  if (!source || !mirror) return;
+  source.addEventListener('change', syncLocalDevice);
+  mirror.addEventListener('change', () => {
+    source.value = mirror.value;
+    source.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  syncLocalDevice();
+}
+
 function rebuildDeviceSelectOptions(lang) {
   const sel = document.getElementById('deviceSelect');
   if (!sel) return;
@@ -124,6 +147,7 @@ function rebuildDeviceSelectOptions(lang) {
     // (감지 결과는 데이터로 캐시되고 여기서 현재 언어로 생성된다 — 언어 변경 반영)
     setStatusMarkup(deviceStatus, getDeviceStatusMarkup(lang));
   }
+  syncLocalDevice();
   renderCudaPackStatus(lang);
 }
 
@@ -184,12 +208,14 @@ async function checkGpuCompatibility() {
   if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
   const deviceStatus = document.getElementById('deviceStatus');
   if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
+  syncLocalDevice();
 
   // GPU가 2개 이상이면 특정 GPU 하나만 쓰는 선택지를 추가한다.
   const sel = document.getElementById('deviceSelect');
   if (!sel || !info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
   const cpuOption = sel.querySelector('option[value="cpu"]');
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
+  syncLocalDevice();
   sel.addEventListener('change', () => {
     if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
     updateSyncModelUI();
@@ -360,7 +386,10 @@ function applyI18n(lang) {
   if (d.historyTitleText) setText('historyTitle', d.historyTitleText);
   if (d.historySubtitleText) setText('historySubtitle', d.historySubtitleText);
   if (d.modelsTitleText) setText('modelsTitle', d.modelsTitleText);
-  if (d.modelsSubtitleText) setText('modelsSubtitle', d.modelsSubtitleText);
+  setText('modelsTabSpeech', d.modelsTabSpeech);
+  setText('modelsTabTranslation', d.modelsTabTranslation);
+  setText('modelsStoreLabel', d.modelsStoreLabel);
+  setText('modelsPackLabel', d.modelsPackLabel);
 
   // Refresh dynamic views if currently open
   const currentView = document.querySelector('.main-container')?.getAttribute('data-view');
@@ -887,6 +916,7 @@ async function loadSavedSettings() {
       _savedDevice = keys.selectedDevice;
       if (deviceSelect && deviceSelect.querySelector(`option[value="${keys.selectedDevice}"]`)) {
         deviceSelect.value = keys.selectedDevice;
+        syncLocalDevice();
         console.log('[Settings] Restored device:', keys.selectedDevice);
       }
     }

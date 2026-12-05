@@ -25,6 +25,7 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
   ipcMain.handle(C.SPEAKER_DIARIZATION_STATUS, () => transcription.getSpeakerDiarizationStatus());
   ipcMain.handle(C.DOWNLOAD_SPEAKER_DIARIZATION, () => transcription.downloadSpeakerDiarization());
   ipcMain.handle(C.CANCEL_SPEAKER_DIARIZATION_DOWNLOAD, () => transcription.cancelSpeakerDiarizationDownload());
+  ipcMain.handle(C.GET_MODELS_STORAGE, () => transcription.getModelsStorage());
   ipcMain.handle(C.OPEN_MODELS_FOLDER, async () => {
     const dir = transcription.getGgmlModelsDir();
     try {

@@ -36,9 +36,12 @@ module.exports = {
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
     autoRetryingFailed: (n) => `실패한 ${n}개 파일을 자동으로 재시도합니다...`,
     runBtnCount: (n) => `${n}개 파일 처리 시작`,
+    modelsStoreUsage: (used, free) => `${used} 사용 · ${free} 남음`,
+    modelEta: (min) => (min < 1 ? '1분 미만 남음' : `${min}분 남음`),
     chipLanguages: (n) => `${n}개 언어`,
     chipGpuDownloading: (p) => `GPU 가속 받는 중 ${p}%`,
-    modelNeedsDownload: (name, size) => `${name} · 처음 한 번만 내려받으면 돼요 (${size}). 다운로드하고 바로 시작할까요?`,
+    modelNeedsDownload: (name, size) =>
+      `${name} · 처음 한 번만 내려받으면 돼요 (${size}). 다운로드하고 바로 시작할까요?`,
     modelDownloadDeclined: (name) => `${name} 다운로드를 취소해서 작업을 시작하지 않았어요`,
     dlDone: (name) => `다운로드 완료: ${name}`,
     dlSpeechModel: (percent, size) => `음성 인식 모델 내려받는 중 ${percent}%${size ? ` · ${size}` : ''}`,
@@ -52,7 +55,8 @@ module.exports = {
     updateDownloading: (version, percent) => `v${version} 업데이트 내려받는 중… ${percent}%`,
     updatePaused: (version) => `v${version} 내려받기를 작업이 끝날 때까지 멈췄어요`,
     updateReady: (version) => `v${version} 업데이트가 준비됐어요`,
-    updateNoSpace: (version, gb) => `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
+    updateNoSpace: (version, gb) =>
+      `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
         ? `다른 WhisperSubTranslate 창이 NVIDIA GPU 가속(CUDA)을 설치하고 있어요. 끝날 때까지 기다리는 동안에도 Vulkan/CPU로 계속 쓸 수 있어요`
@@ -109,6 +113,8 @@ module.exports = {
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     autoRetryingFailed: (n) => `Auto-retrying ${n} failed file(s)...`,
     runBtnCount: (n) => `Start processing ${n} files`,
+    modelsStoreUsage: (used, free) => `${used} used · ${free} free`,
+    modelEta: (min) => (min < 1 ? 'under 1 min left' : `${min} min left`),
     chipLanguages: (n) => `${n} languages`,
     chipGpuDownloading: (p) => `GPU pack ${p}%`,
     modelNeedsDownload: (name, size) => `${name} needs a one-time download (${size}). Download and start?`,
@@ -125,7 +131,8 @@ module.exports = {
     updateDownloading: (version, percent) => `Downloading v${version}… ${percent}%`,
     updatePaused: (version) => `v${version} download paused until the current job finishes`,
     updateReady: (version) => `v${version} is ready to install`,
-    updateNoSpace: (version, gb) => `Not enough disk space to download v${version} automatically (${gb} GB needed on the app folder's drive)`,
+    updateNoSpace: (version, gb) =>
+      `Not enough disk space to download v${version} automatically (${gb} GB needed on the app folder's drive)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
         ? `Another WhisperSubTranslate window is installing NVIDIA GPU acceleration (CUDA). Waiting for it; Vulkan/CPU remain usable meanwhile`
@@ -182,9 +189,12 @@ module.exports = {
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     autoRetryingFailed: (n) => `失敗した${n}件のファイルを自動再試行します...`,
     runBtnCount: (n) => `${n}件のファイルを処理開始`,
+    modelsStoreUsage: (used, free) => `${used} 使用 · 空き ${free}`,
+    modelEta: (min) => (min < 1 ? '残り1分未満' : `残り${min}分`),
     chipLanguages: (n) => `${n}言語`,
     chipGpuDownloading: (p) => `GPU パック ${p}%`,
-    modelNeedsDownload: (name, size) => `${name} は一度だけダウンロードが必要です (${size})。ダウンロードして開始しますか？`,
+    modelNeedsDownload: (name, size) =>
+      `${name} は一度だけダウンロードが必要です (${size})。ダウンロードして開始しますか？`,
     modelDownloadDeclined: (name) => `${name} のダウンロードをキャンセルしたため、作業を開始しませんでした`,
     dlDone: (name) => `ダウンロード完了: ${name}`,
     dlSpeechModel: (percent, size) => `音声認識モデルをダウンロード中 ${percent}%${size ? ` · ${size}` : ''}`,
@@ -198,7 +208,8 @@ module.exports = {
     updateDownloading: (version, percent) => `v${version} をダウンロード中… ${percent}%`,
     updatePaused: (version) => `作業が終わるまで v${version} のダウンロードを一時停止しています`,
     updateReady: (version) => `v${version} をインストールする準備ができました`,
-    updateNoSpace: (version, gb) => `v${version} を自動でダウンロードするディスク容量が足りません (アプリのフォルダーがあるドライブに ${gb}GB 必要)`,
+    updateNoSpace: (version, gb) =>
+      `v${version} を自動でダウンロードするディスク容量が足りません (アプリのフォルダーがあるドライブに ${gb}GB 必要)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
         ? `別の WhisperSubTranslate ウィンドウが NVIDIA GPU アクセラレーション (CUDA) をインストール中です。完了を待つ間も Vulkan/CPU は引き続き使えます`
@@ -255,6 +266,8 @@ module.exports = {
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     autoRetryingFailed: (n) => `正在自动重试 ${n} 个失败的文件...`,
     runBtnCount: (n) => `开始处理 ${n} 个文件`,
+    modelsStoreUsage: (used, free) => `已用 ${used} · 剩余 ${free}`,
+    modelEta: (min) => (min < 1 ? '剩余不到 1 分钟' : `剩余 ${min} 分钟`),
     chipLanguages: (n) => `${n} 种语言`,
     chipGpuDownloading: (p) => `GPU 加速包 ${p}%`,
     modelNeedsDownload: (name, size) => `${name} 需要一次性下载（${size}）。下载并开始吗？`,
@@ -328,6 +341,8 @@ module.exports = {
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     autoRetryingFailed: (n) => `Automatyczne ponawianie ${n} nieudanych plików...`,
     runBtnCount: (n) => `Rozpocznij przetwarzanie ${n} plików`,
+    modelsStoreUsage: (used, free) => `${used} użyte · ${free} wolne`,
+    modelEta: (min) => (min < 1 ? 'zostało mniej niż 1 min' : `zostało ${min} min`),
     chipLanguages: (n) => `${n} języków`,
     chipGpuDownloading: (p) => `Pakiet GPU ${p}%`,
     modelNeedsDownload: (name, size) => `${name} wymaga jednorazowego pobrania (${size}). Pobrać i zacząć?`,
@@ -344,7 +359,8 @@ module.exports = {
     updateDownloading: (version, percent) => `Pobieranie v${version}… ${percent}%`,
     updatePaused: (version) => `Pobieranie v${version} wstrzymane do końca bieżącego zadania`,
     updateReady: (version) => `v${version} jest gotowa do instalacji`,
-    updateNoSpace: (version, gb) => `Za mało miejsca na dysku, aby automatycznie pobrać v${version} (potrzeba ${gb} GB na dysku z folderem aplikacji)`,
+    updateNoSpace: (version, gb) =>
+      `Za mało miejsca na dysku, aby automatycznie pobrać v${version} (potrzeba ${gb} GB na dysku z folderem aplikacji)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
         ? `Inne okno WhisperSubTranslate instaluje przyspieszenie GPU NVIDIA (CUDA). Czekam na nie; w międzyczasie nadal działa Vulkan/CPU`

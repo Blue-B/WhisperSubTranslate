@@ -65,6 +65,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('read-srt-text', filePath);
   },
 
+  // Models page storage block: folder path, bytes used by all models, free space
+  getModelsStorage: () => ipcRenderer.invoke('get-models-storage'),
+
   // 모델 저장 폴더 열기 (경로는 main이 결정한다)
   openModelsFolder: () => {
     return ipcRenderer.invoke('open-models-folder');

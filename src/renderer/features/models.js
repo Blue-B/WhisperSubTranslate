@@ -376,25 +376,29 @@ function isCancelledDownloadResult(result) {
 }
 
 // stage('extracting'/'verifying'): 퍼센트가 멈추는 단계에서는 퍼센트 대신 단계 이름(downloadStage)을 보여 준다.
+// A downloading row shows a thin coral line along its bottom edge and "46% · n min left" where the action sits.
 function _updateModelCardProgress(cardId, percent, stage, redraw = false) {
   _lastModelProgress.set(cardId, { percent, stage });
   if (typeof renderDownloadStatus === 'function') renderDownloadStatus();
-  const card = document.querySelector(`.model-row[data-card-id="${cardId}"]`);
-  if (!card) return;
-  let bar = card.querySelector('.model-row-progress');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.className = 'model-row-progress';
-    setSafeHtml(
-      bar,
-      '<div class="thin-progress"><div class="model-row-progress-fill"></div></div><span class="model-row-progress-text"></span>'
-    );
-    card.appendChild(bar);
+  const D = I18N[currentUiLang] || I18N.ko;
+  let start = _downloadStarts.get(cardId);
+  if (!start || percent < start.p0) {
+    start = { t0: Date.now(), p0: percent };
+    _downloadStarts.set(cardId, start);
   }
-  const fill = bar.querySelector('.model-row-progress-fill');
-  const text = bar.querySelector('.model-row-progress-text');
-  if (fill) fill.style.width = `${percent}%`;
-  if (text) text.textContent = (stage && (I18N[currentUiLang] || I18N.ko).downloadStage[stage]) || `${percent}%`;
+  const card = document.querySelector(`[data-card-id="${cardId}"]`);
+  if (card) {
+    const fill = card.querySelector('.model-row-progress-fill');
+    const text = card.querySelector('.model-dl-text');
+    if (fill) fill.style.width = `${percent}%`;
+    if (text) {
+      const done = percent - start.p0;
+      const minutes = done >= 3 ? Math.ceil((((Date.now() - start.t0) / 1000 / done) * (100 - percent)) / 60) : null;
+      text.textContent =
+        (stage && D.downloadStage && D.downloadStage[stage]) ||
+        (minutes != null && typeof D.modelEta === 'function' ? `${percent}% · ${D.modelEta(minutes)}` : `${percent}%`);
+    }
+  }
   if (percent >= 100 && !redraw) {
     setTimeout(() => {
       try {
@@ -442,35 +446,213 @@ async function downloadCatalogModel(m) {
     cardIds.forEach((cid) => {
       _downloadingModels.delete(cid);
       _lastModelProgress.delete(cid);
+      _downloadStarts.delete(cid);
     });
     if (typeof renderDownloadStatus === 'function') renderDownloadStatus();
     renderModels();
   }
 }
 
-async function renderModels() {
-  _wireModelProgress();
+// ---- Models page: tabs, storage block, featured model, grouped rows ----
+let _modelsTab = 'asr';
+
+// Which group a model sits in (speech: light / balanced / accurate; translation: light / balanced / high).
+const MODEL_GROUPS = {
+  'whisper-tiny': 'light',
+  'whisper-base': 'light',
+  'whisper-small': 'light',
+  'whisper-medium': 'balanced',
+  'whisper-large-v3-turbo': 'balanced',
+  'whisper-large-v3': 'accurate',
+  'whisper-large-v2-sync': 'accurate',
+  'whisper-large-v2-sync-lite': 'accurate',
+  'hy-mt-mt3-1.8b': 'light',
+  'hy-mt-mt3-1.8b-q8': 'light',
+  'hy-mt-mt3-7b-q4': 'balanced',
+  'hy-mt-mt3-7b-q6': 'balanced',
+  'hy-mt-mt3-7b-q8': 'balanced',
+  'hy-mt-mt3-30b-iq2': 'high',
+  'hy-mt-mt3-30b-q4': 'high',
+};
+const MODEL_GROUP_ORDER = {
+  asr: ['light', 'balanced', 'accurate'],
+  mt: ['light', 'balanced', 'high'],
+};
+const MODEL_GROUP_KEYS = {
+  light: 'modelGroupLight',
+  balanced: 'modelGroupBalanced',
+  accurate: 'modelGroupAccurate',
+  high: 'modelGroupHigh',
+};
+
+const _downloadStarts = new Map(); // cardId -> { t0, p0 }, for the "n min left" estimate
+
+function _modelSizeGb(m) {
+  const n = parseFloat(String(m.size).replace(/[^0-9.]/g, '')) || 0;
+  return /MB/i.test(m.size) ? n / 1024 : n;
+}
+
+function _fmtStorageGb(bytes) {
+  const gb = bytes / 1024 ** 3;
+  if (gb >= 0.1) return `${gb.toFixed(1)} GB`;
+  return `${Math.round(bytes / 1024 ** 2)} MB`;
+}
+
+let _modelsHardware = null; // { at, nvidia, vramGB, ramGB, fits: Map }
+
+async function readModelsHardware() {
+  if (_modelsHardware && Date.now() - _modelsHardware.at < 30000) return _modelsHardware;
+  const hw = { at: Date.now(), nvidia: false, vramGB: null, ramGB: null, fits: new Map() };
+  try {
+    const info = await window.electronAPI.getGpuInfo();
+    hw.nvidia = !!info?.available;
+  } catch (_e) {
+    /* unknown: treated as no NVIDIA card */
+  }
+  try {
+    const fit = await window.electronAPI.localModelFit('mt3-1.8b');
+    hw.vramGB = fit?.vramGB || null;
+    hw.ramGB = fit?.ramGB || null;
+  } catch (_e) {
+    /* unknown */
+  }
+  _modelsHardware = hw;
+  return hw;
+}
+
+// Plain-words fit for THIS PC: { tone: 'good' | 'warn', key } where key names a locale string.
+async function modelFit(m, hw) {
+  if (m.category === 'translation') {
+    let fit = hw.fits.get(m.hyId);
+    if (fit === undefined) {
+      try {
+        fit = await window.electronAPI.localModelFit(m.hyId);
+      } catch (_e) {
+        fit = null;
+      }
+      hw.fits.set(m.hyId, fit);
+    }
+    if (fit?.lowVram) return { tone: 'warn', key: 'modelFitVram' };
+    if (fit?.lowRam) return { tone: 'warn', key: 'modelFitRam' };
+    return { tone: 'good', key: 'modelFitGood' };
+  }
+  if (m.syncEngine && !hw.nvidia) return { tone: 'warn', key: 'modelFitNeedNvidia' };
+  const need = parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0;
+  if (hw.vramGB)
+    return hw.vramGB >= need ? { tone: 'good', key: 'modelFitGood' } : { tone: 'warn', key: 'modelFitVram' };
+  return _modelSizeGb(m) >= 3 ? { tone: 'warn', key: 'modelFitCpuSlow' } : { tone: 'good', key: 'modelFitGood' };
+}
+
+function _modelDisplayName(D, m) {
+  return String((D.modelNames && D.modelNames[m.id]) || m.name).replace(/^Whisper · /, '');
+}
+
+function _modelActionsHtml(D, m, installed) {
+  if (installed) {
+    return `<span class="model-installed">${iconSvg('check')}<span>${_esc(D.modelInstalled || 'Installed')}</span></span>
+      <button type="button" class="model-quiet" data-model-action="delete" data-model-id="${m.id}">${_esc(D.modelDeleteBtn || 'Delete')}</button>`;
+  }
+  if (_downloadingModels.has(m.id)) {
+    return `<span class="model-dl-text"></span>
+      <button type="button" class="model-quiet" data-model-action="cancel-download" data-model-id="${m.id}">${_esc(D.btnCancel || 'Cancel')}</button>`;
+  }
+  const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
+  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(D.modelGetBtn || 'Get')} · ${_esc(size)}</span></button>`;
+}
+
+function _modelProgressLine(m) {
+  return _downloadingModels.has(m.id)
+    ? '<div class="model-row-progress"><i class="model-row-progress-fill"></i></div>'
+    : '';
+}
+
+function _modelRowHtml(D, m, installed, fit, maxGb) {
+  const gb = _modelSizeGb(m);
+  const width = Math.max(4, Math.round(Math.sqrt(gb / maxGb) * 100));
+  const sizeText = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
+  const sizeTip = m.sizeKey === 'shared' ? ` title="${_esc(D.modelSizeSharedTip || '')}"` : '';
+  const recommended =
+    m.id === 'whisper-large-v3-turbo' || m.id === 'hy-mt-mt3-1.8b'
+      ? `<span class="model-rec">${_esc(D.chipRecommended || 'Recommended')}</span>`
+      : '';
+  return `<div class="model-row" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
+      <div class="model-row-info">
+        <h3 class="model-row-name">${_esc(_modelDisplayName(D, m))}${recommended}</h3>
+        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
+      </div>
+      <div class="model-row-size" data-meta="size"${sizeTip}>
+        <span class="size-bar"><i style="width:${width}%"></i></span>
+        <span class="size-text">${_esc(sizeText)}</span>
+      </div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
+      <div class="model-row-actions">${_modelActionsHtml(D, m, installed)}</div>
+      ${_modelProgressLine(m)}
+    </div>`;
+}
+
+function _modelFeatureHtml(D, m, installed) {
+  const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
+  const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
+  const status = installed ? D.modelInUse : D.modelInUseNotYet;
+  const action = installed
+    ? `<button type="button" class="link-btn" data-open-models-folder>${_esc(D.setOpenFolder || 'Open folder')}</button>`
+    : `<div class="model-row-actions">${_modelActionsHtml(D, m, false)}</div>`;
+  return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
+      ${wispyMarkup('idle', 'wispy-feature')}
+      <div class="model-feature-body">
+        <h2 class="model-feature-name">${_esc(_modelDisplayName(D, m))}<span class="model-inuse">${_esc(status)}</span></h2>
+        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
+        <p class="model-facts">
+          <span data-meta="size">${_esc(size)}</span>
+          <span data-meta="vram">${_esc(D.modelMetaVram || 'VRAM')} ${_esc(m.vram.replace('~', ''))}</span>
+          <span data-meta="speed">${_esc(D.modelMetaSpeed || 'Speed')} <b>${_esc(speed)}</b></span>
+        </p>
+      </div>
+      <div class="model-feature-side">${action}</div>
+      ${_modelProgressLine(m)}
+    </div>`;
+}
+
+async function updateModelsStorage() {
   const D = I18N[currentUiLang] || I18N.ko;
-  const grid = document.getElementById('modelsGrid');
-  if (!grid) return;
+  const pathEl = document.getElementById('modelsStoragePath');
+  if (!pathEl || !window.electronAPI?.getModelsStorage) return;
+  let info = null;
+  try {
+    info = await window.electronAPI.getModelsStorage();
+  } catch (_e) {
+    /* the block stays empty */
+  }
+  if (!info) return;
+  pathEl.textContent = info.dir;
+  pathEl.title = info.dir;
+  const used = info.usedBytes || 0;
+  const freeBytes = info.freeGB != null ? info.freeGB * 1024 ** 3 : null;
+  document.getElementById('modelsStorageFill').style.width =
+    freeBytes != null ? `${Math.max(1, Math.min(100, Math.round((used / (used + freeBytes)) * 100)))}%` : '0%';
+  document.getElementById('modelsStorageText').textContent =
+    freeBytes != null && typeof D.modelsStoreUsage === 'function'
+      ? D.modelsStoreUsage(_fmtStorageGb(used), `${info.freeGB} GB`)
+      : _fmtStorageGb(used);
+}
 
-  const models = MODEL_CATALOG;
-
-  // Check installed status (best-effort) — always fresh from disk
-  let installedSet = new Set();
+async function _installedModelIds(models) {
+  const installedSet = new Set();
   try {
     if (window.electronAPI?.localModelStatus) {
-      for (const m of models.filter((x) => x.hyId)) {
-        try {
-          const r = await window.electronAPI.localModelStatus(m.hyId);
-          if (r?.installed || r?.exists) installedSet.add(m.id);
-        } catch (e) {
-          console.warn(`[renderModels] ${m.hyId} status:`, e);
-        }
-      }
+      await Promise.all(
+        models
+          .filter((x) => x.hyId)
+          .map(async (m) => {
+            try {
+              const r = await window.electronAPI.localModelStatus(m.hyId);
+              if (r?.installed || r?.exists) installedSet.add(m.id);
+            } catch (e) {
+              console.warn(`[renderModels] ${m.hyId} status:`, e);
+            }
+          })
+      );
     }
-    // Whisper models — re-fetch fresh status each time AND fall back to
-    // the workspace-cached global if IPC returns empty (some edge cases).
     let whisperStatus = {};
     if (window.electronAPI?.checkModelStatus) {
       try {
@@ -478,109 +660,98 @@ async function renderModels() {
       } catch (e) {
         console.warn('[renderModels] checkModelStatus failed:', e);
       }
-      console.log('[renderModels] Whisper status (fresh):', whisperStatus);
-      // Keep the global in sync for the workspace dropdown
       try {
         availableModels = whisperStatus || availableModels || {};
       } catch (_e) {}
     }
-    // Merge with any pre-populated global (covers startup race)
     const mergedWhisper = Object.assign({}, availableModels || {}, whisperStatus || {});
     for (const m of models) {
       if (m.whisperKey && mergedWhisper[m.whisperKey]) installedSet.add(m.id);
       // 싱크 엔진은 check-model-status가 'large-v2-sync' 키로 설치 여부를 보고한다.
       if (m.syncEngine && mergedWhisper['large-v2-sync']) installedSet.add(m.id);
     }
-    console.log('[renderModels] merged whisper:', mergedWhisper, 'installedSet:', Array.from(installedSet));
   } catch (_e) {
     /* ignore */
   }
+  return installedSet;
+}
 
-  // Hy-MT2 files left by an earlier version: offered for removal, never deleted automatically.
-  let hyMt2Sizes = [];
-  try {
-    hyMt2Sizes = (await window.electronAPI?.localHyMt2Files?.()) || [];
-  } catch (_e) {}
-  const hyMt2Gb = (hyMt2Sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 3).toFixed(1);
-  const hyMt2Row = hyMt2Sizes.length
-    ? `<div class="model-section-hint-row"><span>${_esc(D.hyMt2FilesNote || 'Hy-MT2 model files from an earlier version are still on disk')} (${hyMt2Gb} GB)</span>
-        <button type="button" class="btn btn-secondary btn-sm" data-model-action="delete-hy-mt2">${_esc(D.hyMt2FilesDeleteBtn || 'Remove Hy-MT2 files')}</button></div>`
-    : '';
+// The model in use: the selected speech model, or the selected local translation model when translating locally.
+function _modelInUse(tab, models) {
+  if (tab === 'asr') {
+    const value = document.getElementById('modelSelect')?.value;
+    return models.find((m) => m.category === 'asr' && m.id === `whisper-${value}`) || null;
+  }
+  if (document.getElementById('translationSelect')?.value !== 'local') return null;
+  return models.find((m) => m.hyId && m.hyId === getSelectedLocalModelId()) || null;
+}
 
-  // Build one list row per model
-  const cardHtml = (m) => {
-    const installed = installedSet.has(m.id);
-    const badge = installed ? `<span class="chip chip-success">${D.modelInstalled || 'Installed'}</span>` : '';
-    const downloading = _downloadingModels.has(m.id);
-    const actions = installed
-      ? `<button type="button" class="btn btn-ghost btn-sm" data-model-action="delete" data-model-id="${m.id}">${D.modelDeleteBtn || 'Delete'}</button>`
-      : downloading
-        ? `<button type="button" class="btn btn-secondary btn-sm" data-model-action="cancel-download" data-model-id="${m.id}">${D.btnCancel || 'Cancel'}</button>`
-        : `<button type="button" class="btn btn-secondary btn-sm" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${D.modelDownloadBtn || 'Download'}</span></button>`;
-    const recommended =
-      m.id === 'whisper-large-v3-turbo' || m.id === 'hy-mt-mt3-1.8b'
-        ? `<span class="chip chip-neutral">${_esc(D.chipRecommended || 'Recommended')}</span>`
-        : '';
-    const catAttr = m.category === 'translation' ? 'mt' : 'asr';
-    return `
-      <div class="model-row model-card" data-card-id="${m.id}" data-cat="${catAttr}">
-        <div class="model-row-info">
-          <h3 class="model-row-name model-card-name">${_esc((D.modelNames && D.modelNames[m.id]) || m.name)}${recommended}${badge}</h3>
-          <p class="model-row-desc model-card-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
-        </div>
-        <div class="model-row-meta-item" data-meta="size">
-          <span class="model-row-meta-label">${D.modelMetaSize || 'Size'}</span>
-          <span class="model-row-meta-value${m.sizeKey === 'shared' ? ' is-text' : ''}"${m.sizeKey === 'shared' ? ` title="${_esc(D.modelSizeSharedTip || '')}"` : ''}>${m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size}</span>
-        </div>
-        <div class="model-row-meta-item" data-meta="vram">
-          <span class="model-row-meta-label">${D.modelMetaVram || 'VRAM'}</span>
-          <span class="model-row-meta-value">${m.vram}</span>
-        </div>
-        <div class="model-row-meta-item" data-meta="speed">
-          <span class="model-row-meta-label">${D.modelMetaSpeed || 'Speed'}</span>
-          <span class="model-row-meta-value">${(D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey}</span>
-        </div>
-        <div class="model-row-actions">
-          ${actions}
-        </div>
-      </div>`;
-  };
+let _renderSeq = 0;
 
-  // Group by category: 번역 (translation) and 음성인식 (asr)
-  const translationModels = models.filter((m) => m.category === 'translation');
-  const asrModels = models.filter((m) => m.category === 'asr');
-  const sectionTrTitle = D.modelSectionTranslation || 'Translation Models';
-  const sectionAsTitle = D.modelSectionAsr || 'Speech Recognition Models';
-  const sectionTrHint = D.modelSectionTranslationHint || 'Text → another language';
-  const sectionAsHint = D.modelSectionAsrHint || 'Audio → subtitle text';
+async function renderModels() {
+  _wireModelProgress();
+  const seq = ++_renderSeq; // a newer call wins; an older one must not draw over it
+  const D = I18N[currentUiLang] || I18N.ko;
+  const grid = document.getElementById('modelsGrid');
+  if (!grid) return;
+  const tab = _modelsTab;
+  document.querySelectorAll('#modelsTabs [data-models-tab]').forEach((button) => {
+    button.setAttribute('aria-selected', String(button.dataset.modelsTab === tab));
+  });
+  updateModelsStorage();
 
-  setSafeHtml(
-    grid,
-    `<section class="model-section">
-      <header class="model-section-header">
-        <h2 class="model-section-title">${sectionAsTitle}</h2>
-        <span class="model-section-hint">${sectionAsHint}</span>
-        <span class="model-section-count">${asrModels.filter((m) => installedSet.has(m.id)).length} / ${asrModels.length}</span>
-      </header>
-      <div class="model-list">${asrModels.map(cardHtml).join('')}</div>
-    </section>
-    <section class="model-section">
-      <header class="model-section-header">
-        <h2 class="model-section-title">${sectionTrTitle}</h2>
-        <span class="model-section-hint">${sectionTrHint}</span>
-        <span class="model-section-count">${translationModels.filter((m) => installedSet.has(m.id)).length} / ${translationModels.length}</span>
-      </header>
-      ${hyMt2Row}
-      <div class="model-list">${translationModels.map(cardHtml).join('')}</div>
-    </section>`
-  );
-  // Rows that were downloading before this redraw keep their progress bar.
+  const models = MODEL_CATALOG;
+  const installedSet = await _installedModelIds(models);
+  const hw = await readModelsHardware();
+  const inTab = models.filter((m) => (tab === 'asr' ? m.category === 'asr' : m.category === 'translation'));
+  const maxGb = Math.max(...inTab.map(_modelSizeGb));
+  const fits = new Map();
+  await Promise.all(inTab.map(async (m) => fits.set(m.id, await modelFit(m, hw))));
+  if (seq !== _renderSeq) return;
+
+  const inUse = _modelInUse(tab, models);
+  let html = '';
+  if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
+  else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
+  for (const group of MODEL_GROUP_ORDER[tab]) {
+    const rows = inTab.filter((m) => MODEL_GROUPS[m.id] === group && m !== inUse);
+    if (!rows.length) continue;
+    html += `<section class="model-group">
+      <h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]] || group)}</h2>
+      <div class="model-list">${rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb)).join('')}</div>
+    </section>`;
+  }
+
+  // Hy-MT2 files left by an earlier version: a quiet row at the end of the translation tab, never deleted automatically.
+  if (tab === 'mt') {
+    let hyMt2Sizes = [];
+    try {
+      hyMt2Sizes = (await window.electronAPI?.localHyMt2Files?.()) || [];
+    } catch (_e) {}
+    if (seq !== _renderSeq) return;
+    if (hyMt2Sizes.length) {
+      const hyMt2Gb = (hyMt2Sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 3).toFixed(1);
+      html += `<div class="model-legacy"><span>${_esc(D.hyMt2FilesNote || 'Hy-MT2 model files from an earlier version are still on disk')} (${hyMt2Gb} GB)</span>
+        <button type="button" class="model-quiet" data-model-action="delete-hy-mt2">${_esc(D.hyMt2FilesDeleteBtn || 'Remove Hy-MT2 files')}</button></div>`;
+    }
+  }
+  setSafeHtml(grid, html);
+
+  // Rows that were downloading before this redraw keep their progress.
   _downloadingModels.forEach((cardId) => {
     const last = _lastModelProgress.get(cardId);
     if (last) _updateModelCardProgress(cardId, last.percent, last.stage, true);
   });
 
-  // Bind download actions
+  grid.querySelectorAll('[data-open-models-folder]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        const res = await window.electronAPI.openModelsFolder();
+        if (!res?.success && res?.path) showToast(res.path);
+      } catch (_e) {}
+    });
+  });
+
   grid.querySelectorAll('[data-model-action="download"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
@@ -609,11 +780,9 @@ async function renderModels() {
     renderModels();
   });
 
-  // Bind cancel-download actions
   grid.querySelectorAll('[data-model-action="cancel-download"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-model-id');
-      const m = models.find((x) => x.id === id);
+      const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
       if (!m) return;
       try {
         btn.disabled = true;
@@ -623,22 +792,20 @@ async function renderModels() {
           await window.electronAPI.whisperModelCancel();
         }
       } catch (_e) {}
-      // 진행 플래그는 download 핵들러의 finally 에서 해제됨
+      // 진행 플래그는 download 핸들러의 finally 에서 해제됨
     });
   });
 
-  // Bind delete actions
   grid.querySelectorAll('[data-model-action="delete"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-model-id');
-      const m = models.find((x) => x.id === id);
+      const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
       if (!m) return;
       const D4 = I18N[currentUiLang] || I18N.ko;
       if (!(await uiConfirm(m.name, `${m.name} — ${D4.confirmDeleteModel || 'Delete this model?'}`, D4.modelDeleteBtn)))
         return;
       try {
         btn.disabled = true;
-        btn.textContent = (I18N[currentUiLang] || I18N.ko).btnDeleting || 'Deleting…';
+        btn.textContent = D4.btnDeleting || 'Deleting…';
         if (m.category === 'translation' && window.electronAPI?.localModelDelete) {
           await window.electronAPI.localModelDelete(m.hyId);
         } else if (m.syncEngine && window.electronAPI?.deleteSyncEngine) {
@@ -654,12 +821,17 @@ async function renderModels() {
         }
         renderModels();
       } catch (e) {
-        showToast(`${(I18N[currentUiLang] || I18N.ko).toastDeleteFailed || 'Delete failed'}: ${e?.message || e}`, {
-          tone: 'error',
-        });
+        showToast(`${D4.toastDeleteFailed || 'Delete failed'}: ${e?.message || e}`, { tone: 'error' });
         renderModels();
       }
     });
   });
 }
 window.renderModels = renderModels;
+
+document.querySelectorAll('#modelsTabs [data-models-tab]').forEach((button) => {
+  button.addEventListener('click', () => {
+    _modelsTab = button.dataset.modelsTab;
+    renderModels();
+  });
+});

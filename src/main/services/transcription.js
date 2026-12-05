@@ -3971,6 +3971,29 @@ function freeDiskGB() {
   }
 }
 
+// Where the models live and how much room they take: the Models page storage block. Sums the Whisper (ggml),
+// Hy-MT3 and sync-engine folders; null for a folder that cannot be read.
+function dirBytes(dir) {
+  let total = 0;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) total += dirBytes(full);
+      else if (entry.isFile()) total += fs.statSync(full).size;
+    }
+  } catch (_error) {
+    /* a missing folder holds nothing */
+  }
+  return total;
+}
+
+function getModelsStorage() {
+  const dir = getGgmlModelsDir();
+  const folders = [dir, path.join(app.getPath('userData'), 'hy-mt-models'), getFasterWhisperModelsDir()];
+  const usedBytes = [...new Set(folders)].reduce((sum, folder) => sum + dirBytes(folder), 0);
+  return { dir, usedBytes, freeGB: freeDiskGB() };
+}
+
 module.exports = {
   applyGpuSelection,
   cancelDownloads: cancelActiveDownloads,
@@ -3985,6 +4008,7 @@ module.exports = {
   extractSingleFile,
   forceMemoryCleanup,
   getGgmlModelsDir,
+  getModelsStorage,
   getDetectedLanguage: () => detectedLanguage,
   getGpuStatus,
   hasNvidiaGpu,

@@ -66,6 +66,7 @@ async function initApp() {
   }
   try {
     initCudaPack();
+    initLocalDeviceMirror();
   } catch (error) {
     console.error('[Init] Failed to initialize CUDA pack status:', error.message);
   }
