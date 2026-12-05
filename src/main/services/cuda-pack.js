@@ -13,13 +13,16 @@
 // the manifest (once per pack activation per app version, cached by file identity), and callers must keep CUDA out of
 // whisper.cpp and node-llama-cpp until then. A failed verification removes the linked files again. Nothing is ever
 // written or deleted through a symlink/junction: any reparse point below the known pack paths aborts activation.
-// Installation runs under an exclusive lock file in the user data folder, so two app instances cannot clobber each
-// other, and a job never starts while the installer is still working (it is cancelled and rolled back first).
+// Installation runs under a cross-process mutex owned by the OS (a Windows named pipe server named after the user
+// data folder), so two app instances cannot clobber each other; the OS frees it when its holder exits or crashes.
+// A job never starts while the installer is still working (it is cancelled and rolled back first).
 // Dev/source runs, Linux and macOS never use the pack (isActive() is always true there).
 
 const fs = require('fs');
 const path = require('path');
-const { execFile, execFileSync } = require('child_process');
+const net = require('net');
+const { createHash } = require('crypto');
+const { execFile } = require('child_process');
 const { promisify } = require('util');
 const axios = require('axios');
 const { PACK_LLAMA_PACKAGES, PACK_RELEASES, packAssetName } = require('./cuda-pack-layout');
@@ -34,9 +37,7 @@ const IDLE_DELAY_MS = 30000;
 const GIB = 1024 ** 3;
 const STAMP_NAME = '.verified.json'; // pack folder: sizes + mtimes after the full SHA-256 check of the extracted files
 const ACTIVATED_NAME = '.activated.json'; // pack folder: identities of the app-folder files after their SHA-256 check
-const LOCK_NAME = '.lock';
-const LOCK_INIT_GRACE_MS = 10 * 1000; // a lock file nobody could read yet is still being written
-const LOCK_MARKER_STALE_MS = 60 * 1000; // a reclaim takes milliseconds
+const LOCK_RETRY_MS = 5000; // how often a waiting instance asks again
 const WRITE_DENIED = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 const log = (...args) => console.log('[CUDA pack]', ...args);
@@ -159,144 +160,34 @@ function strayPackageFiles(resourcesDir, known) {
   return stray;
 }
 
-const isProcessAlive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-};
-
-// A value that differs between two processes that had the same PID at different times; null when unknown.
-function readProcessStart(pid) {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
-  try {
-    if (process.platform === 'linux') {
-      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
-      return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || null;
-    }
-    if (process.platform === 'win32') {
-      const powershell = path.join(
-        process.env.SystemRoot || 'C:\\Windows',
-        'System32',
-        'WindowsPowerShell',
-        'v1.0',
-        'powershell.exe'
-      );
-      const out = execFileSync(
-        powershell,
-        ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().Ticks`],
-        { encoding: 'utf8', timeout: 8000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-      ).trim();
-      return /^\d+$/.test(out) ? out : null;
-    }
-  } catch (_error) {}
-  return null;
+// Where the cross-process mutex lives. Windows (the only platform that uses the pack): a named pipe. Linux (tests and
+// dev): an abstract socket, which the OS also frees on exit. Both are keyed by the normalized `_cuda` folder, so
+// every instance sharing that folder meets at the same address whichever app folder it runs from.
+function lockAddress(root) {
+  const normalized = path.resolve(root).replace(/[\\/]+$/, '');
+  const key = createHash('sha256')
+    .update(process.platform === 'win32' ? normalized.toLowerCase() : normalized)
+    .digest('hex')
+    .slice(0, 16);
+  if (process.platform === 'win32') return `\\\\.\\pipe\\WhisperSubTranslate-cuda-${key}`;
+  if (process.platform === 'linux') return `\0WhisperSubTranslate-cuda-${key}`;
+  return path.join(require('os').tmpdir(), `WhisperSubTranslate-cuda-${key}.sock`);
 }
 
-// Creates `file` holding `content` in one atomic step (a complete file is linked into place), or reports EEXIST.
-function createExclusive(file, content) {
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(temporary, content);
-  try {
-    fs.linkSync(temporary, file);
-    return true;
-  } catch (error) {
-    if (error.code === 'EEXIST') return false;
-    // No hard links on this file system: exclusive create instead (readers then wait out the init grace).
-    try {
-      fs.writeFileSync(file, content, { flag: 'wx' });
-      return true;
-    } catch (inner) {
-      if (inner.code === 'EEXIST') return false;
-      throw inner;
-    }
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
-}
-
-function readLockFile(file, now) {
-  try {
-    const raw = fs.readFileSync(file, 'utf8');
-    const ageMs = now() - fs.statSync(file).mtimeMs;
-    let holder = null;
-    try {
-      holder = JSON.parse(raw);
-    } catch (_error) {}
-    return { raw, holder, ageMs };
-  } catch (_error) {
-    return null;
-  }
-}
-
-// Exclusive lock file in the pack root shared by every app instance of this user (all of them, whichever app
-// folder). Returns a release function, or null while another instance holds it.
-// - A lock whose owner is a confirmed-live process never expires, however old it is. A PID that is alive but started
-//   at another time than the lock says was reused by an unrelated process: that lock is stale.
-// - A lock file that cannot be read yet is still being written: it counts as held for an initialization grace period.
-// - Reclaiming a stale lock is serialized by an exclusive takeover marker, and the lock is only removed while it still
-//   holds the content that was judged stale, so a replacement lock is never unlinked.
-function acquireLock(root, options = {}) {
-  const {
-    pid = process.pid,
-    now = Date.now,
-    token = String(Math.random()),
-    isAlive = isProcessAlive,
-    startOf = readProcessStart,
-    graceMs = LOCK_INIT_GRACE_MS,
-    onReclaim = null, // test hook: runs while the takeover marker is held
-  } = options;
-  fs.mkdirSync(root, { recursive: true });
-  const lockPath = path.join(root, LOCK_NAME);
-  const markerPath = `${lockPath}.takeover`;
-  const mine = JSON.stringify({ pid, token, start: startOf(pid), startedAt: now() });
-  const held = (found) => {
-    const holder = found.holder;
-    if (!holder || !Number.isSafeInteger(holder.pid)) return found.ageMs < graceMs;
-    if (!isAlive(holder.pid)) return false;
-    if (holder.start) {
-      const current = startOf(holder.pid);
-      if (current && current !== holder.start) return false;
-    }
-    return true;
-  };
-  const release = () => {
-    try {
-      if (JSON.parse(fs.readFileSync(lockPath, 'utf8')).token === token) fs.rmSync(lockPath, { force: true });
-    } catch (_error) {}
-  };
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (createExclusive(lockPath, mine)) return release;
-    const observed = readLockFile(lockPath, now);
-    if (!observed) continue; // released meanwhile
-    if (held(observed)) return null;
-    const marker = JSON.stringify({ pid, token, at: now() });
-    if (!createExclusive(markerPath, marker)) {
-      // Someone else is reclaiming. Only a marker left by a dead process is cleaned up (after the stale limit).
-      const other = readLockFile(markerPath, now);
-      if (other && other.ageMs > LOCK_MARKER_STALE_MS && !(other.holder && isAlive(other.holder.pid))) {
-        const gone = `${markerPath}.${process.pid}.${Math.random().toString(36).slice(2)}.old`;
-        try {
-          fs.renameSync(markerPath, gone);
-        } catch (_error) {}
-        fs.rmSync(gone, { force: true });
-      }
-      return null;
-    }
-    try {
-      onReclaim?.();
-      const again = readLockFile(lockPath, now);
-      // Still exactly the lock that was judged stale (nobody released or replaced it): only then remove it.
-      if (again && again.raw === observed.raw) fs.rmSync(lockPath, { force: true });
-    } finally {
-      try {
-        if (fs.readFileSync(markerPath, 'utf8') === marker) fs.rmSync(markerPath, { force: true });
-      } catch (_error) {}
-    }
-  }
-  return null;
+// Takes the mutex: resolves with an async release function while this process listens on the address, or null when
+// another instance already does (EADDRINUSE). There is no file, no PID and no staleness to reason about: the OS
+// closes the listener when its process ends, however it ends.
+function acquireLock(root) {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer((socket) => socket.destroy());
+    server.unref();
+    server.once('error', (error) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
+    server.listen(lockAddress(root), () => {
+      server.removeAllListeners('error');
+      server.on('error', () => {});
+      resolve(() => new Promise((done) => server.close(() => done())));
+    });
+  });
 }
 
 function createCudaPack(options) {
@@ -312,6 +203,7 @@ function createCudaPack(options) {
     hasNvidia = () => false,
     startDelayMs = START_DELAY_MS,
     idleDelayMs = IDLE_DELAY_MS,
+    lockRetryMs = LOCK_RETRY_MS,
     extractZip = defaultExtractZip,
     // Test seams for the volume/space behaviour of the app folder.
     linkSync = fs.linkSync,
@@ -575,7 +467,7 @@ function createCudaPack(options) {
   function removeOtherEntries() {
     try {
       for (const name of fs.readdirSync(root)) {
-        if (name === packVersion || name === `${packVersion}.zip` || name === LOCK_NAME) continue;
+        if (name === packVersion || name === `${packVersion}.zip`) continue;
         if (name === path.basename(paths.staging)) continue;
         removeTree(path.join(root, name));
       }
@@ -822,24 +714,23 @@ function createCudaPack(options) {
           // Nothing to install and nobody to install it for: leave no trace (not even the lock folder).
           return setState('inactive');
         }
-        unlock = acquireLock(root);
+        unlock = await acquireLock(root);
         if (!unlock) {
-          // Another app instance is installing or activating: look again later instead of racing it.
-          if (!pack.waitingForOther) log('another instance is installing the pack; waiting');
-          pack.waitingForOther = true;
-          setState('missing');
+          // Another app window is installing or activating: CUDA stays off, Vulkan/CPU keep working, ask again soon.
+          if (pack.state !== 'waiting') log('another WhisperSubTranslate window is installing the pack; waiting');
+          setState('waiting');
           return;
         }
-        pack.waitingForOther = false;
         await runLocked(controller);
       } catch (error) {
         warn('unexpected error:', error.message);
         if (controller.signal.aborted) setState('paused');
         else setState('failed');
       } finally {
-        unlock?.();
+        await unlock?.();
         pack.controller = null;
-        if (['paused', 'missing'].includes(pack.state)) schedule(idleDelayMs);
+        if (pack.state === 'waiting') schedule(lockRetryMs);
+        else if (['paused', 'missing'].includes(pack.state)) schedule(idleDelayMs);
       }
     })();
     // The task may already be finished when it is stored (nothing to wait for), so clear it here, not inside.
@@ -906,7 +797,7 @@ function createCudaPack(options) {
         return await job();
       } finally {
         pack.busyJobs--;
-        if (!pack.busyJobs && ['missing', 'paused'].includes(pack.state)) schedule(idleDelayMs);
+        if (!pack.busyJobs && ['missing', 'paused', 'waiting'].includes(pack.state)) schedule(idleDelayMs);
       }
     },
     _pack: pack,

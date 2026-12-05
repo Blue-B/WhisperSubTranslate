@@ -9,6 +9,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { createHash } = require('crypto');
+const { spawn } = require('child_process');
 const { acquireLock, createCudaPack } = require('../src/main/services/cuda-pack');
 const {
   PACK_WHISPER_FILES,
@@ -439,7 +440,8 @@ async function runCudaPackTests() {
       server.close();
     }
 
-    // (P1) Two app instances share the user data: only the lock holder installs; a dead holder's lock is taken over.
+    // (P1) Two app instances share the user data: only the lock holder installs, the other one waits (CUDA off,
+    // Vulkan/CPU usable) and then finds the pack finished.
     {
       const server = await startServer(serveAsset(payload));
       const userData = path.join(root, 'ud-lock');
@@ -447,90 +449,73 @@ async function runCudaPackTests() {
       const appB = makeApp('app-lock-b');
       const a = createCudaPack(options(userData, appA, server.origin, { startDelayMs: 0 }));
       const b = createCudaPack(options(userData, appB, server.origin, { startDelayMs: 0 }));
+      const bStates = new Set();
+      b.onStatus((status) => bStates.add(status.state));
       a.start();
       b.start();
       await wait(() => a.isActive() && b.isActive(), 15000);
       expectLinked(appA);
       expectLinked(appB);
+      assert.ok(bStates.has('waiting'), 'the second window showed the waiting state');
       assert.strictEqual(
         server.requests.filter((line) => line.endsWith('.zip')).length,
         2,
         'one size probe and one download, not two downloads'
       );
-      const lockRoot = path.join(userData, '_cuda');
-      assert.ok(!fs.existsSync(path.join(lockRoot, '.lock')), 'the lock is released');
-      // A lock held by a live process blocks; one left by a dead process (or an unreadable one) is taken over.
-      fs.writeFileSync(path.join(lockRoot, '.lock'), JSON.stringify({ pid: process.ppid, startedAt: Date.now() }));
-      assert.strictEqual(acquireLock(lockRoot), null, 'live holder');
-      fs.writeFileSync(path.join(lockRoot, '.lock'), JSON.stringify({ pid: 2 ** 22 + 12345, startedAt: 1 }));
-      const release = acquireLock(lockRoot);
-      assert.ok(release, 'dead holder is taken over');
-      assert.strictEqual(acquireLock(lockRoot), null, 'we hold it now');
-      release();
-      assert.ok(!fs.existsSync(path.join(lockRoot, '.lock')));
       server.close();
     }
 
-    // (P1) Lock rules: a live owner never expires; a reused PID, a dead owner and an old unreadable file do;
-    // reclaiming never unlinks a replacement lock.
+    // (P1) The mutex is owned by the OS: a second holder gets EADDRINUSE and waits; it is freed when the holder
+    // closes, exits or crashes. No lock files, PIDs or start-time queries anywhere.
     {
-      const lockRoot = path.join(root, 'locks');
-      const lockFile = path.join(lockRoot, '.lock');
-      fs.mkdirSync(lockRoot, { recursive: true });
-      const write = (content) =>
-        fs.writeFileSync(lockFile, typeof content === 'string' ? content : JSON.stringify(content));
-      const age = (ms) => {
-        const time = new Date(Date.now() - ms);
-        fs.utimesSync(lockFile, time, time);
-      };
-      const live = { isAlive: () => true, startOf: () => 'S1' };
-      write({ pid: 4242, token: 'a', start: 'S1', startedAt: 1 });
-      age(24 * 60 * 60 * 1000);
-      assert.strictEqual(acquireLock(lockRoot, live), null, 'a confirmed-live owner never expires, however old');
+      const lockRoot = path.join(root, 'mutex', '_cuda');
+      const first = await acquireLock(lockRoot);
+      assert.ok(first, 'first holder');
+      assert.strictEqual(await acquireLock(lockRoot), null, 'second holder is refused while the first lives');
       assert.strictEqual(
-        acquireLock(lockRoot, { isAlive: () => true, startOf: () => null }),
-        null,
-        'start unknown: live'
+        await acquireLock(path.join(root, 'other-user-data', '_cuda')).then((r) => (r ? r() : 'x')),
+        undefined,
+        'another folder has its own lock'
       );
-      const reused = acquireLock(lockRoot, { isAlive: () => true, startOf: (pid) => (pid === 4242 ? 'OTHER' : 'S1') });
-      assert.ok(reused, 'same PID, other start time: the PID was reused');
-      reused();
-      write({ pid: 4242, token: 'a', start: 'S1', startedAt: 1 });
-      const dead = acquireLock(lockRoot, { isAlive: (pid) => pid !== 4242, startOf: () => 'S2' });
-      assert.ok(dead, 'dead owner');
-      dead();
-      // Half-written lock: held during the initialization grace, reclaimable afterwards.
-      write('{"pid":');
-      assert.strictEqual(acquireLock(lockRoot, live), null, 'being written: grace period');
-      age(60 * 1000);
-      const stale = acquireLock(lockRoot, live);
-      assert.ok(stale, 'unreadable for longer than the grace period');
-      stale();
-      // A replacement lock that appears while reclaiming is left alone (and the contender gives up).
-      write({ pid: 4242, token: 'old', start: 'S1', startedAt: 1 });
-      const replacement = JSON.stringify({ pid: process.pid, token: 'fresh', start: 'S1', startedAt: Date.now() });
-      const result = acquireLock(lockRoot, {
-        isAlive: (pid) => pid !== 4242,
-        startOf: () => 'S1',
-        onReclaim: () => fs.writeFileSync(lockFile, replacement),
-      });
-      assert.strictEqual(result, null, 'the replacement holds the lock');
-      assert.strictEqual(fs.readFileSync(lockFile, 'utf8'), replacement, 'replacement lock not unlinked');
-      assert.ok(!fs.existsSync(`${lockFile}.takeover`), 'takeover marker released');
-      // Two reclaimers: the one holding the takeover marker wins, the other backs off.
-      fs.writeFileSync(lockFile, JSON.stringify({ pid: 4242, token: 'old', start: 'S1', startedAt: 1 }));
-      let nested = 'unset';
-      const winner = acquireLock(lockRoot, {
-        isAlive: (pid) => pid !== 4242,
-        startOf: () => 'S1',
-        onReclaim: () => {
-          nested = acquireLock(lockRoot, { isAlive: (pid) => pid !== 4242, startOf: () => 'S1', pid: process.pid + 1 });
-        },
-      });
-      assert.ok(winner, 'marker holder reclaims');
-      assert.strictEqual(nested, null, 'a second reclaimer backs off');
-      winner();
-      assert.ok(!fs.existsSync(lockFile) && !fs.existsSync(`${lockFile}.takeover`));
+      await first();
+      const second = await acquireLock(lockRoot);
+      assert.ok(second, 'released lock can be taken again');
+      await second();
+
+      const lockModule = path.join(__dirname, '../src/main/services/cuda-pack.js');
+      const holder = (action) => {
+        const child = spawn(
+          process.execPath,
+          [
+            '-e',
+            `const {acquireLock}=require(${JSON.stringify(lockModule)});` +
+              `acquireLock(${JSON.stringify(lockRoot)}).then((r)=>{console.log(r?'HELD':'REFUSED');` +
+              `${action === 'exit' ? 'setTimeout(()=>process.exit(0),300)' : 'setInterval(()=>{},1000)'}});`,
+          ],
+          { stdio: ['ignore', 'pipe', 'inherit'] }
+        );
+        const output = new Promise((resolve) => child.stdout.once('data', (chunk) => resolve(String(chunk).trim())));
+        return { child, output, exited: new Promise((resolve) => child.once('exit', resolve)) };
+      };
+      for (const how of ['exit', 'crash']) {
+        const other = holder(how);
+        assert.strictEqual(await other.output, 'HELD', `${how}: child holds the lock`);
+        assert.strictEqual(await acquireLock(lockRoot), null, `${how}: refused while the child lives`);
+        if (how === 'crash') other.child.kill('SIGKILL');
+        await other.exited;
+        // The waiter retries (as the pack does every few seconds) and gets the lock once the OS has freed it.
+        let taken = null;
+        for (let attempt = 0; attempt < 100 && !taken; attempt++) {
+          taken = await acquireLock(lockRoot);
+          if (!taken) await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.ok(taken, `${how}: waiter acquires after the holder is gone`);
+        await taken();
+      }
+      // Nothing of the old design is left in the module.
+      const source = fs.readFileSync(lockModule, 'utf8');
+      assert.ok(!/execFileSync|execSync|spawnSync/.test(source), 'no synchronous process calls on the main thread');
+      assert.ok(!/\.lock'|takeover|startOf|isProcessAlive/.test(source), 'no lock file, takeover or PID logic');
     }
 
     // (P1) Two instances on the SAME app folder: the second one must not delete files the first is activating.

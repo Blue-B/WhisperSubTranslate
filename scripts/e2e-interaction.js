@@ -727,6 +727,7 @@ async function run() {
       { enabled: true, state: 'paused', percent: 0, needGB: 0 },
       { enabled: true, state: 'failed', percent: 0, needGB: 0 },
       { enabled: true, state: 'disk-space', percent: 0, needGB: 3 },
+      { enabled: true, state: 'waiting', percent: 0, needGB: 0 },
       { enabled: true, state: 'failed', reason: 'readonly', percent: 0, needGB: 0 },
       { enabled: true, state: 'disk-space', reason: 'app-drive', percent: 0, needGB: 2 },
     ]) {
