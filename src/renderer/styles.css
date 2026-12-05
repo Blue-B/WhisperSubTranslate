@@ -2124,6 +2124,25 @@ textarea:focus-visible {
 .row-help:empty {
   display: none;
 }
+/* Settings > Updates and privacy: what the anonymous statistics send, as a list. */
+.stats-help {
+  white-space: normal;
+}
+.stats-help p {
+  margin: 0;
+}
+.stats-list {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+.stats-list li {
+  margin: 1px 0;
+}
+.stats-help .stats-never {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 500;
+}
 .row-help strong {
   font-weight: 600;
   color: var(--text);
