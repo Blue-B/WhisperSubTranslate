@@ -19,6 +19,17 @@ WhisperSubTranslate itself.
 | pyannote segmentation-3.0 (ONNX export) | `model.onnx` from `sherpa-onnx-pyannote-segmentation-3-0.tar.bz2` (downloaded on demand) | MIT | [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0), [k2-fsa export](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models) |
 | 3D-Speaker CAM++ speaker embedding | `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx` (downloaded on demand) | Apache-2.0 | [modelscope/3D-Speaker](https://github.com/modelscope/3D-Speaker), [k2-fsa export](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) |
 
+## Fonts and icons (bundled into the app, `src/renderer/`)
+
+| Component | Version / artifact | License | Source |
+| --- | --- | --- | --- |
+| Geist (Latin UI font) | `fonts/Geist-Variable.woff2` v1.9 | SIL OFL 1.1 (`fonts/LICENSE-Geist.txt`) | [vercel/geist-font](https://github.com/vercel/geist-font) |
+| Geist Mono (timecodes, sizes) | `fonts/GeistMono-Variable.woff2` v1.9 | SIL OFL 1.1 (`fonts/LICENSE-Geist.txt`) | [vercel/geist-font](https://github.com/vercel/geist-font) |
+| Pretendard Variable (Korean UI font) | `fonts/PretendardVariable-Hangul.woff2` v1.3.9, subset to Hangul syllables, compatibility jamo and common punctuation | SIL OFL 1.1 (`fonts/LICENSE-Pretendard.txt`) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) |
+| Lucide (line icons) | selected icons inlined as an SVG sprite in `index.html` | ISC | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) |
+
+Japanese and Chinese text uses the system fonts (Yu Gothic UI, Microsoft YaHei UI).
+
 ## npm dependencies (bundled into the app)
 
 | Package | Version | License |
