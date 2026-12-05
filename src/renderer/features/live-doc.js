@@ -286,6 +286,8 @@ function renderLiveDoc() {
     _liveDocRenderedCount <= visible.length &&
     offset === 0;
 
+  // The failure note is drawn again below; never keep an older copy when rows are only appended.
+  doc.querySelectorAll('.doc-error').forEach((el) => el.remove());
   if (canAppend) {
     doc.querySelectorAll('.cue-skeleton, .cue.is-current').forEach((el) => {
       if (el.classList.contains('cue-skeleton')) el.remove();

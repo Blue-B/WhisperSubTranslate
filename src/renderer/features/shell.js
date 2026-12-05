@@ -891,7 +891,7 @@ function renderStageChips() {
   const device = resolveDevice();
   let text = d.chipGpuCpu;
   let tone = 'cpu';
-  if (pack?.enabled && pack.state === 'downloading' && device.kind === 'cpu') {
+  if (pack?.enabled && pack.state === 'downloading' && document.getElementById('deviceSelect')?.value !== 'cpu') {
     text = d.chipGpuDownloading(Math.round(pack.percent || 0));
     tone = 'busy';
   } else if (device.kind === 'cuda') {

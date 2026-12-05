@@ -3663,3 +3663,9 @@ select.form-input {
     margin-bottom: 8px;
   }
 }
+
+/* The download text follows the language pair; keep them apart like the other header parts. */
+.run-pair:not(:empty) + .run-step.is-download::before {
+  content: '·';
+  margin: 0 8px;
+}

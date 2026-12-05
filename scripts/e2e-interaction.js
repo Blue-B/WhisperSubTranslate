@@ -912,6 +912,8 @@ async function run() {
       setView('workspace');
       renderRunView();
       renderLiveDoc();
+      renderLiveDoc();
+      results.errorBoxes = document.querySelectorAll('.doc-error').length;
       const vis = (id) => {
         const el = document.getElementById(id);
         return !el.hidden && getComputedStyle(el).display !== 'none';
@@ -939,6 +941,7 @@ async function run() {
       fail('Unknown error needs a generic line plus details');
     if (view.failedView.stop || !view.failedView.retry || !view.failedView.remove || !view.failedView.details)
       fail(`Failed file view controls wrong: ${JSON.stringify(view.failedView)}`);
+    if (view.errorBoxes !== 1) fail(`Failure note drawn ${view.errorBoxes} times`);
     if (!view.activeView.stop || view.activeView.retry)
       fail(`Active file view controls wrong: ${JSON.stringify(view.activeView)}`);
     ok('Failed file: Stop hidden, Retry/Remove shown, friendly reason with raw details; active file keeps Stop');
