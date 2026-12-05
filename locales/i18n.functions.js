@@ -36,6 +36,10 @@ module.exports = {
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
     autoRetryingFailed: (n) => `실패한 ${n}개 파일을 자동으로 재시도합니다...`,
     runBtnCount: (n) => `${n}개 파일 처리 시작`,
+    wizLowDisk: (free, need) => `디스크 여유 공간이 부족할 수 있어요 (여유 ${free}, 필요 ${need}).`,
+    wizTotalLeft: (pct, min) =>
+      min == null ? `전체 ${pct}%` : min < 1 ? `전체 ${pct}% · 1분 미만 남음` : `전체 ${pct}% · ${min}분 남음`,
+    wizItemPct: (pct) => `${pct}% 받는 중`,
     modelsStoreUsage: (used, free) => `${used} 사용 · ${free} 남음`,
     modelEta: (min) => (min < 1 ? '1분 미만 남음' : `${min}분 남음`),
     chipLanguages: (n) => `${n}개 언어`,
@@ -113,6 +117,14 @@ module.exports = {
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     autoRetryingFailed: (n) => `Auto-retrying ${n} failed file(s)...`,
     runBtnCount: (n) => `Start processing ${n} files`,
+    wizLowDisk: (free, need) => `Free disk space may run short (${free} free, ${need} needed).`,
+    wizTotalLeft: (pct, min) =>
+      min == null
+        ? `${pct}% overall`
+        : min < 1
+          ? `${pct}% overall · under 1 min left`
+          : `${pct}% overall · ${min} min left`,
+    wizItemPct: (pct) => `Downloading ${pct}%`,
     modelsStoreUsage: (used, free) => `${used} used · ${free} free`,
     modelEta: (min) => (min < 1 ? 'under 1 min left' : `${min} min left`),
     chipLanguages: (n) => `${n} languages`,
@@ -189,6 +201,10 @@ module.exports = {
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     autoRetryingFailed: (n) => `失敗した${n}件のファイルを自動再試行します...`,
     runBtnCount: (n) => `${n}件のファイルを処理開始`,
+    wizLowDisk: (free, need) => `ディスクの空き容量が足りない可能性があります（空き ${free}、必要 ${need}）。`,
+    wizTotalLeft: (pct, min) =>
+      min == null ? `全体 ${pct}%` : min < 1 ? `全体 ${pct}% · 残り1分未満` : `全体 ${pct}% · 残り${min}分`,
+    wizItemPct: (pct) => `${pct}% ダウンロード中`,
     modelsStoreUsage: (used, free) => `${used} 使用 · 空き ${free}`,
     modelEta: (min) => (min < 1 ? '残り1分未満' : `残り${min}分`),
     chipLanguages: (n) => `${n}言語`,
@@ -266,6 +282,14 @@ module.exports = {
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     autoRetryingFailed: (n) => `正在自动重试 ${n} 个失败的文件...`,
     runBtnCount: (n) => `开始处理 ${n} 个文件`,
+    wizLowDisk: (free, need) => `磁盘剩余空间可能不足（剩余 ${free}，需要 ${need}）。`,
+    wizTotalLeft: (pct, min) =>
+      min == null
+        ? `总进度 ${pct}%`
+        : min < 1
+          ? `总进度 ${pct}% · 剩余不到 1 分钟`
+          : `总进度 ${pct}% · 剩余 ${min} 分钟`,
+    wizItemPct: (pct) => `下载中 ${pct}%`,
     modelsStoreUsage: (used, free) => `已用 ${used} · 剩余 ${free}`,
     modelEta: (min) => (min < 1 ? '剩余不到 1 分钟' : `剩余 ${min} 分钟`),
     chipLanguages: (n) => `${n} 种语言`,
@@ -341,6 +365,14 @@ module.exports = {
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     autoRetryingFailed: (n) => `Automatyczne ponawianie ${n} nieudanych plików...`,
     runBtnCount: (n) => `Rozpocznij przetwarzanie ${n} plików`,
+    wizLowDisk: (free, need) => `Może zabraknąć miejsca na dysku (wolne ${free}, potrzebne ${need}).`,
+    wizTotalLeft: (pct, min) =>
+      min == null
+        ? `Łącznie ${pct}%`
+        : min < 1
+          ? `Łącznie ${pct}% · zostało mniej niż 1 min`
+          : `Łącznie ${pct}% · zostało ${min} min`,
+    wizItemPct: (pct) => `Pobieranie ${pct}%`,
     modelsStoreUsage: (used, free) => `${used} użyte · ${free} wolne`,
     modelEta: (min) => (min < 1 ? 'zostało mniej niż 1 min' : `zostało ${min} min`),
     chipLanguages: (n) => `${n} języków`,

@@ -39,6 +39,7 @@ function rebuildLanguageSelectOptions(lang) {
     sel.appendChild(opt);
   });
   if (codes.includes(originalValue)) sel.value = originalValue;
+  if (typeof syncSourceLanguage === 'function') syncSourceLanguage();
 }
 
 // GPU 감지 결과를 언어와 분리해 캐시한다. HTML을 캐시하면 언어 변경 시
@@ -119,7 +120,31 @@ function syncLocalDevice() {
   if (mirrorStatus) setStatusMarkup(mirrorStatus, getDeviceStatusMarkup(currentUiLang));
 }
 
+// The spoken-language choice is also offered on the speech page, with the same wording as the inspector.
+function syncSourceLanguage() {
+  const source = document.getElementById('languageSelect');
+  const mirror = document.getElementById('sourceLangSelect');
+  if (!source || !mirror) return;
+  mirror.replaceChildren(...[...source.options].map((o) => new Option(o.textContent, o.value)));
+  mirror.value = source.value;
+  const d = I18N[currentUiLang] || I18N.ko;
+  const label = document.getElementById('labelSourceLang');
+  if (label) label.textContent = d.labelLanguage;
+  const help = document.getElementById('sourceLangHelp');
+  if (help) help.textContent = d.langHelpShort;
+}
+
 function initLocalDeviceMirror() {
+  const language = document.getElementById('languageSelect');
+  const languageMirror = document.getElementById('sourceLangSelect');
+  if (language && languageMirror) {
+    language.addEventListener('change', syncSourceLanguage);
+    languageMirror.addEventListener('change', () => {
+      language.value = languageMirror.value;
+      language.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    syncSourceLanguage();
+  }
   const source = document.getElementById('deviceSelect');
   const mirror = document.getElementById('localDeviceSelect');
   if (!source || !mirror) return;

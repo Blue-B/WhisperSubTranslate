@@ -527,6 +527,16 @@ textarea:focus-visible {
 .nav-settings .kbd {
   margin-left: auto;
 }
+.sb-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-bottom .nav-settings {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
 
 .sb-block {
   margin-top: 22px;
@@ -4221,4 +4231,293 @@ select.form-input {
   background: var(--accent-text);
   mask: var(--glyph-alert) center / contain no-repeat;
   -webkit-mask: var(--glyph-alert) center / contain no-repeat;
+}
+
+/* ==========================================================================
+   First-run setup (v9): four steps, one required path. Text steps like the processing view, grouped inset rows.
+   ========================================================================== */
+.sheet-wizard {
+  width: min(720px, 100%);
+  align-items: stretch;
+  padding: 24px 32px 20px;
+}
+.wiz-steps {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.wiz-steps li {
+  position: relative;
+  padding-bottom: 6px;
+}
+.wiz-steps li + li::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 8px;
+  width: 12px;
+  height: 1px;
+  background: var(--border);
+}
+.wiz-steps li.is-done {
+  color: var(--text-2);
+}
+.wiz-steps li.is-current {
+  color: var(--text);
+  font-weight: 700;
+}
+.wiz-steps li.is-current::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.wiz-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wiz-head .wispy-md {
+  --h: 88px;
+}
+.wiz-body {
+  width: 100%;
+  margin-top: 16px;
+  min-height: 140px;
+}
+.wiz-langs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.wiz-lang {
+  height: 56px;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  background: var(--bg-group);
+  font-size: 16px;
+  font-weight: 600;
+}
+.wiz-lang:hover {
+  border-color: var(--border);
+}
+.wiz-lang[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.wiz-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--bg-group);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.wiz-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 18px;
+  text-align: left;
+  border-top: 1px solid var(--separator);
+  color: var(--text);
+}
+.wiz-row:first-child {
+  border-top: 0;
+}
+button.wiz-row:hover {
+  background: var(--bg-hover);
+}
+.wiz-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wiz-row-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.wiz-tag {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-text);
+}
+.wiz-row-reason,
+.wiz-row-status {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.wiz-row-size {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wiz-row-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.wiz-row-action {
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.wiz-choose .wiz-row {
+  grid-template-columns: minmax(0, 1fr) 96px 200px;
+}
+.wiz-choose .wiz-row[aria-checked='true'] {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.wiz-row-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.wiz-row-fit[data-tone='warn'] .fit-dot {
+  background: var(--accent);
+}
+.wiz-row.is-progress {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding-bottom: 16px;
+}
+.wiz-row-actions {
+  display: inline-flex;
+  gap: 12px;
+  min-width: 0;
+}
+.wiz-row-line {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 6px;
+  height: 2px;
+  background: var(--separator);
+}
+.wiz-row-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.35s var(--ease);
+}
+.wiz-row[data-state='done'] .wiz-row-fill {
+  background: var(--text);
+}
+.wiz-row[data-state='failed'] .wiz-row-status {
+  color: var(--accent-text);
+}
+.wiz-total {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.wiz-total-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-sunken);
+  overflow: hidden;
+}
+.wiz-total-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.35s var(--ease);
+}
+.wiz-total-text {
+  min-width: 180px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-wizard .hw-line {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+.sheet-wizard .sheet-title {
+  margin-top: 8px;
+}
+
+/* language switch at the bottom of the sidebar */
+.sb-lang-wrap {
+  position: relative;
+  flex: none;
+}
+.sb-lang-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+.sb-lang-btn:hover,
+.sb-lang-btn[aria-expanded='true'] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.sb-lang-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+  min-width: 160px;
+  padding: 6px;
+  background: var(--bg-window);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-float);
+}
+.sb-lang-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+.sb-lang-menu button:hover {
+  background: var(--bg-hover);
+}
+.sb-lang-menu button[aria-checked='true'] {
+  font-weight: 700;
+}
+.sb-lang-menu button[aria-checked='true']::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--text);
+  mask: var(--glyph-check) center / contain no-repeat;
+  -webkit-mask: var(--glyph-check) center / contain no-repeat;
 }

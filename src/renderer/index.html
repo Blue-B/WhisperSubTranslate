@@ -373,11 +373,26 @@
           <div id="downloadStatusList"></div>
         </section>
 
-        <button type="button" class="nav-item nav-settings" id="navSettingsBtn">
-          <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>
-          <span data-i18n="navSettings">설정</span>
-          <kbd class="kbd" aria-hidden="true">Ctrl ,</kbd>
-        </button>
+        <div class="sb-bottom">
+          <button type="button" class="nav-item nav-settings" id="navSettingsBtn">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>
+            <span data-i18n="navSettings">설정</span>
+            <kbd class="kbd" aria-hidden="true">Ctrl ,</kbd>
+          </button>
+          <div class="sb-lang-wrap">
+            <button
+              type="button"
+              class="sb-lang-btn"
+              id="sbLangBtn"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="sbLangMenu"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-globe" /></svg>
+            </button>
+            <div class="sb-lang-menu" id="sbLangMenu" role="menu" hidden></div>
+          </div>
+        </div>
       </aside>
 
       <!-- ============ Main ============ -->
@@ -1020,6 +1035,23 @@
                     </button>
                   </div>
                   <p id="modelStatus" class="section-note" data-i18n="modelStatusInitial">모델 상태 확인 중...</p>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="inspLanguage">영상 속 언어</h3>
+                  <div class="group">
+                    <div class="row row-stack">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <label class="row-label" for="sourceLangSelect" id="labelSourceLang">말하는 언어</label>
+                        </div>
+                        <div class="select-wrap select-wide">
+                          <select id="sourceLangSelect" class="select"></select
+                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                        </div>
+                      </div>
+                      <div class="row-help" id="sourceLangHelp"></div>
+                    </div>
+                  </div>
                 </section>
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="setDeviceSpeech">음성 인식 장치</h3>
@@ -1678,19 +1710,31 @@
     <div class="sheet-layer" id="sheetLayer" hidden>
       <div class="sheet-backdrop" id="sheetBackdrop"></div>
 
-      <div class="sheet sheet-lg" id="firstRunSheet" role="dialog" aria-modal="true" aria-labelledby="frTitle" hidden>
-        <div class="wispy wispy-md" data-pose="downloading" aria-hidden="true"></div>
-        <h2 class="sheet-title" id="frTitle" data-i18n="frTitle">이 PC를 준비해 볼까요</h2>
-        <p class="sheet-sub" id="frSub" data-i18n="frSub">
-          모든 처리는 내 컴퓨터 안에서 해요. 필요한 것은 한 번만 내려받고, 업데이트해도 그대로 남아요.
-        </p>
-        <p class="hw-line" id="frHardware" role="status"></p>
-        <div class="group fr-list" id="frChecklist"></div>
+      <div
+        class="sheet sheet-lg sheet-wizard"
+        id="firstRunSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wizTitle"
+        hidden
+      >
+        <ol class="wiz-steps" id="wizSteps" aria-label="Setup">
+          <li data-step="1"><span class="wiz-label"></span></li>
+          <li data-step="2"><span class="wiz-label"></span></li>
+          <li data-step="3"><span class="wiz-label"></span></li>
+          <li data-step="4"><span class="wiz-label"></span></li>
+        </ol>
+        <div class="wiz-head">
+          <div class="wispy wispy-md" id="wizWispy" data-pose="downloading" aria-hidden="true"></div>
+          <h2 class="sheet-title" id="wizTitle"></h2>
+          <p class="sheet-sub" id="wizSub"></p>
+        </div>
+        <div class="wiz-body" id="wizBody"></div>
         <div class="sheet-foot">
-          <p class="sheet-note" id="frTotal"></p>
+          <p class="sheet-note" id="wizNote" role="status"></p>
           <div class="sheet-buttons">
-            <button type="button" class="btn btn-secondary" id="frLater" data-i18n="frLater">나중에</button>
-            <button type="button" class="btn btn-primary" id="frDownload" data-i18n="frDownload">다운로드</button>
+            <button type="button" class="btn btn-secondary" id="wizBack" hidden></button>
+            <button type="button" class="btn btn-primary" id="wizNext"></button>
           </div>
         </div>
       </div>
@@ -1715,6 +1759,8 @@
     </div>
 
     <script src="../../locales/i18n.js?v=4ac67e1b"></script>
+    <script src="lang-detect.js?v=v6"></script>
+    <script src="recommend.js?v=v6"></script>
     <script src="state.js?v=v6"></script>
     <script src="features/logs.js?v=v6"></script>
     <script src="features/progress.js?v=v6"></script>

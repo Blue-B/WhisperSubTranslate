@@ -582,7 +582,66 @@ function onQueueChanged() {
   if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress') scheduleLiveDocRender();
 }
 
+// Language switch next to Settings: a globe button with the five languages in their own names.
+function renderLanguageMenu() {
+  const button = document.getElementById('sbLangBtn');
+  const menu = document.getElementById('sbLangMenu');
+  if (!button || !menu) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  button.title = d.sbLangTitle;
+  button.setAttribute('aria-label', d.sbLangTitle);
+  menu.setAttribute('aria-label', d.sbLangTitle);
+  menu.replaceChildren(
+    ...WIZARD_LANGUAGES.map(([code, label]) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(code === currentUiLang));
+      item.dataset.lang = code;
+      item.textContent = label;
+      item.addEventListener('click', () => {
+        closeLanguageMenu();
+        const select = document.getElementById('uiLanguageSelect');
+        select.value = code;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      return item;
+    })
+  );
+}
+
+function closeLanguageMenu() {
+  document.getElementById('sbLangMenu')?.setAttribute('hidden', '');
+  document.getElementById('sbLangBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+function initLanguageMenu() {
+  const button = document.getElementById('sbLangBtn');
+  const menu = document.getElementById('sbLangMenu');
+  if (!button || !menu) return;
+  renderLanguageMenu();
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = menu.hidden;
+    if (!open) return closeLanguageMenu();
+    renderLanguageMenu();
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    menu.querySelector('[aria-checked="true"]')?.focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (!menu.hidden && !menu.contains(event.target)) closeLanguageMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      closeLanguageMenu();
+      button.focus();
+    }
+  });
+}
+
 function onLanguageApplied() {
+  renderLanguageMenu();
   renderStageChips();
   renderSidebarLists();
   renderGpuStatus();
@@ -817,6 +876,7 @@ function initShell() {
   initNavigation();
   initSettingsChrome();
   initSheets();
+  initLanguageMenu();
   initInspectorSummary();
   initSidebarStatus();
   renderRecent();

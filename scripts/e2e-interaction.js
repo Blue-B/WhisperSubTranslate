@@ -62,30 +62,104 @@ async function run() {
   if (!hookReady) throw new Error('__E2E_HOOK__ not installed (preload E2E_SMOKE flag failed?)');
 
   // -------------------------------------------------------------------------
-  // 0. First run: a fresh profile shows the setup sheet once; "Later" dismisses it for good.
+  // 0. First run: a fresh profile shows the required four-step setup; it cannot be skipped by the user.
   // -------------------------------------------------------------------------
   await w.waitForSelector('#firstRunSheet:not([hidden])', { timeout: 15000 });
-  const firstRun = await w.evaluate(() => ({
-    rows: [...document.querySelectorAll('#frChecklist .fr-item')].map((row) => row.dataset.item),
+  const step1 = await w.evaluate(() => ({
+    steps: document.querySelectorAll('#wizSteps li').length,
+    current: document.querySelector('#wizSteps li.is-current')?.dataset.step,
+    languages: [...document.querySelectorAll('#wizBody .wiz-lang')].map((b) => b.dataset.lang),
+    checked: document.querySelector('#wizBody .wiz-lang[aria-checked="true"]')?.dataset.lang,
+    ui: currentUiLang,
+    later: !!document.getElementById('frLater'),
+  }));
+  if (step1.steps !== 4 || step1.current !== '1' || step1.languages.join() !== 'ko,en,ja,zh,pl')
+    fail(`First-run step 1 wrong: ${JSON.stringify(step1)}`);
+  if (step1.checked !== step1.ui || step1.later)
+    fail(`Language not preselected or a skip button exists: ${JSON.stringify(step1)}`);
+  // Esc and the backdrop must not dismiss the setup.
+  await w.keyboard.press('Escape');
+  await w.locator('#sheetBackdrop').click({ position: { x: 5, y: 5 }, force: true });
+  if (await w.locator('#firstRunSheet').isHidden()) fail('The first-run setup was dismissed without finishing');
+  // Picking a language applies it at once.
+  await w.locator('#wizBody .wiz-lang[data-lang="en"]').click();
+  if ((await w.evaluate(() => currentUiLang)) !== 'en') fail('Language pick did not apply');
+  await w.locator('#wizBody .wiz-lang[data-lang="ko"]').click();
+  await w.locator('#wizNext').click();
+  await w.waitForSelector('#wizPicks .wiz-row[data-item="speech"]');
+  const step2 = await w.evaluate(() => ({
+    current: document.querySelector('#wizSteps li.is-current')?.dataset.step,
+    rows: [...document.querySelectorAll('#wizPicks .wiz-row')].map((row) => row.dataset.item),
     hardware: document.getElementById('frHardware').textContent.trim().length > 0,
-    total: document.getElementById('frTotal').textContent.trim().length > 0,
+    reasons: [...document.querySelectorAll('#wizPicks .wiz-row-reason')].every(
+      (el) => el.textContent.trim().length > 0
+    ),
+    total: document.getElementById('wizNote').textContent.trim().length > 0,
+    speech: _wiz.picks.speech,
+    translation: _wiz.picks.translation,
   }));
   if (
-    !firstRun.rows.includes('speech') ||
-    !firstRun.rows.includes('translation') ||
-    !firstRun.hardware ||
-    !firstRun.total
-  ) {
-    fail(`First-run sheet incomplete: ${JSON.stringify(firstRun)}`);
-  }
-  await w.locator('#frLater').click();
+    step2.current !== '2' ||
+    !step2.rows.includes('speech') ||
+    !step2.rows.includes('translation') ||
+    !step2.hardware ||
+    !step2.reasons ||
+    !step2.total
+  )
+    fail(`First-run step 2 wrong: ${JSON.stringify(step2)}`);
+  // Every row opens the full list: all speech models including Sync, all seven Hy-MT3 tiers, each with a fit text.
+  await w.locator('#wizPicks .wiz-row[data-item="speech"]').click();
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  const speechList = await w.evaluate(() => ({
+    ids: [...document.querySelectorAll('#wizChoose .wiz-row')].map((row) => row.dataset.model),
+    fits: [...document.querySelectorAll('#wizChoose .wiz-row-fit')].every((el) => el.textContent.trim().length > 0),
+    tag: document.querySelectorAll('#wizChoose .wiz-tag').length,
+  }));
+  if (!speechList.ids.includes('whisper-large-v2-sync') || !speechList.fits || speechList.tag !== 1)
+    fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
+  await w.locator('#wizChoose .wiz-row[data-model="whisper-base"]').click();
+  await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 7);
+  await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-7b-q4"]').click();
+  const chosen = await w.evaluate(() => ({
+    speech: _wiz.picks.speech,
+    translation: _wiz.picks.translation,
+    chosen: _wiz.picks.speechChosen,
+  }));
+  if (chosen.speech !== 'whisper-base' || chosen.translation !== 'hy-mt-mt3-7b-q4' || !chosen.chosen)
+    fail(`Model choice not kept: ${JSON.stringify(chosen)}`);
+  await w.locator('#wizBack').click();
+  await w.waitForSelector('#wizBody .wiz-lang');
+  await w.evaluate(() => window.__E2E_HOOK__.skipFirstRun());
   await w.waitForSelector('#sheetLayer', { state: 'hidden' });
   await w
     .waitForFunction(async () => (await window.electronAPI.loadApiKeys()).keys.firstRunDone === true, null, {
       timeout: 10000,
     })
-    .catch(() => fail('First-run dismissal was not saved'));
-  ok('First run: hardware line, checklist and total shown on a fresh profile; Later dismisses and is remembered');
+    .catch(() => fail('First-run completion was not saved'));
+  // A setup closed during the downloads returns to them: the saved step survives a config reload.
+  const wizardSaved = await w.evaluate(async () => {
+    await window.electronAPI.saveApiKeys({
+      firstRunWizard: { step: 'download', speech: 'whisper-base', translation: 'hy-mt-mt3-1.8b' },
+    });
+    const keys = (await window.electronAPI.loadApiKeys()).keys;
+    await window.electronAPI.saveApiKeys({ firstRunWizard: null });
+    return keys.firstRunWizard;
+  });
+  if (wizardSaved?.step !== 'download' || wizardSaved.speech !== 'whisper-base')
+    fail('Wizard resume state was not saved');
+  ok(
+    'First run: four-step setup, language preselected, no skip, every model selectable with fit text, resume state saved'
+  );
+
+  // The language switch next to Settings changes the interface language.
+  await w.locator('#sbLangBtn').click();
+  await w.locator('#sbLangMenu [data-lang="ja"]').click();
+  if ((await w.evaluate(() => currentUiLang)) !== 'ja') fail('Sidebar language switch did not apply');
+  await w.locator('#sbLangBtn').click();
+  await w.locator('#sbLangMenu [data-lang="ko"]').click();
+  if ((await w.evaluate(() => currentUiLang)) !== 'ko') fail('Sidebar language switch did not return to Korean');
+  ok('Sidebar globe switches the interface language');
 
   // -------------------------------------------------------------------------
   // 1. Normal mode (1 video)

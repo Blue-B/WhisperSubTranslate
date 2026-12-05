@@ -8,12 +8,13 @@ function _sheetLayer() {
   return document.getElementById('sheetLayer');
 }
 
-function _showSheet(el, resolve) {
+// modal: Esc and the backdrop do not close it (the first-run setup must be completed).
+function _showSheet(el, resolve, { modal = false } = {}) {
   if (_openSheet) _closeSheet(false);
   const layer = _sheetLayer();
   layer.hidden = false;
   el.hidden = false;
-  _openSheet = { el, resolve, previousFocus: document.activeElement };
+  _openSheet = { el, resolve, previousFocus: document.activeElement, modal };
   document.getElementById('appShell')?.setAttribute('inert', '');
 }
 
@@ -60,13 +61,13 @@ async function uiConfirm(title, body, okLabel, cancelLabel) {
 
 function initSheets() {
   document.getElementById('sheetBackdrop')?.addEventListener('click', () => {
-    if (_openSheet) _closeSheet(false);
+    if (_openSheet && !_openSheet.modal) _closeSheet(false);
   });
   document.addEventListener('keydown', (event) => {
     if (!_openSheet) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      _closeSheet(false);
+      if (!_openSheet.modal) _closeSheet(false);
     } else if (event.key === 'Tab') {
       const items = [..._openSheet.el.querySelectorAll('button:not([disabled]), input:not([disabled])')];
       if (!items.length) return;
@@ -100,10 +101,20 @@ function askModelDownload(modelLabel, sizeLabel, extra = '') {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// First run
+// First run: a required four-step setup (language, this PC and the models chosen for it, downloads, ready).
 // ---------------------------------------------------------------------------------------------------------------
 
 const CUDA_PACK_GB = 0.97; // the NVIDIA acceleration pack
+const WIZARD_LANGUAGES = [
+  ['ko', '한국어'],
+  ['en', 'English'],
+  ['ja', '日本語'],
+  ['zh', '中文'],
+  ['pl', 'Polski'],
+];
+const PACK_BUSY_STATES = ['downloading', 'extracting', 'verifying', 'activating'];
+
+let _wiz = null; // the running setup: { step, hw, hw2, picks, cancelled, ... }
 
 function _fmtGb(gb) {
   return gb >= 10 ? `${Math.round(gb)} GB` : `${gb.toFixed(gb < 1 ? 2 : 1)} GB`;
@@ -151,125 +162,485 @@ function _hardwareLine(hw) {
   return parts;
 }
 
-function _frItem({ key, name, desc, size, checked, locked }) {
-  const label = document.createElement('label');
-  label.className = `fr-item${locked ? ' is-static' : ''}`;
-  label.dataset.item = key;
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.className = 'check';
-  box.checked = checked;
-  box.disabled = !!locked;
-  const text = document.createElement('div');
-  text.className = 'fr-text';
-  const n = document.createElement('div');
-  n.className = 'fr-name';
-  n.textContent = name;
-  const ds = document.createElement('div');
-  ds.className = 'fr-desc';
-  ds.textContent = desc;
-  text.append(n, ds);
-  const sz = document.createElement('span');
-  sz.className = 'fr-size';
-  sz.textContent = size;
-  label.append(box, text, sz);
-  return label;
+function _el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
 }
 
-// Resolves with the chosen model ids ({ speech, translation }) or null when the user chose "Later".
-async function showFirstRunSheet() {
+const _catalogEntry = (id) => MODEL_CATALOG.find((m) => m.id === id);
+
+async function _isCatalogInstalled(m) {
+  try {
+    if (m.hyId) return !!(await window.electronAPI.localModelStatus(m.hyId))?.installed;
+    const status = (await window.electronAPI.checkModelStatus()) || {};
+    return !!(m.syncEngine ? status['large-v2-sync'] : status[m.whisperKey]);
+  } catch (_e) {
+    return false;
+  }
+}
+
+// The three parts, in download order. The pack row exists only with an NVIDIA card whose pack is managed.
+function _wizardItems() {
   const d = I18N[currentUiLang] || I18N.ko;
-  const sheet = document.getElementById('firstRunSheet');
-  const list = document.getElementById('frChecklist');
-  const hardware = document.getElementById('frHardware');
-  const total = document.getElementById('frTotal');
-  const hw = await readHardware();
-
-  hardware.replaceChildren();
-  const dot = document.createElement('span');
-  dot.className = 'status-dot ok';
-  hardware.appendChild(dot);
-  _hardwareLine(hw).forEach((part, i) => {
-    if (i) {
-      const sep = document.createElement('span');
-      sep.className = 'sep';
-      sep.textContent = '·';
-      hardware.appendChild(sep);
-    }
-    const span = document.createElement('span');
-    span.textContent = part;
-    hardware.appendChild(span);
-  });
-
-  const speechId = 'whisper-large-v3-turbo';
-  const trId = 'hy-mt-mt3-1.8b';
-  const wantsLocal = document.getElementById('translationSelect')?.value === 'local';
   const items = [];
-  if (hw.nvidia) {
+  if (_wiz.hw.nvidia && _cudaPackStatus?.enabled && !['inactive', 'missing'].includes(_cudaPackStatus.state)) {
     items.push({
-      key: 'gpu',
-      name: d.frGpuName,
-      desc: d.frGpuDesc,
-      size: _fmtGb(CUDA_PACK_GB),
-      checked: true,
-      locked: true,
+      key: 'pack',
+      name: d.wizPackName,
+      reason: d.wizReasonPack,
+      gb: CUDA_PACK_GB,
     });
   }
-  items.push({
-    key: 'speech',
-    name: `${d.frSpeechName} · large-v3-turbo`,
-    desc: d.frSpeechDesc,
-    size: _fmtGb(_catalogSizeGb(speechId)),
-    checked: !availableModels['large-v3-turbo'],
-    locked: !!availableModels['large-v3-turbo'],
-  });
-  items.push({
-    key: 'translation',
-    name: `${d.frTranslationName} · Hy-MT3 1.8B`,
-    desc: d.frTranslationDesc,
-    size: _fmtGb(_catalogSizeGb(trId)),
-    checked: wantsLocal,
-    locked: false,
-  });
-  list.replaceChildren(...items.map(_frItem));
-
-  const sizeOf = { gpu: CUDA_PACK_GB, speech: _catalogSizeGb(speechId), translation: _catalogSizeGb(trId) };
-  const refresh = () => {
-    let gb = 0;
-    list.querySelectorAll('.fr-item').forEach((row) => {
-      const box = row.querySelector('input');
-      if (box.checked && !(row.dataset.item === 'speech' && availableModels['large-v3-turbo']))
-        gb += sizeOf[row.dataset.item] || 0;
+  for (const part of ['speech', 'translation']) {
+    const m = _catalogEntry(_wiz.picks[part]);
+    items.push({
+      key: part,
+      model: m,
+      name: _modelDisplayName(d, m),
+      reason: _wiz.picks[`${part}Chosen`] ? d.wizReasonChosen : d[_wiz.recommended[part].reason],
+      gb: _catalogSizeGb(m.id),
     });
-    total.textContent = typeof d.frTotal === 'function' ? d.frTotal(_fmtGb(gb)) : _fmtGb(gb);
-    document.getElementById('frDownload').disabled = false;
-  };
-  list.onchange = refresh;
-  refresh();
+  }
+  return items;
+}
 
-  return new Promise((resolve) => {
-    document.getElementById('frLater').onclick = () => _closeSheet(null);
-    document.getElementById('frDownload').onclick = () => {
-      const chosen = {};
-      list.querySelectorAll('.fr-item').forEach((row) => {
-        const box = row.querySelector('input');
-        if (box.checked && !box.disabled) chosen[row.dataset.item] = true;
-      });
-      _closeSheet(chosen);
-    };
-    _showSheet(sheet, resolve);
-    document.getElementById('frDownload').focus();
+function _renderWizardSteps() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  document.querySelectorAll('#wizSteps li').forEach((li) => {
+    const n = Number(li.dataset.step);
+    li.querySelector('.wiz-label').textContent = d[`wizStep${n}`];
+    li.classList.toggle('is-current', n === _wiz.step);
+    li.classList.toggle('is-done', n < _wiz.step);
   });
 }
 
-// A fresh install: nothing saved yet, no history, and the sheet was never answered.
-async function isFreshInstall() {
+function _wizardChrome({ title, sub, pose, back, next, note = '' }) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  document.getElementById('wizTitle').textContent = title;
+  document.getElementById('wizSub').textContent = sub || '';
+  setWispyPose(document.getElementById('wizWispy'), pose);
+  const backBtn = document.getElementById('wizBack');
+  const nextBtn = document.getElementById('wizNext');
+  backBtn.hidden = !back;
+  nextBtn.hidden = !next;
+  if (back) {
+    backBtn.textContent = d.wizBack;
+    backBtn.onclick = back;
+  }
+  if (next) {
+    nextBtn.textContent = next.label;
+    nextBtn.onclick = next.run;
+    nextBtn.disabled = !!next.disabled;
+  }
+  document.getElementById('wizNote').textContent = note;
+  _renderWizardSteps();
+}
+
+// Step 1: the interface language, preselected from the system language (or the saved choice).
+function _wizardLanguageStep() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  _wiz.step = 1;
+  _wizardChrome({
+    title: d.wizLangTitle,
+    sub: d.wizLangSub,
+    pose: 'idle',
+    next: { label: d.wizNext, run: _wizardPcStep },
+  });
+  const list = _el('div', 'wiz-langs');
+  list.setAttribute('role', 'radiogroup');
+  for (const [code, label] of WIZARD_LANGUAGES) {
+    const button = _el('button', 'wiz-lang', label);
+    button.type = 'button';
+    button.dataset.lang = code;
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(code === currentUiLang));
+    button.addEventListener('click', () => {
+      const select = document.getElementById('uiLanguageSelect');
+      select.value = code;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      _wizardLanguageStep();
+      document.querySelector(`#wizBody .wiz-lang[data-lang="${code}"]`)?.focus();
+    });
+    list.appendChild(button);
+  }
+  document.getElementById('wizBody').replaceChildren(list);
+}
+
+function _wizardPartRow(part, item) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const row = _el('button', 'wiz-row is-pick');
+  row.type = 'button';
+  row.dataset.item = part;
+  const text = _el('span', 'wiz-row-text');
+  text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-reason', item.reason));
+  row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), _el('span', 'wiz-row-action', d.wizChange));
+  row.addEventListener('click', () => _wizardChooseStep(part));
+  return row;
+}
+
+// Step 2: this PC, and the models chosen for it. Every row opens the full list for that part.
+function _wizardPcStep() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  _wiz.step = 2;
+  const items = _wizardItems();
+  const totalGb = items.reduce((sum, item) => sum + item.gb, 0);
+  const free = _wiz.hw.freeDiskGB;
+  const lowDisk = free != null && totalGb + 1 > free && typeof d.wizLowDisk === 'function';
+  _wizardChrome({
+    title: d.wizPcTitle,
+    sub: d.wizPcSub,
+    pose: 'idle',
+    back: _wizardLanguageStep,
+    next: { label: d.wizStart, run: _wizardDownloadStep },
+    note: [
+      typeof d.frTotal === 'function' ? d.frTotal(_fmtGb(totalGb)) : _fmtGb(totalGb),
+      lowDisk ? d.wizLowDisk(_fmtGb(free), _fmtGb(totalGb)) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  });
+  const hardware = _el('p', 'hw-line');
+  hardware.setAttribute('role', 'status');
+  hardware.id = 'frHardware';
+  hardware.appendChild(_el('span', 'status-dot ok'));
+  _hardwareLine(_wiz.hw).forEach((part, i) => {
+    if (i) hardware.appendChild(_el('span', 'sep', '·'));
+    hardware.appendChild(_el('span', '', part));
+  });
+  const list = _el('div', 'wiz-list');
+  list.id = 'wizPicks';
+  for (const item of items) {
+    if (item.key === 'pack') {
+      const row = _el('div', 'wiz-row');
+      row.dataset.item = 'pack';
+      const text = _el('span', 'wiz-row-text');
+      text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-reason', item.reason));
+      row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), _el('span', 'wiz-row-action'));
+      list.appendChild(row);
+    } else {
+      list.appendChild(_wizardPartRow(item.key, item));
+    }
+  }
+  document.getElementById('wizBody').replaceChildren(hardware, list);
+}
+
+// Step 2b: every model of one part with its size, recommended graphics memory and how it fits this PC.
+async function _wizardChooseStep(part) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const category = part === 'speech' ? 'asr' : 'translation';
+  _wizardChrome({
+    title: part === 'speech' ? d.wizChooseSpeechTitle : d.wizChooseTrTitle,
+    sub: d.wizChooseSub,
+    pose: 'idle',
+    back: _wizardPcStep,
+  });
+  const body = document.getElementById('wizBody');
+  const list = _el('div', 'wiz-list wiz-choose');
+  list.id = 'wizChoose';
+  body.replaceChildren(list);
+  const hw2 = await readModelsHardware();
+  const models = MODEL_CATALOG.filter((m) => m.category === category);
+  for (const m of models) {
+    const fit = await modelFit(m, hw2);
+    const row = _el('button', 'wiz-row is-choice');
+    row.type = 'button';
+    row.dataset.model = m.id;
+    row.setAttribute('role', 'radio');
+    row.setAttribute('aria-checked', String(m.id === _wiz.picks[part]));
+    const text = _el('span', 'wiz-row-text');
+    const name = _el('span', 'wiz-row-name', _modelDisplayName(d, m));
+    if (m.id === _wiz.recommended[part].id) name.appendChild(_el('span', 'wiz-tag', d.wizChooseRecommended));
+    text.append(name, _el('span', 'wiz-row-reason', (d.modelDescriptions && d.modelDescriptions[m.id]) || m.desc));
+    const size = _el('span', 'wiz-row-size');
+    size.append(
+      _el('span', '', m.size.replace('~', '')),
+      _el('span', 'wiz-row-sub', `${d.modelMetaVram || 'VRAM'} ${m.vram.replace('~', '')}`)
+    );
+    const fitEl = _el('span', 'wiz-row-fit');
+    fitEl.dataset.tone = fit.tone;
+    fitEl.append(_el('span', 'fit-dot'), _el('span', '', d[fit.key] || ''));
+    row.append(text, size, fitEl);
+    row.addEventListener('click', () => {
+      _wiz.picks[part] = m.id;
+      _wiz.picks[`${part}Chosen`] = m.id !== _wiz.recommended[part].id;
+      _wizardPcStep();
+    });
+    list.appendChild(row);
+  }
+}
+
+// ---- Step 3: downloads, one after another ----
+function _itemFraction(item) {
+  if (item.key === 'pack') {
+    const st = _cudaPackStatus?.state;
+    if (_wiz.packSkipped || st === 'active') return 1;
+    if (st === 'downloading') return Math.min(0.95, (_cudaPackStatus.percent || 0) / 100);
+    if (['extracting', 'verifying', 'activating'].includes(st)) return 0.97;
+    return 0;
+  }
+  if (item.done) return 1;
+  return Math.min(0.99, (_lastModelProgress.get(item.model.id)?.percent || 0) / 100);
+}
+
+function _itemState(item) {
+  if (item.key === 'pack') {
+    const st = _cudaPackStatus?.state;
+    if (_wiz.packSkipped) return 'skipped';
+    if (st === 'active') return 'done';
+    if (PACK_BUSY_STATES.includes(st)) return 'busy';
+    if (['failed', 'disk-space'].includes(st)) return 'failed';
+    return 'waiting';
+  }
+  if (item.done) return 'done';
+  if (item.failed) return 'failed';
+  return item.running ? 'busy' : 'waiting';
+}
+
+function _updateWizardProgress() {
+  if (!_wiz || _wiz.step !== 3 || !_wiz.items) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  let doneGb = 0;
+  let totalGb = 0;
+  for (const item of _wiz.items) {
+    const state = _itemState(item);
+    const fraction = _itemFraction(item);
+    totalGb += item.gb;
+    doneGb += item.gb * fraction;
+    const row = document.querySelector(`#wizProgress .wiz-row[data-item="${item.key}"]`);
+    if (!row) continue;
+    row.dataset.state = state;
+    const percent = Math.round(fraction * 100);
+    row.querySelector('.wiz-row-fill').style.width = `${percent}%`;
+    const status = row.querySelector('.wiz-row-status');
+    status.textContent =
+      state === 'done'
+        ? d.wizInstalled
+        : state === 'skipped'
+          ? d.wizSkipped
+          : state === 'failed'
+            ? d.wizFailed
+            : state === 'busy'
+              ? d.wizItemPct(percent)
+              : d.wizWaiting;
+    row.querySelector('.wiz-retry').hidden = state !== 'failed';
+    const skip = row.querySelector('.wiz-skip');
+    if (skip) skip.hidden = state !== 'failed';
+  }
+  const fraction = totalGb ? doneGb / totalGb : 1;
+  const percent = Math.round(fraction * 100);
+  document.getElementById('wizTotalFill').style.width = `${percent}%`;
+  const progressed = fraction - _wiz.startFraction;
+  const minutes =
+    progressed > 0.02 && fraction < 1
+      ? Math.ceil((((Date.now() - _wiz.startedAt) / 1000 / progressed) * (1 - fraction)) / 60)
+      : null;
+  document.getElementById('wizTotalText').textContent = d.wizTotalLeft(percent, minutes);
+}
+
+async function _runWizardDownloads(run) {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const item of _wiz.items) {
+    if (run !== _wiz.run) return;
+    if (item.key === 'pack') {
+      // The pack is installed by the main process; models start once it has finished, failed or been skipped.
+      while (run === _wiz.run && !_wiz.packSkipped && PACK_BUSY_STATES.includes(_cudaPackStatus?.state))
+        await wait(400);
+      continue;
+    }
+    for (;;) {
+      if (run !== _wiz.run) return;
+      if (await _isCatalogInstalled(item.model)) {
+        item.done = true;
+        item.running = false;
+        break;
+      }
+      item.failed = false;
+      item.running = true;
+      const result = await downloadCatalogModel(item.model);
+      item.running = false;
+      if (result.success) {
+        item.done = true;
+        break;
+      }
+      item.failed = true;
+      await new Promise((resolve) => {
+        item.retry = resolve;
+      });
+    }
+  }
+  // The setup finishes once the pack is installed, skipped, or not in a state that can still change on its own:
+  // a running or failed pack waits (a failure needs "Try again" or "Skip").
+  while (run === _wiz.run && _wiz.items[0].key === 'pack' && ['busy', 'failed'].includes(_itemState(_wiz.items[0]))) {
+    await wait(400);
+  }
+  if (run === _wiz.run) _wizardReadyStep();
+}
+
+async function _wizardDownloadStep() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  _wiz.step = 3;
+  _wiz.items = _wizardItems();
+  _wiz.run = (_wiz.run || 0) + 1;
+  _wiz.startedAt = Date.now();
+  _wiz.startFraction = 0;
   try {
-    const res = await window.electronAPI.loadApiKeys();
-    const keys = res?.keys || {};
+    await window.electronAPI.saveApiKeys({
+      firstRunWizard: { step: 'download', speech: _wiz.picks.speech, translation: _wiz.picks.translation },
+    });
+  } catch (_e) {
+    /* the setup still runs; it just starts over after a restart */
+  }
+  _wizardChrome({ title: d.wizDownloadTitle, sub: d.wizDownloadSub, pose: 'downloading' });
+  const list = _el('div', 'wiz-list');
+  list.id = 'wizProgress';
+  for (const item of _wiz.items) {
+    const row = _el('div', 'wiz-row is-progress');
+    row.dataset.item = item.key;
+    const text = _el('span', 'wiz-row-text');
+    text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-status'));
+    const retry = _el('button', 'link-btn wiz-retry', d.wizRetry);
+    retry.type = 'button';
+    retry.hidden = true;
+    retry.addEventListener('click', async () => {
+      if (item.key === 'pack') {
+        try {
+          applyCudaPackStatus(await window.electronAPI.retryCudaPack());
+        } catch (_e) {
+          /* the status line shows the failure again */
+        }
+      } else if (item.retry) {
+        item.retry();
+        item.retry = null;
+      }
+    });
+    const actions = _el('span', 'wiz-row-actions');
+    actions.appendChild(retry);
+    if (item.key === 'pack') {
+      const skip = _el('button', 'link-btn wiz-skip', d.wizSkip);
+      skip.type = 'button';
+      skip.hidden = true;
+      skip.addEventListener('click', () => {
+        _wiz.packSkipped = true;
+      });
+      actions.appendChild(skip);
+    }
+    const line = _el('span', 'wiz-row-line');
+    line.appendChild(_el('i', 'wiz-row-fill'));
+    row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), actions, line);
+    list.appendChild(row);
+  }
+  const total = _el('div', 'wiz-total');
+  const bar = _el('span', 'wiz-total-bar');
+  bar.appendChild(Object.assign(_el('i', ''), { id: 'wizTotalFill' }));
+  total.append(bar, Object.assign(_el('span', 'wiz-total-text'), { id: 'wizTotalText' }));
+  document.getElementById('wizBody').replaceChildren(list, total);
+  _updateWizardProgress();
+  clearInterval(_wiz.timer);
+  _wiz.timer = setInterval(_updateWizardProgress, 400);
+  _runWizardDownloads(_wiz.run);
+}
+
+// Step 4: ready. The chosen models become the selection the app uses.
+function _wizardReadyStep() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  clearInterval(_wiz.timer);
+  _wiz.step = 4;
+  _wizardChrome({
+    title: d.wizReadyTitle,
+    sub: d.wizReadySub,
+    pose: 'done',
+    next: { label: d.wizStartBtn, run: _finishWizard },
+  });
+  document.getElementById('wizBody').replaceChildren();
+  document.getElementById('wizNext').focus();
+}
+
+async function _finishWizard() {
+  const speech = _catalogEntry(_wiz.picks.speech);
+  const translation = _catalogEntry(_wiz.picks.translation);
+  const speechKey = speech.id.replace(/^whisper-/, '');
+  try {
+    availableModels = (await window.electronAPI.checkModelStatus()) || availableModels;
+  } catch (_e) {
+    /* keep the cached status */
+  }
+  if (typeof updateModelSelect === 'function') updateModelSelect();
+  const modelSelect = document.getElementById('modelSelect');
+  if ([...modelSelect.options].some((o) => o.value === speechKey)) {
+    modelSelect.value = speechKey;
+    modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const localSelect = document.getElementById('localModelSelect');
+  if (localSelect && translation.hyId) {
+    localSelect.value = translation.hyId;
+    localSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  try {
+    await window.electronAPI.saveApiKeys({
+      selectedModel: speechKey,
+      localModelId: translation.hyId,
+      firstRunDone: true,
+      firstRunWizard: null,
+    });
+  } catch (_e) {
+    /* shown again next start */
+  }
+  clearInterval(_wiz.timer);
+  _wiz.run = -1;
+  _closeSheet(true);
+  _wiz = null;
+  if (typeof renderModels === 'function') renderModels();
+}
+
+// Closes the setup without answering it (test hook only: users cannot skip it).
+async function skipFirstRunForTests() {
+  if (!_wiz) return;
+  clearInterval(_wiz.timer);
+  _wiz.run = -1;
+  _wiz = null;
+  _closeSheet(true);
+  await window.electronAPI.saveApiKeys({ firstRunDone: true, firstRunWizard: null });
+}
+
+async function showFirstRunWizard(resume = null) {
+  const sheet = document.getElementById('firstRunSheet');
+  const hw = await readHardware();
+  const recommended = recommendModels({ vramGB: hw.vramGB, ramGB: hw.ramGB });
+  _wiz = {
+    step: 1,
+    hw,
+    recommended,
+    picks: { speech: recommended.speech.id, translation: recommended.translation.id },
+    packSkipped: false,
+    run: 0,
+  };
+  if (resume) {
+    if (_catalogEntry(resume.speech)) {
+      _wiz.picks.speech = resume.speech;
+      _wiz.picks.speechChosen = resume.speech !== recommended.speech.id;
+    }
+    if (_catalogEntry(resume.translation)) {
+      _wiz.picks.translation = resume.translation;
+      _wiz.picks.translationChosen = resume.translation !== recommended.translation.id;
+    }
+  }
+  return new Promise((resolve) => {
+    _showSheet(sheet, resolve, { modal: true });
+    if (resume) _wizardDownloadStep();
+    else _wizardLanguageStep();
+  });
+}
+
+// A fresh install: nothing saved yet, no history, no model on disk, and the setup was never finished.
+async function isFreshInstall(keys) {
+  try {
     if (keys.firstRunDone) return false;
     const touched = ['selectedModel', 'selectedLanguage', 'selectedDevice', 'selectedTranslation'];
     if (touched.some((k) => keys[k])) return false;
+    const installed = (await window.electronAPI.checkModelStatus()) || {};
+    if (Object.values(installed).some(Boolean)) return false;
     return (await ensureHistoryLoaded()).length === 0;
   } catch (_e) {
     return false;
@@ -277,20 +648,14 @@ async function isFreshInstall() {
 }
 
 async function maybeShowFirstRun() {
-  if (!(await isFreshInstall())) return;
-  const chosen = await showFirstRunSheet();
+  let keys = {};
   try {
-    await window.electronAPI.saveApiKeys({ firstRunDone: true });
+    keys = (await window.electronAPI.loadApiKeys())?.keys || {};
   } catch (_e) {
-    /* shown again next start */
+    return;
   }
-  if (!chosen) return;
-  if (chosen.speech) {
-    const entry = MODEL_CATALOG.find((m) => m.id === 'whisper-large-v3-turbo');
-    if (entry) downloadCatalogModel(entry);
-  }
-  if (chosen.translation) {
-    const entry = MODEL_CATALOG.find((m) => m.id === 'hy-mt-mt3-1.8b');
-    if (entry) downloadCatalogModel(entry);
-  }
+  if (keys.firstRunDone) return;
+  // A setup that was closed while downloading returns to the downloads; otherwise only a fresh install sees it.
+  if (!keys.firstRunWizard && !(await isFreshInstall(keys))) return;
+  await showFirstRunWizard(keys.firstRunWizard);
 }

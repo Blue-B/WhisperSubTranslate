@@ -496,6 +496,7 @@ if (typeof window !== 'undefined' && window.__E2E__) {
     hasAnySrtFiles: () => (typeof hasAnySrtFiles === 'function' ? hasAnySrtFiles() : null),
     addOutput: (s) => addOutput(s),
     clearOutput: () => clearOutput(),
+    skipFirstRun: () => skipFirstRunForTests(),
   };
   console.log('[E2E] hook installed: window.__E2E_HOOK__');
 }
