@@ -19,7 +19,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
 const axios = require('axios');
 const { PACK_LLAMA_PACKAGES, PACK_RELEASES, packAssetName } = require('./cuda-pack-layout');
@@ -35,16 +35,17 @@ const GIB = 1024 ** 3;
 const STAMP_NAME = '.verified.json'; // pack folder: sizes + mtimes after the full SHA-256 check of the extracted files
 const ACTIVATED_NAME = '.activated.json'; // pack folder: identities of the app-folder files after their SHA-256 check
 const LOCK_NAME = '.lock';
-const LOCK_STALE_MS = 5 * 60 * 1000;
-const LOCK_HEARTBEAT_MS = 30 * 1000;
+const LOCK_INIT_GRACE_MS = 10 * 1000; // a lock file nobody could read yet is still being written
+const LOCK_MARKER_STALE_MS = 60 * 1000; // a reclaim takes milliseconds
 const WRITE_DENIED = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 const log = (...args) => console.log('[CUDA pack]', ...args);
 const warn = (...args) => console.warn('[CUDA pack]', ...args);
 const fromRelative = (root, relative) => path.join(root, ...relative.split('/'));
 const sameFile = (a, b) => a.ino === b.ino && a.dev === b.dev;
-// ctime is left out on purpose: removing another hard link of the same file (the old app folder) changes it.
-const identityOf = (stat) => `${stat.ino}:${stat.dev}:${stat.size}:${stat.mtimeMs}`;
+// Everything that changes when a file is written, replaced or relinked, ctime included (a restored mtime does not
+// restore it). Needs a bigint stat.
+const identityOf = (stat) => `${stat.ino}:${stat.dev}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
 
 // An error that carries why the pack cannot be used, shown on the device card.
 function reasoned(reason, message, extra = {}) {
@@ -167,41 +168,132 @@ const isProcessAlive = (pid) => {
   }
 };
 
-// Exclusive lock file in the pack root shared by every app instance of this user. Returns a release function, or
-// null while a live instance holds it. A lock whose process is gone or that stopped beating is taken over.
-function acquireLock(root, { pid = process.pid, now = Date.now, token = String(Math.random()) } = {}) {
+// A value that differs between two processes that had the same PID at different times; null when unknown.
+function readProcessStart(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  try {
+    if (process.platform === 'linux') {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] || null;
+    }
+    if (process.platform === 'win32') {
+      const powershell = path.join(
+        process.env.SystemRoot || 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe'
+      );
+      const out = execFileSync(
+        powershell,
+        ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().Ticks`],
+        { encoding: 'utf8', timeout: 8000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+      ).trim();
+      return /^\d+$/.test(out) ? out : null;
+    }
+  } catch (_error) {}
+  return null;
+}
+
+// Creates `file` holding `content` in one atomic step (a complete file is linked into place), or reports EEXIST.
+function createExclusive(file, content) {
+  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  fs.writeFileSync(temporary, content);
+  try {
+    fs.linkSync(temporary, file);
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    // No hard links on this file system: exclusive create instead (readers then wait out the init grace).
+    try {
+      fs.writeFileSync(file, content, { flag: 'wx' });
+      return true;
+    } catch (inner) {
+      if (inner.code === 'EEXIST') return false;
+      throw inner;
+    }
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+
+function readLockFile(file, now) {
+  try {
+    const raw = fs.readFileSync(file, 'utf8');
+    const ageMs = now() - fs.statSync(file).mtimeMs;
+    let holder = null;
+    try {
+      holder = JSON.parse(raw);
+    } catch (_error) {}
+    return { raw, holder, ageMs };
+  } catch (_error) {
+    return null;
+  }
+}
+
+// Exclusive lock file in the pack root shared by every app instance of this user (all of them, whichever app
+// folder). Returns a release function, or null while another instance holds it.
+// - A lock whose owner is a confirmed-live process never expires, however old it is. A PID that is alive but started
+//   at another time than the lock says was reused by an unrelated process: that lock is stale.
+// - A lock file that cannot be read yet is still being written: it counts as held for an initialization grace period.
+// - Reclaiming a stale lock is serialized by an exclusive takeover marker, and the lock is only removed while it still
+//   holds the content that was judged stale, so a replacement lock is never unlinked.
+function acquireLock(root, options = {}) {
+  const {
+    pid = process.pid,
+    now = Date.now,
+    token = String(Math.random()),
+    isAlive = isProcessAlive,
+    startOf = readProcessStart,
+    graceMs = LOCK_INIT_GRACE_MS,
+    onReclaim = null, // test hook: runs while the takeover marker is held
+  } = options;
   fs.mkdirSync(root, { recursive: true });
   const lockPath = path.join(root, LOCK_NAME);
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const markerPath = `${lockPath}.takeover`;
+  const mine = JSON.stringify({ pid, token, start: startOf(pid), startedAt: now() });
+  const held = (found) => {
+    const holder = found.holder;
+    if (!holder || !Number.isSafeInteger(holder.pid)) return found.ageMs < graceMs;
+    if (!isAlive(holder.pid)) return false;
+    if (holder.start) {
+      const current = startOf(holder.pid);
+      if (current && current !== holder.start) return false;
+    }
+    return true;
+  };
+  const release = () => {
     try {
-      const fd = fs.openSync(lockPath, 'wx');
-      fs.writeSync(fd, JSON.stringify({ pid, token, startedAt: now() }));
-      fs.closeSync(fd);
-      const beat = setInterval(() => {
+      if (JSON.parse(fs.readFileSync(lockPath, 'utf8')).token === token) fs.rmSync(lockPath, { force: true });
+    } catch (_error) {}
+  };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (createExclusive(lockPath, mine)) return release;
+    const observed = readLockFile(lockPath, now);
+    if (!observed) continue; // released meanwhile
+    if (held(observed)) return null;
+    const marker = JSON.stringify({ pid, token, at: now() });
+    if (!createExclusive(markerPath, marker)) {
+      // Someone else is reclaiming. Only a marker left by a dead process is cleaned up (after the stale limit).
+      const other = readLockFile(markerPath, now);
+      if (other && other.ageMs > LOCK_MARKER_STALE_MS && !(other.holder && isAlive(other.holder.pid))) {
+        const gone = `${markerPath}.${process.pid}.${Math.random().toString(36).slice(2)}.old`;
         try {
-          const time = new Date();
-          fs.utimesSync(lockPath, time, time);
+          fs.renameSync(markerPath, gone);
         } catch (_error) {}
-      }, LOCK_HEARTBEAT_MS);
-      beat.unref?.();
-      return () => {
-        clearInterval(beat);
-        try {
-          if (JSON.parse(fs.readFileSync(lockPath, 'utf8')).token === token) fs.rmSync(lockPath, { force: true });
-        } catch (_error) {}
-      };
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      let holder = {};
-      let age = 0;
-      try {
-        holder = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-        age = now() - fs.statSync(lockPath).mtimeMs;
-      } catch (_error) {
-        age = Infinity; // unreadable/half-written lock
+        fs.rmSync(gone, { force: true });
       }
-      if (holder.pid && isProcessAlive(holder.pid) && age < LOCK_STALE_MS) return null;
-      fs.rmSync(lockPath, { force: true });
+      return null;
+    }
+    try {
+      onReclaim?.();
+      const again = readLockFile(lockPath, now);
+      // Still exactly the lock that was judged stale (nobody released or replaced it): only then remove it.
+      if (again && again.raw === observed.raw) fs.rmSync(lockPath, { force: true });
+    } finally {
+      try {
+        if (fs.readFileSync(markerPath, 'utf8') === marker) fs.rmSync(markerPath, { force: true });
+      } catch (_error) {}
     }
   }
   return null;
@@ -405,6 +497,35 @@ function createCudaPack(options) {
     return 'copy';
   }
 
+  // Hashes every app-folder file against the manifest and records their identities (a file that changes while it is
+  // being hashed is not accepted). Throws a 'bytes' error on any mismatch.
+  async function hashLinksAndRecord(signal) {
+    const identities = {};
+    for (const entry of fileLinks) {
+      signal.throwIfAborted();
+      const before = identityOf(fs.statSync(entry.link, { bigint: true }));
+      const digest = await sha256File(entry.link, signal);
+      if (digest !== entry.sha256) {
+        // A hard link IS the pack's own file, so the stored pack is damaged; a copy leaves the pack untouched.
+        let sourceDamaged = false;
+        try {
+          sourceDamaged = sameFile(
+            fs.statSync(entry.link, { bigint: true }),
+            fs.statSync(entry.source, { bigint: true })
+          );
+        } catch (_error) {}
+        throw reasoned('bytes', `${entry.path} does not match the manifest`, { sourceDamaged });
+      }
+      const after = identityOf(fs.statSync(entry.link, { bigint: true }));
+      if (after !== before) throw reasoned('bytes', `${entry.path} changed while it was verified`);
+      identities[entry.path] = after;
+    }
+    fs.writeFileSync(
+      path.join(packDir, ACTIVATED_NAME),
+      JSON.stringify({ packVersion, appVersion, files: identities })
+    );
+  }
+
   // Everything or nothing: link (or copy) every file, hash every resulting file against the manifest, then record
   // the identities. A failure or a cancel removes what this call created, so the app never runs on a half pack.
   async function activate(signal) {
@@ -439,24 +560,7 @@ function createCudaPack(options) {
         signal.throwIfAborted();
         fs.rmSync(fromRelative(resourcesDir, stray), { force: true });
       }
-      const identities = {};
-      for (const entry of fileLinks) {
-        signal.throwIfAborted();
-        const digest = await sha256File(entry.link, signal);
-        if (digest !== entry.sha256) {
-          // A hard link IS the pack's own file, so the stored pack is damaged; a copy leaves the pack untouched.
-          const sourceDamaged = sameFile(
-            fs.statSync(entry.link, { bigint: true }),
-            fs.statSync(entry.source, { bigint: true })
-          );
-          throw reasoned('bytes', `${entry.path} does not match the manifest after linking`, { sourceDamaged });
-        }
-        identities[entry.path] = identityOf(fs.statSync(entry.link, { bigint: true }));
-      }
-      fs.writeFileSync(
-        path.join(packDir, ACTIVATED_NAME),
-        JSON.stringify({ packVersion, appVersion, files: identities })
-      );
+      await hashLinksAndRecord(signal);
     } catch (error) {
       for (const item of created.reverse()) {
         try {
@@ -658,14 +762,51 @@ function createCudaPack(options) {
     }
   }
 
+  // Hashes the app-folder files where they are (a changed file identity does not mean changed bytes, e.g. after the
+  // old app folder's hard links went away). Returns false when there is nothing in place to check.
+  async function reverifyInPlace(controller) {
+    if (!readActivated()) return false;
+    try {
+      assertNoLinks(resourcesDir, manifestPaths, PACK_LLAMA_PACKAGES);
+      if (strayPackageFiles(resourcesDir, knownFiles).length) return false;
+      for (const entry of fileLinks) fs.statSync(entry.link);
+    } catch (_error) {
+      return false;
+    }
+    setState('verifying');
+    await hashLinksAndRecord(controller.signal);
+    return true;
+  }
+
+  // Files the pack could have left in the app folder (checked without taking the lock, which would create a folder).
+  function appFolderHasPackFiles() {
+    return fileLinks.some((entry) => fs.lstatSync(entry.link, { throwIfNoEntry: false }));
+  }
+
   async function runLocked(controller) {
+    // Another instance may have finished while this one waited for the lock.
+    if (activationIntact()) {
+      log(`active (${packVersion}, activated by another instance)`);
+      return setState('active');
+    }
+    try {
+      if (await reverifyInPlace(controller)) {
+        removeOtherEntries();
+        log(`active (${packVersion}, files hashed again)`);
+        return setState('active');
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return setState('paused');
+      return reportFailure(error);
+    }
+    // From here on nothing of the pack in the app folder is trusted. Cleanup happens only under the lock, so it
+    // cannot pull files out from under another instance that is activating them.
+    unlinkAppFiles();
     if (fs.existsSync(packDir)) {
       const checked = stampMatches() ? 'ok' : await verifyExisting(controller);
       if (checked === 'aborted') return;
       if (checked === 'ok') return activateInstalled(controller);
     }
-    // No usable pack: nothing of it may stay in the app folder.
-    unlinkAppFiles();
     if (!hasNvidia()) return setState('inactive');
     return install(controller);
   }
@@ -677,9 +818,8 @@ function createCudaPack(options) {
     const task = (async () => {
       let unlock = null;
       try {
-        if (!fs.existsSync(packDir) && !hasNvidia()) {
+        if (!fs.existsSync(packDir) && !hasNvidia() && !appFolderHasPackFiles()) {
           // Nothing to install and nobody to install it for: leave no trace (not even the lock folder).
-          unlinkAppFiles();
           return setState('inactive');
         }
         unlock = acquireLock(root);
@@ -745,8 +885,8 @@ function createCudaPack(options) {
         setState('active');
         return;
       }
-      // Whatever the app folder holds of the pack is unverified until activation has run: take it away first.
-      unlinkAppFiles();
+      // Not active (CUDA stays off) until the locked run has verified the files; any cleanup happens there, under the
+      // installation lock, never here.
       schedule(fs.existsSync(packDir) ? 0 : startDelayMs);
     },
     // Manual "retry" from the device card.

@@ -171,10 +171,16 @@ async function runCudaPackTests() {
       // Removing the old folder (what the updater does) must not touch the pack.
       fs.rmSync(path.join(root, 'app-a1'), { recursive: true, force: true });
       assert.ok(fs.existsSync(path.join(userData, '_cuda', PACK_VERSION, ...PACK_WHISPER_FILES[0].split('/'))));
-      // Next start with everything linked is active at once.
+      // Dropping another hard link of the files (the old folder) changes their ctime: the next start hashes them again
+      // before CUDA counts as active (not at once), without any download, and records the new identity.
       const again = createCudaPack(options(userData, app2, server.origin));
       again.start();
-      assert.strictEqual(again.isActive(), true);
+      assert.strictEqual(again.isActive(), false, 'changed file identity: rehash before active');
+      await wait(() => again.isActive());
+      assert.strictEqual(server.requests.length, before, 'rehashing in place needs no request');
+      const instant = createCudaPack(options(userData, app2, server.origin));
+      instant.start();
+      assert.strictEqual(instant.isActive(), true, 'unchanged since the last hash: active at once');
 
       // Damaged linked file (size changed) -> not trusted: verified/re-fetched instead of loaded.
       fs.rmSync(path.join(userData, '_cuda', PACK_VERSION, ...PACK_WHISPER_FILES[0].split('/')));
@@ -395,7 +401,6 @@ async function runCudaPackTests() {
       const next = createCudaPack(options(userData, app1, server.origin, { appVersion: '1.0.1', linkSync: exdev }));
       next.start();
       assert.strictEqual(next.isActive(), false, 'a corrupted file is never trusted');
-      assert.ok(!fs.existsSync(victim), 'and is taken away at start');
       await wait(() => next.isActive());
       assert.strictEqual(
         fs.readFileSync(victim, 'utf8'),
@@ -425,7 +430,10 @@ async function runCudaPackTests() {
       fs.writeFileSync(path.join(app, ...PACK_LLAMA_PACKAGES[0].split('/'), 'package.json'), 'old');
       const pack = createCudaPack(options(userData, app, server.origin, { hasNvidia: () => false }));
       pack.start();
-      assert.ok(!fs.existsSync(path.join(app, 'whisper-cpp', 'ggml-cuda.dll')), 'unverified leftovers are removed');
+      // Startup itself touches nothing (cleanup belongs under the installation lock); CUDA is simply not active.
+      assert.ok(fs.existsSync(path.join(app, 'whisper-cpp', 'ggml-cuda.dll')), 'start() does not delete');
+      assert.strictEqual(pack.isActive(), false);
+      await wait(() => !fs.existsSync(path.join(app, 'whisper-cpp', 'ggml-cuda.dll')));
       assert.ok(!fs.existsSync(path.join(app, ...PACK_LLAMA_PACKAGES[0].split('/'), 'package.json')));
       assert.strictEqual(pack.isActive(), false);
       server.close();
@@ -460,10 +468,122 @@ async function runCudaPackTests() {
       assert.strictEqual(acquireLock(lockRoot), null, 'we hold it now');
       release();
       assert.ok(!fs.existsSync(path.join(lockRoot, '.lock')));
-      fs.writeFileSync(path.join(lockRoot, '.lock'), '{half written');
-      const again = acquireLock(lockRoot);
-      assert.ok(again, 'unreadable lock is taken over');
-      again();
+      server.close();
+    }
+
+    // (P1) Lock rules: a live owner never expires; a reused PID, a dead owner and an old unreadable file do;
+    // reclaiming never unlinks a replacement lock.
+    {
+      const lockRoot = path.join(root, 'locks');
+      const lockFile = path.join(lockRoot, '.lock');
+      fs.mkdirSync(lockRoot, { recursive: true });
+      const write = (content) =>
+        fs.writeFileSync(lockFile, typeof content === 'string' ? content : JSON.stringify(content));
+      const age = (ms) => {
+        const time = new Date(Date.now() - ms);
+        fs.utimesSync(lockFile, time, time);
+      };
+      const live = { isAlive: () => true, startOf: () => 'S1' };
+      write({ pid: 4242, token: 'a', start: 'S1', startedAt: 1 });
+      age(24 * 60 * 60 * 1000);
+      assert.strictEqual(acquireLock(lockRoot, live), null, 'a confirmed-live owner never expires, however old');
+      assert.strictEqual(
+        acquireLock(lockRoot, { isAlive: () => true, startOf: () => null }),
+        null,
+        'start unknown: live'
+      );
+      const reused = acquireLock(lockRoot, { isAlive: () => true, startOf: (pid) => (pid === 4242 ? 'OTHER' : 'S1') });
+      assert.ok(reused, 'same PID, other start time: the PID was reused');
+      reused();
+      write({ pid: 4242, token: 'a', start: 'S1', startedAt: 1 });
+      const dead = acquireLock(lockRoot, { isAlive: (pid) => pid !== 4242, startOf: () => 'S2' });
+      assert.ok(dead, 'dead owner');
+      dead();
+      // Half-written lock: held during the initialization grace, reclaimable afterwards.
+      write('{"pid":');
+      assert.strictEqual(acquireLock(lockRoot, live), null, 'being written: grace period');
+      age(60 * 1000);
+      const stale = acquireLock(lockRoot, live);
+      assert.ok(stale, 'unreadable for longer than the grace period');
+      stale();
+      // A replacement lock that appears while reclaiming is left alone (and the contender gives up).
+      write({ pid: 4242, token: 'old', start: 'S1', startedAt: 1 });
+      const replacement = JSON.stringify({ pid: process.pid, token: 'fresh', start: 'S1', startedAt: Date.now() });
+      const result = acquireLock(lockRoot, {
+        isAlive: (pid) => pid !== 4242,
+        startOf: () => 'S1',
+        onReclaim: () => fs.writeFileSync(lockFile, replacement),
+      });
+      assert.strictEqual(result, null, 'the replacement holds the lock');
+      assert.strictEqual(fs.readFileSync(lockFile, 'utf8'), replacement, 'replacement lock not unlinked');
+      assert.ok(!fs.existsSync(`${lockFile}.takeover`), 'takeover marker released');
+      // Two reclaimers: the one holding the takeover marker wins, the other backs off.
+      fs.writeFileSync(lockFile, JSON.stringify({ pid: 4242, token: 'old', start: 'S1', startedAt: 1 }));
+      let nested = 'unset';
+      const winner = acquireLock(lockRoot, {
+        isAlive: (pid) => pid !== 4242,
+        startOf: () => 'S1',
+        onReclaim: () => {
+          nested = acquireLock(lockRoot, { isAlive: (pid) => pid !== 4242, startOf: () => 'S1', pid: process.pid + 1 });
+        },
+      });
+      assert.ok(winner, 'marker holder reclaims');
+      assert.strictEqual(nested, null, 'a second reclaimer backs off');
+      winner();
+      assert.ok(!fs.existsSync(lockFile) && !fs.existsSync(`${lockFile}.takeover`));
+    }
+
+    // (P1) Two instances on the SAME app folder: the second one must not delete files the first is activating.
+    {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-same-app');
+      const app = makeApp('app-same');
+      const first = createCudaPack(options(userData, app, server.origin, { appVersion: '1.0.0' }));
+      first.start();
+      await wait(() => first.isActive());
+      const requests = server.requests.length;
+      // A new app version has to activate (hash) again; start both instances on the same folder at once.
+      const a = createCudaPack(options(userData, app, server.origin, { appVersion: '2.0.0', startDelayMs: 0 }));
+      const b = createCudaPack(options(userData, app, server.origin, { appVersion: '2.0.0', startDelayMs: 0 }));
+      const seen = new Set();
+      a.onStatus((status) => seen.add(`a:${status.state}`));
+      b.onStatus((status) => seen.add(`b:${status.state}`));
+      a.start();
+      b.start();
+      assert.ok(fs.existsSync(path.join(app, ...PACK_WHISPER_FILES[0].split('/'))), 'start() deleted nothing');
+      await wait(() => a.isActive() && b.isActive(), 15000);
+      expectLinked(app);
+      assert.ok(
+        ![...seen].some((entry) => entry.endsWith(':failed')),
+        `no failure on a shared app folder: ${[...seen]}`
+      );
+      assert.strictEqual(server.requests.length, requests, 'no download');
+      server.close();
+    }
+
+    // (P1) Same app version, same inode, same length, restored mtime: only ctime shows it. Never trusted.
+    {
+      const server = await startServer(serveAsset(payload));
+      const userData = path.join(root, 'ud-ctime');
+      const app = makeApp('app-ctime');
+      const pack = createCudaPack(options(userData, app, server.origin));
+      pack.start();
+      await wait(() => pack.isActive());
+      const victim = path.join(app, ...PACK_WHISPER_FILES[1].split('/'));
+      const before = fs.statSync(victim, { bigint: true });
+      fs.writeFileSync(victim, Buffer.alloc(Number(before.size), 0x5a));
+      fs.utimesSync(victim, before.atime, before.mtime);
+      const after = fs.statSync(victim, { bigint: true });
+      assert.strictEqual(after.ino, before.ino, 'same inode');
+      assert.strictEqual(after.size, before.size, 'same length');
+      assert.notStrictEqual(after.ctimeNs, before.ctimeNs, 'ctime moved');
+      const next = createCudaPack(options(userData, app, server.origin));
+      next.start();
+      assert.strictEqual(next.isActive(), false, 'ctime changed: not trusted from metadata');
+      await wait(() => next.getStatus().state === 'failed');
+      assert.strictEqual(next.getStatus().reason, 'bytes');
+      assert.strictEqual(next.isActive(), false);
+      expectUnlinked(app);
       server.close();
     }
 
