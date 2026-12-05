@@ -258,20 +258,21 @@ function _speechSummary() {
   return value || '-';
 }
 
-function _deviceSummary() {
-  const d = I18N[currentUiLang] || I18N.ko;
+// The device this PC will really use, resolved once: the inspector row and the stage chip both read it.
+// { kind: 'cpu' | 'cuda' | 'vulkan', name } - a GPU name only when that GPU is usable (CUDA pack ready or Vulkan).
+function resolveDevice() {
   const value = document.getElementById('deviceSelect')?.value || 'auto';
-  if (value === 'cpu') return 'CPU';
-  if (value.startsWith('cuda:'))
-    return _selectedText('deviceSelect')
-      .replace(/^GPU \d+: /, '')
-      .replace(/^NVIDIA GeForce /, 'NVIDIA ');
-  const name = (typeof _gpuStatusData !== 'undefined' && _gpuStatusData ? _gpuStatusData.name : '').replace(
-    /^NVIDIA GeForce /,
-    'NVIDIA '
-  );
-  if (value === 'cuda') return name || 'GPU';
-  return name || d.deviceAutoShort || 'Auto';
+  const gpu = typeof _gpuStatusData !== 'undefined' ? _gpuStatusData : null;
+  const shortName = (name) => String(name || '').replace(/^NVIDIA GeForce /, 'NVIDIA ');
+  if (value === 'cpu' || !gpu || gpu.backend === 'cpu') return { kind: 'cpu', name: 'CPU' };
+  if (value.startsWith('cuda:')) {
+    return { kind: gpu.backend, name: shortName(_selectedText('deviceSelect').replace(/^GPU \d+: /, '')) };
+  }
+  return { kind: gpu.backend, name: shortName(gpu.name) || 'GPU' };
+}
+
+function _deviceSummary() {
+  return resolveDevice().name;
 }
 
 function _translationSummary() {
@@ -292,6 +293,7 @@ function updateInspectorSummary() {
   set('engineValueSpeech', _speechSummary());
   set('engineValueTranslation', _translationSummary());
   set('engineValueDevice', _deviceSummary());
+  renderStageChips();
   const method = document.getElementById('translationSelect')?.value || 'none';
   const off = document.getElementById('translationOffRow');
   if (off) off.style.display = method === 'none' ? '' : 'none';
@@ -404,6 +406,7 @@ function updateRunKv() {
   );
 }
 
+// Every file the job wrote: the translations first, then the transcript (which keeps or gets a .<lang> name).
 function _outputEntries(file) {
   if (!file) return [];
   const seen = new Set();
@@ -414,12 +417,22 @@ function _outputEntries(file) {
       out.push(p);
     }
   };
-  if (file.translationInput && file.translationInput !== file.path && /\.srt$/i.test(file.translationInput))
-    add(file.translationInput);
   Object.values(file.outputs || {}).forEach(add);
   (file.outputPaths || []).forEach(add);
+  if (file.translationInput && file.translationInput !== file.path && /\.srt$/i.test(file.translationInput))
+    add(file.translationInput);
   if (!out.length && file.outputPath) add(file.outputPath);
   return out;
+}
+
+function _outputLabel(file, filePath) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const names = d.langNames || {};
+  const hit = Object.entries(file.outputs || {}).find(([, p]) => p === filePath);
+  if (hit) return `${names[hit[0]] || hit[0]} ${d.outLabelSubtitles || ''}`.trim();
+  const suffix = /\.([a-z]{2})\.srt$/i.exec(filePath);
+  const lang = suffix && names[suffix[1].toLowerCase()];
+  return lang ? `${d.outLabelOriginal} · ${lang}` : d.outLabelOriginal || '';
 }
 
 function renderRunOutputs(file) {
@@ -431,16 +444,43 @@ function renderRunOutputs(file) {
     ...entries.map((p) => {
       const li = document.createElement('li');
       li.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-file-text"/></svg>';
+      const text = document.createElement('span');
+      text.className = 'out-text';
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = p.split(/[\\/]/).pop();
       name.title = p;
-      li.appendChild(name);
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = _outputLabel(file, p);
+      text.append(name, sub);
+      li.appendChild(text);
       return li;
     })
   );
   empty.hidden = entries.length > 0;
   folderBtn.disabled = entries.length === 0;
+}
+
+// "0:11 · English → Korean": the length is the end of the last subtitle line (the app has no media probe in the UI).
+function updateRunMeta(file) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const names = d.langNames || {};
+  const duration = document.getElementById('runDuration');
+  const pair = document.getElementById('runPair');
+  if (!duration || !pair) return;
+  const cues = file?.live?.final ? file.live.cues : [];
+  const end = cues.length ? cues[cues.length - 1].end : 0;
+  duration.textContent = end ? `${Math.floor(end / 60)}:${String(Math.ceil(end) % 60).padStart(2, '0')}` : '';
+  const info = file?.runInfo || {};
+  let from = info.spoken || '';
+  const detected = /\.([a-z]{2})\.srt$/i.exec(file?.translationInput || '');
+  if (detected && names[detected[1].toLowerCase()] && (!from || from === d.langAutoShort))
+    from = names[detected[1].toLowerCase()];
+  if (isSrtFile(file?.path || '')) from = '';
+  const targets =
+    info.method && info.method !== 'none' ? (info.targets || []).map((c) => names[c] || c).join(', ') : '';
+  pair.textContent = from && targets ? `${from} → ${targets}` : from || targets;
 }
 
 function renderRunView() {
@@ -477,6 +517,7 @@ function renderRunView() {
     }
   }
   updateRunKv();
+  updateRunMeta(file);
   renderRunOutputs(file);
   updatePipeline();
   scheduleLiveDocRender(true);
@@ -493,6 +534,7 @@ function onQueueChanged() {
     if (file && !(file.status === 'processing' || file.status === 'translating')) renderRunView();
     else if (file) {
       renderRunOutputs(file);
+      updateRunMeta(file);
       updatePipeline();
     }
   }
@@ -807,16 +849,16 @@ function renderStageChips() {
   set('chipLanguages', typeof d.chipLanguages === 'function' ? d.chipLanguages(languages) : String(languages));
   set('chipLocal', d.chipLocal);
   const pack = typeof _cudaPackStatus !== 'undefined' ? _cudaPackStatus : null;
-  const gpu = typeof _gpuStatusData !== 'undefined' ? _gpuStatusData : null;
+  const device = resolveDevice();
   let text = d.chipGpuCpu;
   let tone = 'cpu';
-  if (pack?.enabled && pack.state === 'downloading') {
+  if (pack?.enabled && pack.state === 'downloading' && device.kind === 'cpu') {
     text = d.chipGpuDownloading(Math.round(pack.percent || 0));
     tone = 'busy';
-  } else if (gpu?.backend === 'cuda') {
+  } else if (device.kind === 'cuda') {
     text = d.chipGpuCuda;
     tone = 'ok';
-  } else if (gpu?.backend === 'vulkan') {
+  } else if (device.kind === 'vulkan') {
     text = d.chipGpuVulkan;
     tone = 'ok';
   }

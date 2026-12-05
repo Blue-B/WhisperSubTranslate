@@ -224,7 +224,7 @@ function _cueRow(cue, index, live, translating) {
     tr.className = 'cue-tr';
     tr.textContent = cue.tr;
     body.appendChild(tr);
-  } else if (translating && index <= live.trIndex) {
+  } else if (translating) {
     const pending = document.createElement('div');
     pending.className = 'cue-tr is-pending sk-shimmer';
     body.appendChild(pending);

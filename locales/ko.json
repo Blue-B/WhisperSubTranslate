@@ -252,8 +252,8 @@
   "stepTranslate": "번역",
   "stepDone": "완료",
   "allDoneNoTr": "모든 파일 처리 완료!",
-  "allDoneWithTr": "모든 파일(추출+번역) 처리 완료! 창을 닫아도 됩니다.",
-  "allDoneSrtOnly": "모든 번역 완료!",
+  "allDoneWithTr": "자막이 모두 준비됐어요",
+  "allDoneSrtOnly": "모든 번역이 끝났어요",
   "allStopped": "처리가 중지됐습니다.",
   "apiKeyMissingFallback": "API 키가 없어 “번역 안함”으로 전환했어요.",
   "allFailed": "모든 작업 실패 — 위 로그에서 원인을 확인하세요",
@@ -516,5 +516,8 @@
   "pipeWrite": "자막 쓰기",
   "pipeTranslate": "번역",
   "wispyDoneLine": "끝났어요! 자막이 준비됐어요.",
-  "emptyHistoryHelp": "파일을 처리하면 여기에 기록이 쌓여요."
+  "emptyHistoryHelp": "파일을 처리하면 여기에 기록이 쌓여요.",
+  "langHelpShort": "자동 감지는 파일마다 언어를 판별해요",
+  "outLabelOriginal": "원문",
+  "outLabelSubtitles": "자막"
 }

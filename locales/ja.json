@@ -252,8 +252,8 @@
   "stepTranslate": "翻訳",
   "stepDone": "完了",
   "allDoneNoTr": "すべて完了！",
-  "allDoneWithTr": "すべて完了（抽出＋翻訳）！ウィンドウを閉じても大丈夫です。",
-  "allDoneSrtOnly": "すべての翻訳が完了！",
+  "allDoneWithTr": "字幕の準備ができました",
+  "allDoneSrtOnly": "すべての翻訳が完了しました",
   "allStopped": "処理が中止されました。",
   "apiKeyMissingFallback": "APIキーがないため「翻訳なし」に切り替えました。",
   "allFailed": "すべて失敗 — 上のログで原因を確認してください",
@@ -516,5 +516,8 @@
   "pipeWrite": "字幕作成",
   "pipeTranslate": "翻訳",
   "wispyDoneLine": "完了しました。字幕の準備ができました。",
-  "emptyHistoryHelp": "処理したファイルがここに表示されます。"
+  "emptyHistoryHelp": "処理したファイルがここに表示されます。",
+  "langHelpShort": "自動検出はファイルごとに判別します",
+  "outLabelOriginal": "原文",
+  "outLabelSubtitles": "字幕"
 }

@@ -252,8 +252,8 @@
   "stepTranslate": "Tłumaczenie",
   "stepDone": "Gotowe",
   "allDoneNoTr": "Wszystkie pliki zakończone!",
-  "allDoneWithTr": "Wszystkie pliki (ekstrakcja+tłumaczenie) zakończone! Możesz zamknąć okno.",
-  "allDoneSrtOnly": "Wszystkie tłumaczenia zakończone!",
+  "allDoneWithTr": "Napisy są gotowe",
+  "allDoneSrtOnly": "Wszystkie tłumaczenia gotowe",
   "allStopped": "Przetwarzanie zatrzymane.",
   "apiKeyMissingFallback": "Brak klucza API — przełączono na „Bez tłumaczenia”.",
   "allFailed": "Wszystko nie powiodło się — sprawdź log powyżej",
@@ -516,5 +516,8 @@
   "pipeWrite": "Pisanie napisów",
   "pipeTranslate": "Tłumaczenie",
   "wispyDoneLine": "Gotowe. Napisy są gotowe.",
-  "emptyHistoryHelp": "Przetworzone pliki pojawią się tutaj."
+  "emptyHistoryHelp": "Przetworzone pliki pojawią się tutaj.",
+  "langHelpShort": "Auto wykrywa język w każdym pliku",
+  "outLabelOriginal": "Oryginał",
+  "outLabelSubtitles": "napisy"
 }

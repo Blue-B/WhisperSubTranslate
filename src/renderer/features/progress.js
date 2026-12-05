@@ -15,9 +15,11 @@ function updateProgress(progress, text) {
     progressFill.style.width = _downloadPhase.percent + '%';
     if (progressPercent) progressPercent.textContent = `${Math.round(_downloadPhase.percent)}%`;
     progressText.textContent = _downloadPhase.text;
+    progressText.classList.add('is-download');
     if (progressTitle) progressTitle.textContent = (I18N[currentUiLang] || I18N.ko).btnDownloading || 'Downloading…';
     return;
   }
+  progressText.classList.remove('is-download');
   progressFill.style.width = lastProgress + '%';
   const current = fileQueue[currentProcessingIndex];
   if (current && (current.status === 'processing' || current.status === 'translating')) {

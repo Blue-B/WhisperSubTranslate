@@ -252,8 +252,8 @@
   "stepTranslate": "翻译",
   "stepDone": "完成",
   "allDoneNoTr": "全部完成！",
-  "allDoneWithTr": "全部完成（提取+翻译）！可以关闭窗口。",
-  "allDoneSrtOnly": "所有翻译完成！",
+  "allDoneWithTr": "字幕已准备好",
+  "allDoneSrtOnly": "所有翻译已完成",
   "allStopped": "处理已停止。",
   "apiKeyMissingFallback": "缺少API密钥，已切换为“不翻译”。",
   "allFailed": "全部失败 — 请查看上方日志了解原因",
@@ -516,5 +516,8 @@
   "pipeWrite": "写字幕",
   "pipeTranslate": "翻译",
   "wispyDoneLine": "完成了，字幕已准备好。",
-  "emptyHistoryHelp": "处理过的文件会显示在这里。"
+  "emptyHistoryHelp": "处理过的文件会显示在这里。",
+  "langHelpShort": "自动检测会逐个文件判断语言",
+  "outLabelOriginal": "原文",
+  "outLabelSubtitles": "字幕"
 }

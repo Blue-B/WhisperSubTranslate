@@ -2870,12 +2870,12 @@ textarea:focus-visible {
 
 /* ---- Stage (empty state) ---- */
 .page-head .wispy {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / span 2;
   margin: -14px 0 -10px;
 }
 .page-head .wispy + .queue-actions {
-  grid-column: 3;
+  grid-column: 2;
 }
 #composeView:has(.dropzone.is-empty) .page-head {
   display: none;
@@ -3120,7 +3120,7 @@ textarea:focus-visible {
 
 /* ---- Processing header card ---- */
 #progressView {
-  padding: 16px 0 0 16px;
+  padding: 16px 16px 0 16px;
   gap: 12px;
 }
 .run-head {
@@ -3355,4 +3355,74 @@ textarea:focus-visible {
   .cue.is-current .cue-text::after {
     animation: none !important;
   }
+}
+
+/* ---- Review fixes (v7.1) ---- */
+.logo-sb {
+  width: 32px;
+  height: 32px;
+}
+.run-meta {
+  min-height: 20px;
+  gap: 0;
+}
+.run-meta .mono:not(:empty)::after {
+  content: '·';
+  margin: 0 8px;
+}
+#progressText:not(.is-download) {
+  display: none;
+}
+.toast-notification {
+  right: auto;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 48px));
+  animation: toast-in 0.2s var(--ease);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+.cue-tr.is-pending {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  height: 12px;
+  width: 58%;
+  margin-top: 8px;
+}
+.out-list li {
+  padding: 6px 0;
+}
+.out-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.out-text .name {
+  font-weight: 500;
+}
+.out-text .sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.out-folder-btn {
+  margin-top: 14px;
+}
+.activity {
+  margin: 0 0 16px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.activity > summary {
+  padding: 0 16px;
+}
+.log-content {
+  padding: 8px 16px 12px;
 }

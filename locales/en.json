@@ -252,8 +252,8 @@
   "stepTranslate": "Translate",
   "stepDone": "Done",
   "allDoneNoTr": "All files completed!",
-  "allDoneWithTr": "All files (extract+translate) completed! You may close the window.",
-  "allDoneSrtOnly": "All translations completed!",
+  "allDoneWithTr": "Your subtitles are ready",
+  "allDoneSrtOnly": "All translations are done",
   "allStopped": "Processing stopped.",
   "apiKeyMissingFallback": "API key missing — switched to “No translation”.",
   "allFailed": "All tasks failed — see the log above for the cause",
@@ -516,5 +516,8 @@
   "pipeWrite": "Write subtitles",
   "pipeTranslate": "Translate",
   "wispyDoneLine": "All done. Your subtitles are ready.",
-  "emptyHistoryHelp": "Processed files will show up here."
+  "emptyHistoryHelp": "Processed files will show up here.",
+  "langHelpShort": "Auto-detect works out each file",
+  "outLabelOriginal": "Original",
+  "outLabelSubtitles": "subtitles"
 }
