@@ -419,13 +419,32 @@ function _updateModelCardProgress(cardId, percent, stage, redraw = false) {
 }
 
 const _lastModelProgress = new Map();
+// The running catalogue downloads by card id, so a job that needs one of these models waits for it instead of asking
+// again or starting a second download.
+const _catalogDownloads = new Map();
+
+// The download of this catalogue entry that is running now (a promise of downloadCatalogModel's result), or null.
+// eslint-disable-next-line no-unused-vars -- a classic renderer global, used by processing.js
+function catalogDownloadInFlight(m) {
+  return (m && _catalogDownloads.get(m.id)) || null;
+}
 
 // Download one catalogue entry (no prompt). Used by the Models page after its confirmation, by the first-run
 // sheet and by the missing-model sheet. Resolves { success, cancelled?, error? }.
 async function downloadCatalogModel(m) {
-  const D = I18N[currentUiLang] || I18N.ko;
   const cardIds = m.syncEngine ? ['whisper-large-v2-sync', 'whisper-large-v2-sync-lite'] : [m.id];
   if (cardIds.some((cid) => _downloadingModels.has(cid))) return { success: false, error: 'already downloading' };
+  const download = _runCatalogDownload(m, cardIds);
+  cardIds.forEach((cid) => _catalogDownloads.set(cid, download));
+  try {
+    return await download;
+  } finally {
+    cardIds.forEach((cid) => _catalogDownloads.delete(cid));
+  }
+}
+
+async function _runCatalogDownload(m, cardIds) {
+  const D = I18N[currentUiLang] || I18N.ko;
   cardIds.forEach((cid) => _downloadingModels.add(cid));
   if (typeof renderDownloadStatus === 'function') renderDownloadStatus();
   try {

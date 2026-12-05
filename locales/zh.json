@@ -474,6 +474,7 @@
   "setModelFolderHelp": "已下载模型的保存位置。自行下载的模型也放在这里。",
   "setOpenFolder": "打开文件夹",
   "setManageModels": "管理模型",
+  "setEngineSetupHint": "要使用在线翻译，请在上方选择引擎，如有需要再填写 API 密钥。",
   "chipExperimental": "实验性",
   "chipRecommended": "推荐",
   "diagnosticsCopyShort": "复制",

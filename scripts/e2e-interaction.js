@@ -144,12 +144,32 @@ async function run() {
   }));
   if (online.pick !== 'online' || online.downloads.includes('translation') || !online.row)
     fail(`Online translator pick wrong: ${JSON.stringify(online)}`);
-  // Downloads that fail (offline): Back cancels them and returns to the picks; "Skip for now" finishes the setup.
+  // Back while the setup still checks the disk: no download starts after it (sheets.js runModel).
   await w.evaluate(() => {
     _wiz.hw.nvidia = false; // no acceleration pack download in this test
     window.__downloadCatalogModel = downloadCatalogModel;
-    downloadCatalogModel = async () => ({ success: false, error: 'getaddrinfo ENOTFOUND huggingface.co' });
+    window.__isCatalogInstalled = _isCatalogInstalled;
+    window.__downloadCalls = 0;
+    downloadCatalogModel = async () => {
+      window.__downloadCalls += 1;
+      return { success: false, error: 'getaddrinfo ENOTFOUND huggingface.co' };
+    };
+    _isCatalogInstalled = () => new Promise((resolve) => (window.__finishDiskCheck = () => resolve(false)));
   });
+  await w.locator('#wizNext').click();
+  await w.waitForFunction(() => typeof window.__finishDiskCheck === 'function');
+  await w.locator('#wizBack').click();
+  await w.waitForSelector('#wizPicks .wiz-row[data-item="speech"]');
+  const raced = await w.evaluate(async () => {
+    window.__finishDiskCheck();
+    _isCatalogInstalled = window.__isCatalogInstalled;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return { calls: window.__downloadCalls, wizard: (await window.electronAPI.loadApiKeys()).keys.firstRunWizard };
+  });
+  if (raced.calls !== 0) fail(`A download started after Back: ${JSON.stringify(raced)}`);
+  // Back keeps the setup unfinished, so a restart shows it again even when a model is already on disk.
+  if (raced.wizard?.step !== 'pick') fail(`Back did not keep the setup unfinished: ${JSON.stringify(raced)}`);
+  // Downloads that fail (offline): Back cancels them and returns to the picks; "Skip for now" finishes the setup.
   await w.locator('#wizNext').click();
   await w.waitForSelector('#wizProgress .wiz-row[data-item="speech"][data-state="failed"]');
   const failedStep = await w.evaluate(() => ({
@@ -164,10 +184,34 @@ async function run() {
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
   await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-1.8b"]').click();
+  // The translation model fails while the speech model is still downloading (held open by the test).
+  await w.evaluate(() => {
+    downloadCatalogModel = (m) => {
+      if (m.category === 'translation')
+        return Promise.resolve({ success: false, error: 'getaddrinfo ENOTFOUND huggingface.co' });
+      _downloadingModels.add(m.id);
+      renderDownloadStatus();
+      const download = new Promise((resolve) => (window.__finishSpeech = resolve)).finally(() => {
+        _downloadingModels.delete(m.id);
+        _catalogDownloads.delete(m.id);
+        renderDownloadStatus();
+      });
+      _catalogDownloads.set(m.id, download);
+      return download;
+    };
+  });
   await w.locator('#wizNext').click();
   await w.waitForSelector('#wizProgress .wiz-row[data-item="translation"][data-state="failed"]');
   await w.locator('#wizProgress .wiz-row[data-item="translation"] .wiz-skip').click();
   await w.waitForSelector('#sheetLayer', { state: 'hidden' });
+  // "Skip for now" gives up only that row: the speech download goes on and stays in the sidebar status.
+  const stillDownloading = await w.evaluate(() => ({
+    downloading: _downloadingModels.has('whisper-base'),
+    sidebar: [...document.querySelectorAll('#downloadStatusList .sb-status-row')].map((row) => row.textContent),
+    statusShown: !document.getElementById('sbStatus').hidden,
+  }));
+  if (!stillDownloading.downloading || stillDownloading.sidebar.length !== 1 || !stillDownloading.statusShown)
+    fail(`Skip for now stopped the other download or hid it: ${JSON.stringify(stillDownloading)}`);
   const skipped = await w.evaluate(async () => {
     downloadCatalogModel = window.__downloadCatalogModel;
     const keys = (await window.electronAPI.loadApiKeys()).keys;
@@ -180,6 +224,38 @@ async function run() {
   });
   if (skipped.translation !== 'local' || skipped.saved !== 'local' || skipped.local !== 'mt3-1.8b' || skipped.wizard)
     fail(`Skip for now did not keep the picks: ${JSON.stringify(skipped)}`);
+  // A job that needs the model still downloading waits for that download with its progress: no question, no second
+  // download. Its end (here: cancelled) ends the job like its own download would.
+  const waited = await w.evaluate(async () => {
+    const ask = askModelDownload;
+    let asked = 0;
+    askModelDownload = async () => {
+      asked += 1;
+      return false;
+    };
+    const translation = document.getElementById('translationSelect');
+    translation.value = 'none';
+    document.getElementById('modelSelect').value = 'base';
+    _lastModelProgress.set('whisper-base', { percent: 42 });
+    window.__E2E_HOOK__.setFileQueue([{ path: 'C:/fake/waiting.mp4', name: 'waiting.mp4', size: 1000, type: 'video' }]);
+    isProcessing = true;
+    const job = continueProcessing();
+    const until = async (check) => {
+      for (let i = 0; i < 50 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+      return check();
+    };
+    const showing = await until(() => fileQueue[0].dlPercent === 42 && fileQueue[0].status === 'processing');
+    window.__finishSpeech({ success: false, cancelled: true });
+    await job;
+    const result = { asked, showing, status: fileQueue[0].status, downloading: _downloadingModels.size };
+    askModelDownload = ask;
+    translation.value = 'local';
+    window.__E2E_HOOK__.setFileQueue([]);
+    window.__E2E_HOOK__.updateUIMode();
+    return result;
+  });
+  if (waited.asked !== 0 || !waited.showing || waited.status !== 'stopped' || waited.downloading !== 0)
+    fail(`A job did not wait for the running download: ${JSON.stringify(waited)}`);
   await w
     .waitForFunction(async () => (await window.electronAPI.loadApiKeys()).keys.firstRunDone === true, null, {
       timeout: 10000,
@@ -197,7 +273,7 @@ async function run() {
   if (wizardSaved?.step !== 'download' || wizardSaved.speech !== 'whisper-base')
     fail('Wizard resume state was not saved');
   ok(
-    'First run: four-step setup, language preselected, not dismissable, every model selectable with fit text, online translator pick, Back from failed downloads, Skip for now keeps the picks, resume state saved'
+    'First run: four-step setup, language preselected, not dismissable, every model selectable with fit text, online translator pick, Back during the disk check starts nothing and keeps the setup unfinished, Back from failed downloads, Skip for now keeps the picks and the other download, a job waits for that download, resume state saved'
   );
 
   // The language switch next to Settings changes the interface language.

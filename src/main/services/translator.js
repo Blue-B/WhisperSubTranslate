@@ -171,7 +171,10 @@ function isOfficialOpenAI(baseUrl) {
 // The first-run setup remembers which models it is downloading, so a restart returns to that step.
 function sanitizeFirstRunWizard(value) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(v) ? v : '');
-  if (!value || typeof value !== 'object' || value.step !== 'download') return null;
+  if (!value || typeof value !== 'object') return null;
+  // Back from the downloads: the setup is unfinished and starts again from the beginning.
+  if (value.step === 'pick') return { step: 'pick' };
+  if (value.step !== 'download') return null;
   const speech = id(value.speech);
   const translation = id(value.translation);
   return speech && translation ? { step: 'download', speech, translation } : null;

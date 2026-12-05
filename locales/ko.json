@@ -474,6 +474,7 @@
   "setModelFolderHelp": "내려받은 모델이 저장되는 폴더예요. 직접 받은 모델도 여기에 넣으면 돼요.",
   "setOpenFolder": "폴더 열기",
   "setManageModels": "모델 관리",
+  "setEngineSetupHint": "온라인 번역기를 쓰려면 위에서 엔진을 고르고, 필요하면 API 키를 넣어 주세요.",
   "chipExperimental": "실험 기능",
   "chipRecommended": "권장",
   "diagnosticsCopyShort": "복사",

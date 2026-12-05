@@ -474,6 +474,7 @@
   "setModelFolderHelp": "Where downloaded models are kept. Models you download yourself go here too.",
   "setOpenFolder": "Open folder",
   "setManageModels": "Manage models",
+  "setEngineSetupHint": "To use an online translator, pick an engine above and enter its API key if it needs one.",
   "chipExperimental": "Experimental",
   "chipRecommended": "Recommended",
   "diagnosticsCopyShort": "Copy",

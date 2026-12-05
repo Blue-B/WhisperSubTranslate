@@ -194,7 +194,10 @@ async function continueProcessing() {
       const fitEpoch = _processingEpoch;
       const status = await window.electronAPI.localModelStatus(localId).catch(() => null);
       if (fitEpoch !== _processingEpoch) return;
-      const missing = status && !status.installed;
+      // A model that is already downloading (the setup or the Models page) is not asked about again: the translation
+      // waits for that download and shows its progress.
+      const missing =
+        status && !status.installed && !catalogDownloadInFlight(MODEL_CATALOG.find((m) => m.hyId === localId));
       const warning = missing ? await localModelFitWarning(localId) : '';
       if (fitEpoch !== _processingEpoch) return;
       if (missing) {
@@ -347,10 +350,12 @@ async function continueProcessing() {
       Object.assign(availableModels, (await window.electronAPI.checkModelStatus()) || {});
     } catch (_e) {}
   }
-  if (!availableModels[availabilityKey]) {
-    const entry = MODEL_CATALOG.find(
-      (m) => m.whisperKey === model || (m.syncEngine && availabilityKey === 'large-v2-sync')
-    );
+  const speechEntry = MODEL_CATALOG.find(
+    (m) => m.whisperKey === model || (m.syncEngine && availabilityKey === 'large-v2-sync')
+  );
+  // A model that is already downloading is not asked about again; the job waits for that download below.
+  if (!availableModels[availabilityKey] && !catalogDownloadInFlight(speechEntry)) {
+    const entry = speechEntry;
     const label =
       (entry && ((I18N[currentUiLang].modelNames || {})[entry.id] || entry.name)) ||
       document.getElementById('modelSelect')?.selectedOptions?.[0]?.textContent?.trim() ||
@@ -387,23 +392,29 @@ async function continueProcessing() {
     // 모델 다운로드가 필요한 경우 먼저 다운로드
     // 싱크 엔진(large-v2-sync / large-v2-sync-lite)은 GGML 다운로드 대상이 아니다. 엔진+모델은
     // 추출 시점에 main process가 자동으로 받고 진행률을 로그에 표시하므로 여기서 선다운로드하지 않는다.
-    if (model !== 'large-v2-sync' && model !== 'large-v2-sync-lite' && !availableModels[model]) {
-      const dlEntry = MODEL_CATALOG.find((m) => m.whisperKey === model);
+    // A download of this model that is already running (the setup or the Models page) is waited for, with its
+    // progress, instead of starting a second one; the Sync engine waits for it too.
+    const inFlight = !availableModels[availabilityKey] ? catalogDownloadInFlight(speechEntry) : null;
+    if (inFlight || (model !== 'large-v2-sync' && model !== 'large-v2-sync-lite' && !availableModels[model])) {
+      const dlEntry = speechEntry;
       const dlSize = dlEntry?.size || '';
       const dlD = I18N[currentUiLang];
       addOutput(`${dlD.downloadingModel}: ${model}${dlSize ? ` (${dlSize})` : ''}\n`);
-      setDownloadPhase(file, 0, dlD.dlSpeechModel(0, dlSize));
+      setDownloadPhase(file, startPercent, dlD.dlSpeechModel(startPercent, dlSize));
       const stopListening = window.electronAPI.onWhisperModelProgress?.(({ modelName, percent, stage }) => {
-        if (modelName !== model) return;
+        if (modelName !== availabilityKey) return;
         setDownloadPhase(
           file,
           percent,
           (stage && dlD.downloadStage[stage]) || dlD.dlSpeechModel(Math.round(percent), dlSize)
         );
       });
+      const startPercent = Math.round((inFlight && _lastModelProgress.get(dlEntry.id)?.percent) || 0);
       let dlResult;
       try {
-        dlResult = await window.electronAPI.downloadModel(model);
+        dlResult = inFlight
+          ? await inFlight.then((r) => (r.cancelled ? { success: false, error: 'cancelled' } : r))
+          : await window.electronAPI.downloadModel(model);
       } finally {
         if (typeof stopListening === 'function') stopListening();
         clearDownloadPhase(file);
@@ -443,7 +454,7 @@ async function continueProcessing() {
         setTimeout(() => continueProcessing(), 100);
         return;
       }
-      availableModels[model] = true;
+      availableModels[availabilityKey] = true;
       updateModelSelect();
     }
 

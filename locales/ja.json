@@ -474,6 +474,7 @@
   "setModelFolderHelp": "ダウンロードしたモデルの保存先です。手動で入手したモデルもここに置きます。",
   "setOpenFolder": "フォルダーを開く",
   "setManageModels": "モデルを管理",
+  "setEngineSetupHint": "オンライン翻訳を使うには、上でエンジンを選び、必要ならAPIキーを入力してください。",
   "chipExperimental": "実験的",
   "chipRecommended": "おすすめ",
   "diagnosticsCopyShort": "コピー",

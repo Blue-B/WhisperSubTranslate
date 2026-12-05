@@ -474,6 +474,7 @@
   "setModelFolderHelp": "Tu zapisywane są pobrane modele. Własne pliki modeli też umieść tutaj.",
   "setOpenFolder": "Otwórz folder",
   "setManageModels": "Zarządzaj modelami",
+  "setEngineSetupHint": "Aby korzystać z tłumacza online, wybierz silnik powyżej i w razie potrzeby wpisz jego klucz API.",
   "chipExperimental": "Eksperymentalne",
   "chipRecommended": "Zalecany",
   "diagnosticsCopyShort": "Kopiuj",

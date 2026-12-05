@@ -525,7 +525,9 @@ async function _runWizardDownloads(run) {
   const runModel = async (item) => {
     for (;;) {
       if (!alive()) return;
-      if (await _isCatalogInstalled(item.model)) {
+      const installed = await _isCatalogInstalled(item.model);
+      if (!alive()) return; // Back was pressed while the disk was checked
+      if (installed) {
         item.done = true;
         item.running = false;
         return;
@@ -552,7 +554,8 @@ async function _runWizardDownloads(run) {
 }
 
 // Back from the downloads: stop this setup's model downloads, then return to the picks. Nothing is kept as
-// half-chosen: a restart starts the setup from the beginning again.
+// half-chosen, but the setup is still unfinished: a restart starts it from the beginning again, even when a model
+// finished before Back (which would no longer count as a fresh install).
 async function _wizardBackFromDownloads() {
   const items = _wiz.items || [];
   _wiz.run += 1; // the running download loop stops at its next check
@@ -572,9 +575,9 @@ async function _wizardBackFromDownloads() {
   for (let waited = 0; waited < 10000 && ids.some((id) => _downloadingModels.has(id)); waited += 100)
     await new Promise((resolve) => setTimeout(resolve, 100));
   try {
-    await window.electronAPI.saveApiKeys({ firstRunWizard: null });
+    await window.electronAPI.saveApiKeys({ firstRunWizard: { step: 'pick' } });
   } catch (_e) {
-    /* the next start shows the setup from the beginning either way */
+    /* the setup stays open; only a restart could miss it */
   }
   document.getElementById('wizBack').disabled = false;
   if (_wiz) _wizardPcStep();
@@ -704,11 +707,14 @@ async function _finishWizard() {
   } catch (_e) {
     /* shown again next start */
   }
+  const online = _wiz.picks.translation === WIZ_ONLINE;
   clearInterval(_wiz.timer);
   _wiz.run = -1;
   _closeSheet(true);
   _wiz = null;
   if (typeof renderModels === 'function') renderModels();
+  // No translation model was downloaded: the next step is choosing an online engine.
+  if (online && typeof showEngineSetupHint === 'function') showEngineSetupHint();
 }
 
 // Closes the setup without answering it (test hook only: users cannot skip it).
@@ -779,9 +785,10 @@ async function maybeShowFirstRun() {
     return;
   }
   if (keys.firstRunDone) return;
-  // A setup that was closed while downloading returns to the downloads; otherwise only a fresh install sees it.
+  // A setup that was closed while downloading returns to the downloads, one left at the picks (after Back) starts
+  // again; otherwise only a fresh install sees it.
   if (!keys.firstRunWizard && !(await isFreshInstall(keys))) return;
-  await showFirstRunWizard(keys.firstRunWizard);
+  await showFirstRunWizard(keys.firstRunWizard?.step === 'download' ? keys.firstRunWizard : null);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

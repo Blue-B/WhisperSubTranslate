@@ -1321,6 +1321,21 @@ function initSaveOriginal() {
   syncSaveOriginalControls();
 }
 
+// After a setup with the online-translator pick: Settings > Translation with a line asking for an engine (and a key).
+// The line goes away once an engine is chosen.
+function showEngineSetupHint() {
+  const hint = document.getElementById('engineSetupHint');
+  const select = document.getElementById('translationSelect');
+  if (!hint || !select) return;
+  hint.hidden = false;
+  select.addEventListener('change', function hideOnEngine() {
+    if (select.value === 'none') return;
+    hint.hidden = true;
+    select.removeEventListener('change', hideOnEngine);
+  });
+  showSettingsView('translation');
+}
+
 function getOutputOptions() {
   return {
     directory: localStorage.getItem('outputDirectory') || '',
