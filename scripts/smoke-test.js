@@ -4880,6 +4880,7 @@ async function run() {
   await require('./test-settings-runtime')();
   require('./test-live-doc')();
   require('./test-recommend')();
+  require('./test-gpu-info')();
   await runRetryOn429Case();
   await runThrottleSerialization();
   runCacheKeyConsistency();

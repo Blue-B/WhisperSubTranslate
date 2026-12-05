@@ -592,5 +592,9 @@
   "wizReadyTitle": "준비가 끝났어요",
   "wizReadySub": "이제 영상을 끌어다 놓으면 자막을 만들어 드려요.",
   "wizStartBtn": "시작하기",
-  "sbLangTitle": "화면 언어"
+  "sbLangTitle": "화면 언어",
+  "wizPackSkipBtn": "지금은 GPU 가속 없이 시작",
+  "wizBlocked": "필요한 것을 모두 받아야 시작할 수 있어요.",
+  "wizRetryAll": "실패한 것 다시 받기",
+  "deviceVulkan": "Vulkan (AMD · Intel · NVIDIA 공용)"
 }

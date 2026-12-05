@@ -592,5 +592,9 @@
   "wizReadyTitle": "Wszystko gotowe",
   "wizReadySub": "Przeciągnij wideo do aplikacji, a utworzy napisy.",
   "wizStartBtn": "Zaczynamy",
-  "sbLangTitle": "Język"
+  "sbLangTitle": "Język",
+  "wizPackSkipBtn": "Na razie zacznij bez przyspieszenia GPU",
+  "wizBlocked": "Aby zacząć, trzeba pobrać wszystko.",
+  "wizRetryAll": "Ponów nieudane pobrania",
+  "deviceVulkan": "Vulkan (AMD, Intel lub NVIDIA)"
 }

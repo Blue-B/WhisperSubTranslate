@@ -592,5 +592,9 @@
   "wizReadyTitle": "準備ができました",
   "wizReadySub": "動画をドロップすると、字幕を作ります。",
   "wizStartBtn": "はじめる",
-  "sbLangTitle": "表示言語"
+  "sbLangTitle": "表示言語",
+  "wizPackSkipBtn": "いまは高速化なしで始める",
+  "wizBlocked": "必要なものをすべて取得すると始められます。",
+  "wizRetryAll": "失敗したものを再取得",
+  "deviceVulkan": "Vulkan（AMD・Intel・NVIDIA 共通）"
 }

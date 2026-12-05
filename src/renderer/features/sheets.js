@@ -185,7 +185,7 @@ async function _isCatalogInstalled(m) {
 function _wizardItems() {
   const d = I18N[currentUiLang] || I18N.ko;
   const items = [];
-  if (_wiz.hw.nvidia && _cudaPackStatus?.enabled && !['inactive', 'missing'].includes(_cudaPackStatus.state)) {
+  if (_wiz.hw.nvidia && _cudaPackStatus?.enabled && _cudaPackStatus.state !== 'inactive') {
     items.push({
       key: 'pack',
       name: d.wizPackName,
@@ -380,11 +380,11 @@ async function _wizardChooseStep(part) {
   );
 }
 
-// ---- Step 3: downloads, one after another ----
+// ---- Step 3: downloads, all at once ----
 function _itemFraction(item) {
   if (item.key === 'pack') {
     const st = _cudaPackStatus?.state;
-    if (_wiz.packSkipped || st === 'active') return 1;
+    if (_wiz.packSkipped || st === 'active' || st === 'inactive') return 1;
     if (st === 'downloading') return Math.min(0.95, (_cudaPackStatus.percent || 0) / 100);
     if (['extracting', 'verifying', 'activating'].includes(st)) return 0.97;
     return 0;
@@ -397,7 +397,7 @@ function _itemState(item) {
   if (item.key === 'pack') {
     const st = _cudaPackStatus?.state;
     if (_wiz.packSkipped) return 'skipped';
-    if (st === 'active') return 'done';
+    if (st === 'active' || st === 'inactive') return 'done';
     if (PACK_BUSY_STATES.includes(st)) return 'busy';
     if (['failed', 'disk-space'].includes(st)) return 'failed';
     return 'waiting';
@@ -405,6 +405,12 @@ function _itemState(item) {
   if (item.done) return 'done';
   if (item.failed) return 'failed';
   return item.running ? 'busy' : 'waiting';
+}
+
+// The plain reason a part could not be downloaded.
+function _itemFailReason(item, d) {
+  if (item.key === 'pack') return d.packFailReason(_cudaPackStatus?.reason || 'failed');
+  return item.error ? getLocalizedError(item.error) : '';
 }
 
 function _updateWizardProgress() {
@@ -429,7 +435,7 @@ function _updateWizardProgress() {
         : state === 'skipped'
           ? d.wizSkipped
           : state === 'failed'
-            ? d.wizFailed
+            ? `${d.wizFailed} ${_itemFailReason(item, d)}`.trim()
             : state === 'busy'
               ? d.wizItemPct(percent)
               : d.wizWaiting;
@@ -437,6 +443,8 @@ function _updateWizardProgress() {
     const skip = row.querySelector('.wiz-skip');
     if (skip) skip.hidden = state !== 'failed';
   }
+  const anyFailed = _wiz.items.some((item) => _itemState(item) === 'failed');
+  document.getElementById('wizNote').textContent = anyFailed ? d.wizBlocked : '';
   const fraction = totalGb ? doneGb / totalGb : 1;
   const percent = Math.round(fraction * 100);
   document.getElementById('wizTotalFill').style.width = `${percent}%`;
@@ -448,43 +456,45 @@ function _updateWizardProgress() {
   document.getElementById('wizTotalText').textContent = d.wizTotalLeft(percent, minutes);
 }
 
+// All parts download at once (the pack by the main process, each model here). A failed part stays on this step with
+// its reason and "Try again"; the setup only reaches "ready" when every part is installed (the pack may be skipped).
 async function _runWizardDownloads(run) {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  for (const item of _wiz.items) {
-    if (run !== _wiz.run) return;
-    if (item.key === 'pack') {
-      // The pack is installed by the main process; models start once it has finished, failed or been skipped.
-      while (run === _wiz.run && !_wiz.packSkipped && PACK_BUSY_STATES.includes(_cudaPackStatus?.state))
-        await wait(400);
-      continue;
-    }
+  const alive = () => run === _wiz?.run;
+  if (_wiz.items.some((item) => item.key === 'pack')) {
+    // Start the pack now instead of after its start-up delay.
+    window.electronAPI
+      .retryCudaPack?.()
+      .then((status) => status && applyCudaPackStatus(status))
+      .catch(() => {});
+  }
+  const runModel = async (item) => {
     for (;;) {
-      if (run !== _wiz.run) return;
+      if (!alive()) return;
       if (await _isCatalogInstalled(item.model)) {
         item.done = true;
         item.running = false;
-        break;
+        return;
       }
       item.failed = false;
+      item.error = '';
       item.running = true;
       const result = await downloadCatalogModel(item.model);
       item.running = false;
       if (result.success) {
         item.done = true;
-        break;
+        return;
       }
       item.failed = true;
+      item.error = result.error || '';
       await new Promise((resolve) => {
         item.retry = resolve;
       });
     }
-  }
-  // The setup finishes once the pack is installed, skipped, or not in a state that can still change on its own:
-  // a running or failed pack waits (a failure needs "Try again" or "Skip").
-  while (run === _wiz.run && _wiz.items[0].key === 'pack' && ['busy', 'failed'].includes(_itemState(_wiz.items[0]))) {
-    await wait(400);
-  }
-  if (run === _wiz.run) _wizardReadyStep();
+  };
+  await Promise.all(_wiz.items.filter((item) => item.key !== 'pack').map(runModel));
+  while (alive() && !_wiz.items.every((item) => ['done', 'skipped'].includes(_itemState(item)))) await wait(400);
+  if (alive()) _wizardReadyStep();
 }
 
 async function _wizardDownloadStep() {
@@ -527,7 +537,7 @@ async function _wizardDownloadStep() {
     const actions = _el('span', 'wiz-row-actions');
     actions.appendChild(retry);
     if (item.key === 'pack') {
-      const skip = _el('button', 'link-btn wiz-skip', d.wizSkip);
+      const skip = _el('button', 'link-btn wiz-skip', d.wizPackSkipBtn);
       skip.type = 'button';
       skip.hidden = true;
       skip.addEventListener('click', () => {

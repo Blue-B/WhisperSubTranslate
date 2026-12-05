@@ -751,9 +751,15 @@ function renderSidebarLists() {
 // ---------------------------------------------------------------------------------------------------------------
 function _gpuSidebarState(status) {
   const d = I18N[currentUiLang] || I18N.ko;
-  if (!status?.enabled || ['inactive', 'missing'].includes(status.state)) return null;
+  if (!status?.enabled || status.state === 'inactive') return null;
+  const fallback = _gpuStatusData?.backend === 'vulkan' ? 'vulkan' : 'cpu';
   const base = { label: d.gpuSbLabel, dot: 'busy', progress: null, note: d.gpuSbUntilReady, retry: false };
   switch (status.state) {
+    case 'missing':
+      // Not started yet: only worth showing on a PC that has an NVIDIA card to accelerate.
+      return _gpuStatusData?.nvidia
+        ? { ...base, label: d.chipAccelPreparing(fallback), progress: 'indeterminate', note: '' }
+        : null;
     case 'active':
       return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbReady}`, dot: 'ok', note: '' };
     case 'downloading':
@@ -774,17 +780,17 @@ function _gpuSidebarState(status) {
     case 'disk-space':
       return {
         ...base,
-        label: `${d.gpuSbLabel} · ${d.gpuSbNoSpace(status.needGB)}`,
+        label: d.chipNoAccel(fallback),
         dot: 'bad',
-        note: status.reason === 'app-drive' ? d.gpuSbNoSpaceAppDrive : d.gpuSbUntilReady,
+        note: `${d.gpuSbNoSpace(status.needGB)}. ${status.reason === 'app-drive' ? d.gpuSbNoSpaceAppDrive : d.packFailReason('disk')}`,
         retry: status.reason !== 'readonly',
       };
     case 'failed':
       return {
         ...base,
-        label: `${d.gpuSbLabel} · ${status.reason === 'readonly' ? d.gpuSbReadonly : d.gpuSbFailed}`,
+        label: d.chipNoAccel(fallback),
         dot: 'bad',
-        note: status.reason === 'readonly' ? d.gpuSbReadonlyNote : d.gpuSbUntilReady,
+        note: status.reason === 'readonly' ? d.gpuSbReadonlyNote : d.packFailReason(status.reason),
         retry: status.reason !== 'readonly',
       };
     default:
@@ -954,8 +960,21 @@ function renderStageChips() {
   const device = resolveDevice();
   let text = d.chipGpuCpu;
   let tone = 'cpu';
-  if (pack?.enabled && pack.state === 'downloading' && document.getElementById('deviceSelect')?.value !== 'cpu') {
+  const nvidiaWaiting =
+    pack?.enabled &&
+    _gpuStatusData?.nvidia &&
+    !['active', 'inactive'].includes(pack.state) &&
+    document.getElementById('deviceSelect')?.value !== 'cpu';
+  const fallback = _gpuStatusData?.backend === 'vulkan' ? 'vulkan' : 'cpu';
+  if (nvidiaWaiting && pack.state === 'downloading') {
     text = d.chipGpuDownloading(Math.round(pack.percent || 0));
+    tone = 'busy';
+  } else if (nvidiaWaiting && ['failed', 'disk-space'].includes(pack.state)) {
+    // Say exactly what is true: no NVIDIA acceleration, and what the app runs on instead.
+    text = d.chipNoAccel(fallback);
+    tone = 'cpu';
+  } else if (nvidiaWaiting) {
+    text = d.chipAccelPreparing(fallback);
     tone = 'busy';
   } else if (device.kind === 'cuda') {
     text = d.chipGpuCuda;

@@ -5,6 +5,7 @@
 const DEVICE_OPTIONS_I18N = (lang) => ({
   auto: I18N[lang].deviceAuto,
   cuda: I18N[lang].deviceCuda,
+  vulkan: I18N[lang].deviceVulkan,
   cpu: I18N[lang].deviceCpu,
 });
 const TR_METHOD_I18N = (lang) => ({
@@ -65,7 +66,9 @@ function renderCudaPackStatus(lang = currentUiLang) {
   document.getElementById('cudaPackText').textContent =
     status.state === 'active'
       ? l.modelsPackInstalled
-      : l.cudaPackStatus(status.state, status.percent, status.needGB, status.reason);
+      : status.state === 'failed' && ['network', 'not-found'].includes(status.reason)
+        ? `${l.chipNoAccel(_gpuStatusData?.backend === 'vulkan' ? 'vulkan' : 'cpu')}. ${l.packFailReason(status.reason)}`
+        : l.cudaPackStatus(status.state, status.percent, status.needGB, status.reason);
   const retry = document.getElementById('cudaPackRetryBtn');
   retry.textContent = l.cudaPackRetry;
   retry.style.display = ['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly' ? '' : 'none';
@@ -104,7 +107,12 @@ function getDeviceStatusMarkup(lang) {
   }
   // 특정 GPU를 골랐으면 첫 번째 GPU 대신 그 GPU 이름을 보여준다.
   const picked = document.getElementById('deviceSelect')?.selectedOptions[0];
-  const name = picked?.value.startsWith('cuda:') ? picked.text.replace(/^GPU \d+: /, '') : _gpuStatusData.name;
+  // Several NVIDIA cards: name them all when none is picked, so the user sees what "auto" can use.
+  const name = picked?.value.startsWith('cuda:')
+    ? picked.text.replace(/^GPU \d+: /, '')
+    : _gpuStatusData.gpus?.length > 1
+      ? _gpuStatusData.gpus.join(' / ')
+      : _gpuStatusData.name;
   return l.gpuDetectedHtml ? l.gpuDetectedHtml(name, _gpuStatusData.backend) : l.deviceStatusHtml;
 }
 
@@ -161,7 +169,7 @@ function rebuildDeviceSelectOptions(lang) {
   if (!sel) return;
   const original = sel.value;
   const map = DEVICE_OPTIONS_I18N(lang);
-  ['auto', 'cuda', 'cpu'].forEach((v) => {
+  ['auto', 'cuda', 'vulkan', 'cpu'].forEach((v) => {
     const o = sel.querySelector(`option[value="${v}"]`);
     if (o) o.textContent = map[v];
   });
@@ -225,6 +233,9 @@ async function checkGpuCompatibility() {
     computeCap: info.computeCap,
     // CUDA는 가속 팩이 설치되기 전에는 쓰지 않는다(그동안 Vulkan/CPU).
     backend: info.cudaCompatible && info.cudaReady ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
+    nvidia: !!info.available,
+    gpus: info.gpus || [],
+    vulkanAvailable: !!info.vulkanAvailable,
     legacyNvidia: !!(info.available && !info.cudaCompatible),
     syncCpuOnly: !!info.syncCpuOnly,
     syncUnsupported: info.syncUnsupported || [],
@@ -237,7 +248,16 @@ async function checkGpuCompatibility() {
 
   // GPU가 2개 이상이면 특정 GPU 하나만 쓰는 선택지를 추가한다.
   const sel = document.getElementById('deviceSelect');
-  if (!sel || !info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
+  if (!sel) return;
+  // Vulkan can be picked by itself (AMD, Intel or NVIDIA through the Vulkan driver), next to Auto, CUDA and CPU.
+  if (info.vulkanAvailable && !sel.querySelector('option[value="vulkan"]')) {
+    sel.add(
+      new Option(I18N[currentUiLang].deviceVulkan || 'Vulkan', 'vulkan'),
+      sel.querySelector('option[value="cpu"]')
+    );
+    syncLocalDevice();
+  }
+  if (!info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
   const cpuOption = sel.querySelector('option[value="cpu"]');
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
   syncLocalDevice();

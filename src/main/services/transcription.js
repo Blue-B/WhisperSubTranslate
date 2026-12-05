@@ -692,6 +692,32 @@ function windowsSystemBinary(name) {
   return fs.existsSync(candidate) ? candidate : name;
 }
 
+// nvidia-smi --query-gpu=name,compute_cap --format=csv,noheader -> what the app knows about the NVIDIA cards, in
+// nvidia-smi (PCI bus) order. Only NVIDIA cards are listed: AMD and Intel GPUs are reached through Vulkan.
+function parseNvidiaSmiGpus(raw) {
+  const lines = String(raw || '')
+    .trim()
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return { available: false };
+  const parts = lines[0].split(',').map((s) => s.trim());
+  const computeCaps = lines.map((line) => parseFloat(line.split(',')[1]) || 0);
+  const computeCap = parseFloat(parts[1]) || 0;
+  // Any card that is Blackwell (Compute 12.x) makes the sync engine CPU-only unless one card is picked explicitly.
+  const syncUnsupported = computeCaps.map((cap) => cap >= SYNC_UNSUPPORTED_COMPUTE);
+  return {
+    available: true,
+    name: parts[0] || 'Unknown GPU',
+    computeCap,
+    cudaCompatible: computeCap >= CUDA12_MIN_COMPUTE,
+    gpus: lines.map((line) => line.split(',')[0].trim()),
+    computeCaps,
+    syncUnsupported,
+    syncCpuOnly: syncUnsupported.some(Boolean),
+  };
+}
+
 function getGpuInfo() {
   if (_gpuInfoCache !== null) return _gpuInfoCache;
   try {
@@ -705,30 +731,12 @@ function getGpuInfo() {
         stdio: ['ignore', 'pipe', 'ignore'],
       }
     ).trim();
-    if (!raw) {
-      _gpuInfoCache = { available: false };
-      return _gpuInfoCache;
+    _gpuInfoCache = parseNvidiaSmiGpus(raw);
+    if (_gpuInfoCache.available) {
+      console.log(
+        `[GPU Info] ${_gpuInfoCache.name}, Compute Capability: ${_gpuInfoCache.computeCap}, CUDA 12 compatible: ${_gpuInfoCache.cudaCompatible}, GPUs: ${_gpuInfoCache.gpus.length}`
+      );
     }
-    const lines = raw.split('\n');
-    const parts = lines[0].split(',').map((s) => s.trim());
-    const gpuName = parts[0] || 'Unknown GPU';
-    const computeCap = parseFloat(parts[1]) || 0;
-    _gpuInfoCache = {
-      available: true,
-      name: gpuName,
-      computeCap,
-      cudaCompatible: computeCap >= CUDA12_MIN_COMPUTE,
-      // nvidia-smi 순서(PCI 버스 순) 그대로. 멀티 GPU에서 특정 GPU 지정 옵션에 쓴다.
-      gpus: lines.map((line) => line.split(',')[0].trim()),
-      computeCaps: lines.map((line) => parseFloat(line.split(',')[1]) || 0),
-    };
-    // GPU마다 싱크 엔진을 못 쓰는지('cuda:N' 선택). 그 밖의 선택은 CUDA가 고르는 GPU(기본 순서는 빠른 것부터)를
-    // nvidia-smi 순서로 알 수 없으므로 하나라도 있으면 CPU로 돈다(syncCpuOnly).
-    _gpuInfoCache.syncUnsupported = _gpuInfoCache.computeCaps.map((cap) => cap >= SYNC_UNSUPPORTED_COMPUTE);
-    _gpuInfoCache.syncCpuOnly = _gpuInfoCache.syncUnsupported.some(Boolean);
-    console.log(
-      `[GPU Info] ${gpuName}, Compute Capability: ${computeCap}, CUDA 12 compatible: ${computeCap >= CUDA12_MIN_COMPUTE}`
-    );
   } catch {
     try {
       // 상세 쿼리 실패 시 nvidia-smi -L로 GPU 존재만 확인
@@ -4009,6 +4017,7 @@ module.exports = {
   forceMemoryCleanup,
   getGgmlModelsDir,
   getModelsStorage,
+  parseNvidiaSmiGpus,
   getDetectedLanguage: () => detectedLanguage,
   getGpuStatus,
   hasNvidiaGpu,

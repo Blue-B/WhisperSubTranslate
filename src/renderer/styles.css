@@ -2223,7 +2223,7 @@ textarea:focus-visible {
   margin-left: 6px;
   vertical-align: middle;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--text-2);
 }
 .provider-panel {
   display: flex;
@@ -4530,4 +4530,35 @@ button.wiz-row:hover {
 .wiz-body:empty {
   min-height: 0;
   margin-top: 0;
+}
+
+/* A failed part: a small outline alert in the coral text colour in front of its reason, never a filled disc. */
+.wiz-row[data-state='failed'] .wiz-row-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.wiz-row[data-state='failed'] .wiz-row-status::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  background: var(--accent-text);
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
+}
+
+/* Failure lights are an outline alert in the coral text colour, never a filled red disc (sidebar, first-run). */
+.status-dot.bad {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--accent-text);
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
+}
+.hw-line .status-dot.bad {
+  width: 14px;
+  height: 14px;
 }

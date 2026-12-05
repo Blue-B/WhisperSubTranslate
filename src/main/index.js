@@ -47,6 +47,10 @@ const appUpdater = require('./services/app-updater');
 const cudaPack = require('./services/cuda-pack');
 const C = require('../shared/ipc-channels');
 
+// Work that pauses the NVIDIA pack installation: it runs CUDA in this process. Model downloads only use the network
+// and run alongside the pack (the first-run setup downloads all three at once).
+const PACK_JOB_CHANNELS = new Set([C.EXTRACT_SUBTITLES, C.TRANSLATE_SUBTITLE]);
+
 // Work that pauses the background update download until the app is idle again.
 const JOB_CHANNELS = new Set([
   C.EXTRACT_SUBTITLES,
@@ -56,6 +60,19 @@ const JOB_CHANNELS = new Set([
   C.DOWNLOAD_SPEAKER_DIARIZATION,
   C.LOCAL_MODEL_DOWNLOAD,
 ]);
+
+// Development only: WST_CUDA_PACK_ORIGIN=http://127.0.0.1:<port> serves the pack from a local mock server
+// (see docs/CUDA-PACK-DEV.md). Only a loopback http address is accepted; anything else is ignored.
+function devPackOrigin() {
+  const raw = process.env.WST_CUDA_PACK_ORIGIN || '';
+  try {
+    const url = new URL(raw);
+    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    return url.protocol === 'http:' && loopback ? url.origin : '';
+  } catch (_error) {
+    return '';
+  }
+}
 
 // The NVIDIA CUDA pack (not in the Windows zip) is only managed by packaged Windows builds.
 let cudaPackManager = null;
@@ -67,6 +84,7 @@ function cudaPackInstance() {
       resourcesDir: process.resourcesPath,
       userDataDir: app.getPath('userData'),
       hasNvidia: () => transcription.hasNvidiaGpu(),
+      testOrigin: devPackOrigin(),
     });
     cudaPackManager.onStatus((status) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(C.CUDA_PACK_STATUS, status);
@@ -81,6 +99,7 @@ const trustedIpcMain = {
     ipcMain.handle(channel, (event, ...args) => {
       if (!isTrustedIpcSender(event, mainWindow)) throw new Error(`Blocked IPC from untrusted sender: ${channel}`);
       if (!JOB_CHANNELS.has(channel)) return handler(event, ...args);
+      if (!PACK_JOB_CHANNELS.has(channel)) return appUpdater.runJob(() => handler(event, ...args));
       return appUpdater.runJob(() => cudaPackInstance().runJob(() => handler(event, ...args)));
     }),
 };

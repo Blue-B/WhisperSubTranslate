@@ -592,5 +592,9 @@
   "wizReadyTitle": "You're all set",
   "wizReadySub": "Drop a video onto the app and it will write the subtitles.",
   "wizStartBtn": "Get started",
-  "sbLangTitle": "Language"
+  "sbLangTitle": "Language",
+  "wizPackSkipBtn": "Start without GPU acceleration for now",
+  "wizBlocked": "Everything must be downloaded before you can start.",
+  "wizRetryAll": "Retry failed downloads",
+  "deviceVulkan": "Vulkan (AMD, Intel or NVIDIA)"
 }

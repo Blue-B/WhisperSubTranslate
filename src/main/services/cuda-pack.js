@@ -96,6 +96,28 @@ async function verifyTree(dir, manifest, signal = null, ignoredNames = []) {
 
 // Deletes a tree without ever following a link: a symlink/junction is unlinked itself, never entered.
 // (Node's own recursive fs.rm follows junctions on Windows.)
+// Why a download failed, in the words the interface shows: 'network' (could not reach the download address),
+// 'not-found' (the address answered but has no pack for this version), otherwise 'failed'.
+const NETWORK_CODES = new Set([
+  'ENOTFOUND',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'ECONNABORTED',
+  'ERR_NETWORK',
+]);
+function classifyDownloadError(error) {
+  const status = error?.response?.status;
+  if ([403, 404, 410].includes(status)) return 'not-found';
+  if (NETWORK_CODES.has(error?.code) || (error?.request && !error?.response)) return 'network';
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|EAI_AGAIN|Network Error|socket hang up/i.test(error?.message || ''))
+    return 'network';
+  return 'failed';
+}
+
 function removeTree(target) {
   const stat = fs.lstatSync(target, { throwIfNoEntry: false });
   if (!stat) return;
@@ -623,7 +645,7 @@ function createCudaPack(options) {
         if (error.reason) reportFailure(error);
         else {
           warn('install failed, continuing on Vulkan/CPU (retried at the next start):', error.message);
-          setState('failed');
+          setState('failed', { reason: classifyDownloadError(error) });
         }
       }
       return;
@@ -823,6 +845,7 @@ function configure(options) {
 
 module.exports = {
   ASSET_HOSTS,
+  classifyDownloadError,
   acquireLock,
   configure,
   createCudaPack,
