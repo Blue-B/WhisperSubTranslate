@@ -4730,3 +4730,167 @@ button.wiz-row:hover {
 .sheet-report .sheet-foot {
   flex-wrap: wrap;
 }
+
+/* ==========================================================================
+   Empty drop area (v10): a white card with a faint dot grid, a slightly tilted stack of sample subtitle cards and
+   the waving character on top. Drag-over fans the cards out and turns the front card's edge coral.
+   ========================================================================== */
+.dropzone.is-empty {
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-stage);
+  background-color: var(--bg-card);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
+  box-shadow: var(--shadow-card);
+}
+.dropzone.is-empty:hover {
+  background-color: var(--bg-card);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1.3px);
+  border-color: var(--card-border);
+}
+.stage-art {
+  position: relative;
+  width: 440px;
+  max-width: 100%;
+  height: 292px;
+  margin-bottom: 24px;
+}
+.stage-art .wispy-stage {
+  --h: 168px;
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: calc(var(--h) * 1.5);
+  margin-left: calc(var(--h) * -0.75);
+  z-index: 3;
+}
+.sub-stack {
+  position: absolute;
+  inset: 0;
+}
+.sub-card {
+  position: absolute;
+  left: 50%;
+  width: 300px;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(24, 24, 40, 0.05),
+    0 10px 24px rgba(24, 24, 40, 0.08);
+  transition:
+    transform 0.35s var(--ease),
+    border-color 0.25s var(--ease),
+    box-shadow 0.25s var(--ease);
+}
+[data-theme='dark'] .sub-card {
+  background: #24252b;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.sub-tc {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sub-tx {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.sub-3 {
+  top: 188px;
+  margin-left: -138px;
+  transform: rotate(3deg);
+  z-index: 0;
+}
+.sub-2 {
+  top: 140px;
+  margin-left: -156px;
+  transform: rotate(-3deg);
+  z-index: 1;
+}
+.sub-1 {
+  top: 92px;
+  margin-left: -160px;
+  transform: rotate(-5deg);
+  z-index: 2;
+}
+.sub-1::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+#composeView.drag-active .dropzone.is-empty .sub-1 {
+  transform: rotate(-8deg) translate(-14px, -12px);
+  border-color: var(--accent);
+}
+#composeView.drag-active .dropzone.is-empty .sub-2 {
+  transform: rotate(-1deg) translate(8px, 4px);
+}
+#composeView.drag-active .dropzone.is-empty .sub-3 {
+  transform: rotate(6deg) translate(22px, 14px);
+}
+#composeView.drag-active .dropzone.is-empty .wispy-stage {
+  animation: none;
+  transform: translateY(-8px);
+  transition: transform 0.3s var(--ease);
+}
+#composeView.drag-active .dropzone.is-empty .wispy-stage img {
+  opacity: 0;
+}
+#composeView.drag-active .dropzone.is-empty .wispy-stage img[data-pose='listening'] {
+  opacity: 1;
+}
+.stage-chips,
+.stage-shadow {
+  display: none;
+}
+@media (max-height: 780px) {
+  .stage-art {
+    height: 236px;
+    margin-bottom: 12px;
+  }
+  .stage-art .wispy-stage {
+    --h: 132px;
+  }
+  .sub-1 {
+    top: 72px;
+  }
+  .sub-2 {
+    top: 112px;
+  }
+  .sub-3 {
+    top: 152px;
+  }
+  .sub-tx {
+    font-size: 16px;
+  }
+}
+@media (max-width: 1100px) {
+  .stage-art {
+    transform: scale(0.8);
+    transform-origin: top center;
+    margin-bottom: -20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sub-card,
+  .wispy-stage {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -647,7 +647,25 @@ function initLanguageMenu() {
   });
 }
 
+// The sample subtitle cards on the empty stage: one line in the interface language and two in other languages.
+const STAGE_SAMPLES = {
+  ko: ['안녕하세요, 반가워요', 'Nice to meet you', 'はじめまして'],
+  en: ['Nice to meet you', '안녕하세요, 반가워요', 'はじめまして'],
+  ja: ['はじめまして', 'Nice to meet you', '안녕하세요, 반가워요'],
+  zh: ['很高兴认识你', 'Nice to meet you', 'はじめまして'],
+  pl: ['Miło cię poznać', 'Nice to meet you', 'はじめまして'],
+};
+
+function renderStageCards() {
+  const lines = STAGE_SAMPLES[currentUiLang] || STAGE_SAMPLES.en;
+  ['sub-1', 'sub-2', 'sub-3'].forEach((cls, i) => {
+    const text = document.querySelector(`#subStack .${cls} .sub-tx`);
+    if (text) text.textContent = lines[i];
+  });
+}
+
 function onLanguageApplied() {
+  renderStageCards();
   renderLanguageMenu();
   renderStageChips();
   renderSidebarLists();
@@ -889,6 +907,7 @@ function initShell() {
   initNavigation();
   initSettingsChrome();
   initSheets();
+  renderStageCards();
   initLanguageMenu();
   setTimeout(() => window.prefetchModelsData?.(), 1500);
   initInspectorSummary();
@@ -906,7 +925,7 @@ function initShell() {
 // ---------------------------------------------------------------------------------------------------------------
 // Wispy, the mascot: seven transparent poses stacked in one box and cross-faded by [data-pose]
 // ---------------------------------------------------------------------------------------------------------------
-const WISPY_POSES = ['idle', 'listening', 'writing', 'translating', 'done', 'error', 'downloading'];
+const WISPY_POSES = ['idle', 'listening', 'writing', 'translating', 'done', 'error', 'downloading', 'waving'];
 
 function fillWispy(el) {
   if (!el || el.dataset.filled) return;

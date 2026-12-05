@@ -613,7 +613,9 @@ async function run() {
   });
   await w.waitForTimeout(300);
   if (pageErrors.length > stressBefore)
-    fail(`Stress: ${pageErrors.length - stressBefore} page errors from 50 rapid toggles`);
+    fail(
+      `Stress: ${pageErrors.length - stressBefore} page errors from 50 rapid toggles: ${pageErrors[stressBefore].slice(0, 300)}`
+    );
   ok('Stress: 50 rapid translation-method toggles, no recursion/error');
 
   // Audio files are queued and run like videos, in any letter case, next to a video and an SRT.
@@ -855,7 +857,24 @@ async function run() {
         ({ lang, status }) => I18N[lang].cudaPackStatus(status.state, status.percent, status.needGB, status.reason),
         { lang, status }
       );
-      await w.waitForFunction((text) => document.getElementById('cudaPackText').textContent === text, expected);
+      await w
+        .waitForFunction((text) => document.getElementById('cudaPackText').textContent === text, expected, {
+          timeout: 8000,
+        })
+        .catch(async () =>
+          fail(
+            `CUDA pack text mismatch ${lang} ${status.state}: got "${await w.evaluate(() => document.getElementById('cudaPackText').textContent)}" expected "${expected}" direct: ${await w.evaluate(
+              () => {
+                try {
+                  renderCudaPackStatus();
+                  return 'ok';
+                } catch (e) {
+                  return String(e.stack).slice(0, 400);
+                }
+              }
+            )}`
+          )
+        );
       if (!(await w.locator('#cudaPackStatus').isVisible())) fail(`CUDA pack status hidden: ${lang} ${status.state}`);
       // The sidebar is hidden while the settings page is open, so check its state instead of its visibility.
       const sidebar = await w.evaluate(() => ({
@@ -1033,6 +1052,149 @@ async function run() {
       fail(`Storage block empty: ${JSON.stringify(page.storage)}`);
     if (page.shadows) fail('Model rows must not have card shadows');
     ok('Models page: tabs, storage block, featured row and grouped single-row lists on both tabs');
+  }
+
+  // Models page details: the model in use is also in the list, tabs paint from the cache at once, one folder per click.
+  {
+    const details = await w.evaluate(async () => {
+      let opened = 0;
+      const original = window.electronAPI.openModelsFolder;
+      window.electronAPI.openModelsFolder = async () => {
+        opened++;
+        return { success: true };
+      };
+      setView('models');
+      _modelsTab = 'asr';
+      await renderModels();
+      const inList = !!document.querySelector('.model-group .model-inuse-mark');
+      const feature = !!document.querySelector('.model-feature');
+      document.getElementById('modelsTabTranslation').click(); // renderModels paints from the cache before it awaits
+      const instant = !!document.querySelector('#modelsGrid [data-cat="mt"], #modelsGrid .models-note');
+      await renderModels();
+      document.getElementById('openModelsFolderBtn').click();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      window.electronAPI.openModelsFolder = original;
+      _modelsTab = 'asr';
+      await renderModels();
+      const storage = document.getElementById('modelsStorageText').textContent;
+      return {
+        inList,
+        feature,
+        instant,
+        opened,
+        storage,
+        label: document.getElementById('modelsStoreLabel').textContent,
+      };
+    });
+    if (!details.inList || !details.feature)
+      fail(`The model in use must be in the list too: ${JSON.stringify(details)}`);
+    if (!details.instant) fail('The Models tab did not paint from the cache at once');
+    if (details.opened !== 1) fail(`Open folder opened ${details.opened} folders`);
+    if (!/WhisperSubTranslate/.test(details.storage) || !details.label)
+      fail(`Storage wording: ${JSON.stringify(details)}`);
+    await w.evaluate(() => setView('workspace'));
+    ok(
+      'Models page: in-use row in the list, instant tab switch from cache, exactly one folder opened, explicit storage text'
+    );
+  }
+
+  // Settings > Translation: local status under its row, parallel note only for automatic mode, engine card, save feedback.
+  {
+    await w.evaluate(() => showSettingsView('translation'));
+    await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+    await w.selectOption('#translationSelect', 'local');
+    await w.selectOption('#localProcessingSelect', 'sequential');
+    const local = await w.evaluate(() => ({
+      noteHidden: document.getElementById('localProcessingNote').hidden,
+      statusInGroup: !!document.getElementById('localModelGroup').contains(document.getElementById('localModelStatus')),
+      engineRowEmpty: document.getElementById('translationStatus').textContent.trim() === '',
+      cardKind: document.getElementById('engineCard').dataset.kind,
+      cardLine: document.getElementById('engineCardLine').textContent,
+      expectedLocal: I18N[currentUiLang].engineCardLocal,
+    }));
+    if (
+      !local.noteHidden ||
+      !local.statusInGroup ||
+      !local.engineRowEmpty ||
+      local.cardKind !== 'local' ||
+      local.cardLine !== local.expectedLocal
+    )
+      fail(`Local translation settings wrong: ${JSON.stringify(local)}`);
+    await w.selectOption('#localProcessingSelect', 'auto');
+    if (await w.locator('#localProcessingNote').isHidden()) fail('The parallel note must show in automatic mode');
+    await w.selectOption('#localProcessingSelect', 'sequential');
+    await w.selectOption('#translationSelect', 'chatgpt');
+    const online = await w.evaluate(() => ({
+      kind: document.getElementById('engineCard').dataset.kind,
+      title: document.getElementById('engineCardTitle').textContent,
+      note: document.getElementById('engineCardNote').textContent,
+      cloud: !!document.querySelector('#engineCardArt use[href="#i-cloud"]'),
+    }));
+    if (
+      online.kind !== 'online' ||
+      !online.title.includes('OpenAI') ||
+      !online.note.includes('OpenAI') ||
+      !online.cloud
+    )
+      fail(`Online engine card wrong: ${JSON.stringify(online)}`);
+    // Save: disabled until something changes, then feedback after saving.
+    await w.evaluate(() => {
+      _settingsApiDirty = false;
+      refreshSaveButton();
+    });
+    if (await w.locator('#saveSettingsBtn').isEnabled()) fail('Save must be disabled when nothing changed');
+    await w.locator('.provider-tab[data-panel="openai"]').click();
+    await w.locator('#openaiModel').fill('gpt-6.2-sol');
+    await w.waitForFunction(() => !document.getElementById('saveSettingsBtn').disabled);
+    await w.locator('#saveSettingsBtn').click();
+    await w.waitForFunction(() => document.getElementById('saveFeedback').classList.contains('is-visible'));
+    const feedback = await w.evaluate(() => ({
+      text: document.getElementById('saveFeedback').textContent,
+      state: document.getElementById('saveFeedback').dataset.state,
+    }));
+    if (feedback.state !== 'saved' || !feedback.text) fail(`Save feedback wrong: ${JSON.stringify(feedback)}`);
+    await w.selectOption('#translationSelect', 'none');
+    await w.evaluate(() => {
+      _settingsApiDirty = false;
+      hideSettingsView();
+    });
+    ok(
+      'Settings > Translation: local status under its row, parallel note only in automatic mode, engine card, Save disabled and inline feedback'
+    );
+  }
+
+  // Problem report: the sheet shows redacted text, never the user's paths, names or subtitle words.
+  {
+    const report = await w.evaluate(async () => {
+      document.getElementById('output').textContent = [
+        'Processing C:\\Users\\tester\\Videos\\Secret Movie.mp4 failed',
+        '[00:00:01.000 --> 00:00:03.000]   private spoken words here',
+        'ffmpeg exited with code 1',
+      ].join('\n');
+      const file = {
+        path: 'C:\\Users\\tester\\Videos\\Secret Movie.mp4',
+        status: 'error',
+        lastError: 'Audio conversion failed (code: 1) C:\\Users\\tester\\Videos\\Secret Movie.mp4',
+        runInfo: { speech: 'tiny', method: 'none', device: 'cpu' },
+      };
+      window.__E2E_HOOK__.setFileQueue([file]);
+      openReportSheet(file);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return {
+        text: document.getElementById('reportText').textContent,
+        buttons: ['reportCopy', 'reportIssue', 'reportSend', 'reportLogs'].map(
+          (id) => !!document.getElementById(id).textContent.trim()
+        ),
+      };
+    });
+    if (/tester|Secret|private spoken/.test(report.text))
+      fail(`Report leaks personal data: ${report.text.slice(0, 300)}`);
+    if (!report.text.includes('<path>') || !report.text.includes('<text>') || !report.text.includes('App version'))
+      fail(`Report incomplete: ${report.text.slice(0, 300)}`);
+    if (report.buttons.some((b) => !b)) fail('Report sheet buttons are missing');
+    await w.locator('#reportClose').click();
+    await w.evaluate(() => window.__E2E_HOOK__.setFileQueue([]));
+    ok('Problem report: redacted preview, copy / GitHub / send buttons');
   }
 
   // Status style: no filled pills or discs for the header status, queue rows or sidebar files.

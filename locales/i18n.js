@@ -695,7 +695,14 @@ const I18N = {
     engineCardSends: (provider) => `자막 글자가 ${provider}(으)로 전송돼요. 영상과 소리는 보내지 않아요.`,
     chipNoAccel: (backend) => `NVIDIA 가속 없음 · ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
     chipAccelPreparing: (backend) => `NVIDIA 가속 준비 중 · ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
-    packFailReason: (reason) => packReasonOf('ko', reason),
+    packFailReason: (reason) =>
+      ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
+        network: '내려받을 곳에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.',
+        'not-found': '내려받을 곳에서 가속 파일을 찾지 못했어요. 아직 공개되지 않았을 수 있어요.',
+        disk: '디스크 공간이 부족해요.',
+        readonly: '앱 폴더에 쓸 수 없어요.',
+        failed: '설치 중에 문제가 생겼어요.',
+      }),
     wizLowDisk: (free, need) => `디스크 여유 공간이 부족할 수 있어요 (여유 ${free}, 필요 ${need}).`,
     wizTotalLeft: (pct, min) =>
       min == null ? `전체 ${pct}%` : min < 1 ? `전체 ${pct}% · 1분 미만 남음` : `전체 ${pct}% · ${min}분 남음`,
@@ -1441,10 +1448,18 @@ const I18N = {
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     autoRetryingFailed: (n) => `Auto-retrying ${n} failed file(s)...`,
     runBtnCount: (n) => `Start processing ${n} files`,
+    engineCardSends: (provider) => `Subtitle text is sent to ${provider}. The video and audio are not sent.`,
     chipNoAccel: (backend) => `No NVIDIA acceleration · running on ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) =>
       `NVIDIA acceleration getting ready · running on ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
-    packFailReason: (reason) => packReasonOf('en', reason),
+    packFailReason: (reason) =>
+      ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
+        network: "Couldn't connect to the download address. Check your internet connection.",
+        'not-found': 'The download address has no acceleration file for this version yet.',
+        disk: 'Not enough disk space.',
+        readonly: 'The app folder is read-only.',
+        failed: 'Something went wrong during installation.',
+      }),
     wizLowDisk: (free, need) => `Free disk space may run short (${free} free, ${need} needed).`,
     wizTotalLeft: (pct, min) =>
       min == null
@@ -2189,9 +2204,17 @@ const I18N = {
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     autoRetryingFailed: (n) => `失敗した${n}件のファイルを自動再試行します...`,
     runBtnCount: (n) => `${n}件のファイルを処理開始`,
+    engineCardSends: (provider) => `字幕のテキストが ${provider} に送信されます。映像と音声は送信しません。`,
     chipNoAccel: (backend) => `NVIDIA高速化なし · ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
     chipAccelPreparing: (backend) => `NVIDIA高速化を準備中 · ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
-    packFailReason: (reason) => packReasonOf('ja', reason),
+    packFailReason: (reason) =>
+      ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
+        network: 'ダウンロード先に接続できませんでした。インターネット接続を確認してください。',
+        'not-found': 'ダウンロード先に高速化ファイルが見つかりません。まだ公開されていない可能性があります。',
+        disk: 'ディスクの空き容量が足りません。',
+        readonly: 'アプリのフォルダに書き込めません。',
+        failed: 'インストール中に問題が発生しました。',
+      }),
     wizLowDisk: (free, need) => `ディスクの空き容量が足りない可能性があります（空き ${free}、必要 ${need}）。`,
     wizTotalLeft: (pct, min) =>
       min == null ? `全体 ${pct}%` : min < 1 ? `全体 ${pct}% · 残り1分未満` : `全体 ${pct}% · 残り${min}分`,
@@ -2912,9 +2935,17 @@ const I18N = {
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     autoRetryingFailed: (n) => `正在自动重试 ${n} 个失败的文件...`,
     runBtnCount: (n) => `开始处理 ${n} 个文件`,
+    engineCardSends: (provider) => `字幕文字会发送到 ${provider}，视频和音频不会发送。`,
     chipNoAccel: (backend) => `无 NVIDIA 加速 · 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) => `NVIDIA 加速准备中 · 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
-    packFailReason: (reason) => packReasonOf('zh', reason),
+    packFailReason: (reason) =>
+      ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
+        network: '无法连接到下载地址，请检查网络。',
+        'not-found': '下载地址上找不到加速文件，可能尚未发布。',
+        disk: '磁盘空间不足。',
+        readonly: '应用文件夹不可写。',
+        failed: '安装过程中出现问题。',
+      }),
     wizLowDisk: (free, need) => `磁盘剩余空间可能不足（剩余 ${free}，需要 ${need}）。`,
     wizTotalLeft: (pct, min) =>
       min == null
@@ -3669,10 +3700,18 @@ const I18N = {
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     autoRetryingFailed: (n) => `Automatyczne ponawianie ${n} nieudanych plików...`,
     runBtnCount: (n) => `Rozpocznij przetwarzanie ${n} plików`,
+    engineCardSends: (provider) => `Tekst napisów jest wysyłany do ${provider}. Wideo i dźwięk nie są wysyłane.`,
     chipNoAccel: (backend) => `Brak przyspieszenia NVIDIA · działa na ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) =>
       `Przyspieszenie NVIDIA w przygotowaniu · działa na ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
-    packFailReason: (reason) => packReasonOf('pl', reason),
+    packFailReason: (reason) =>
+      ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
+        network: 'Nie można połączyć się z adresem pobierania. Sprawdź połączenie z internetem.',
+        'not-found': 'Pod adresem pobierania nie ma pliku przyspieszenia. Może jeszcze nie został opublikowany.',
+        disk: 'Za mało miejsca na dysku.',
+        readonly: 'Folder aplikacji jest tylko do odczytu.',
+        failed: 'Podczas instalacji wystąpił problem.',
+      }),
     wizLowDisk: (free, need) => `Może zabraknąć miejsca na dysku (wolne ${free}, potrzebne ${need}).`,
     wizTotalLeft: (pct, min) =>
       min == null
