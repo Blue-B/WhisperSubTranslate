@@ -631,14 +631,14 @@ function updateModelRequirements(modelId) {
   // Source: https://github.com/ggerganov/whisper.cpp
   // Tested: large-v3 works on 6GB VRAM GPU
   const requirements = {
-    tiny: { vram: '~1GB', ram: '~1GB', speed: '★★★★★' },
-    base: { vram: '~1GB', ram: '~1GB', speed: '★★★★☆' },
-    small: { vram: '~1GB', ram: '~2GB', speed: '★★★☆☆' },
-    medium: { vram: '~2GB', ram: '~3GB', speed: '★★★☆☆' },
-    'large-v3': { vram: '~4GB', ram: '~5GB', speed: '★★☆☆☆' },
-    'large-v3-turbo': { vram: '~2GB', ram: '~3GB', speed: '★★★★☆' },
-    'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: '★★☆☆☆' },
-    'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: '★★★☆☆' },
+    tiny: { vram: '~1GB', ram: '~1GB', speed: 'extreme' },
+    base: { vram: '~1GB', ram: '~1GB', speed: 'veryFast' },
+    small: { vram: '~1GB', ram: '~2GB', speed: 'fast' },
+    medium: { vram: '~2GB', ram: '~3GB', speed: 'medium' },
+    'large-v3': { vram: '~4GB', ram: '~5GB', speed: 'slow' },
+    'large-v3-turbo': { vram: '~2GB', ram: '~3GB', speed: 'fast' },
+    'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: 'verySlow' },
+    'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: 'slow' },
   };
 
   const req = requirements[modelId];
@@ -647,12 +647,13 @@ function updateModelRequirements(modelId) {
     return;
   }
 
+  const speedLabel = ((I18N[currentUiLang] || I18N.en).modelSpeed || {})[req.speed] || req.speed;
   const texts = {
-    ko: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 속도: ${req.speed}`,
-    en: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Speed: ${req.speed}`,
-    ja: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${req.speed}`,
-    zh: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${req.speed}`,
-    pl: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Prędkość: ${req.speed}`,
+    ko: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 속도: ${speedLabel}`,
+    en: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Speed: ${speedLabel}`,
+    ja: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${speedLabel}`,
+    zh: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${speedLabel}`,
+    pl: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Prędkość: ${speedLabel}`,
   };
 
   const reqText = texts[currentUiLang] || texts.en;

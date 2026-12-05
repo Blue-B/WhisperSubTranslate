@@ -1911,7 +1911,7 @@ textarea:focus-visible {
 }
 .model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px 84px 112px 150px;
+  grid-template-columns: minmax(0, 1fr) 104px 116px 112px 150px;
   gap: 16px;
   align-items: center;
   padding: 12px 16px;
@@ -2991,15 +2991,15 @@ textarea:focus-visible {
 }
 .chip-a {
   top: 34px;
-  left: 4%;
+  left: 8%;
 }
 .chip-b {
   top: 84px;
-  right: 0;
+  right: 5%;
 }
 .chip-c {
   top: 168px;
-  left: -2%;
+  left: 5%;
 }
 .glass-chip[data-tone='ok'] .icon {
   color: var(--success);
@@ -3025,13 +3025,13 @@ textarea:focus-visible {
   opacity: 1;
 }
 #composeView.drag-active .chip-a {
-  transform: translate(-18px, -10px);
+  transform: translate(-12px, -10px);
 }
 #composeView.drag-active .chip-b {
-  transform: translate(18px, -6px);
+  transform: translate(12px, -6px);
 }
 #composeView.drag-active .chip-c {
-  transform: translate(-16px, 10px);
+  transform: translate(-10px, 10px);
 }
 #composeView.drag-active::after {
   display: none;
