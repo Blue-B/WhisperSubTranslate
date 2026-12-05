@@ -31,7 +31,8 @@ function updateProgress(progress, text) {
     selectedRunIndex !== currentProcessingIndex &&
     document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
   if (viewingOther) {
-    if (_downloadPhase === null) working.progress = Math.round(lastProgress);
+    const busy = working.status === 'processing' || working.status === 'translating';
+    if (_downloadPhase === null && busy) working.progress = Math.round(lastProgress);
     if (typeof renderSidebarLists === 'function') renderSidebarLists();
     return;
   }

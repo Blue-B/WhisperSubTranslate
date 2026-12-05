@@ -586,7 +586,13 @@ function renderRunView() {
   document.getElementById('runBackBtn').hidden = running;
   if (!active) {
     // A file that is not being worked on shows its own result, not the running job's progress.
-    const value = file.status === 'completed' ? 100 : Math.round(file.progress || 0);
+    // A failed or stopped file made nothing: its bar is empty, not frozen where a later file's progress left it.
+    const value =
+      file.status === 'completed'
+        ? 100
+        : ['error', 'stopped'].includes(file.status)
+          ? 0
+          : Math.round(file.progress || 0);
     document.getElementById('progressText').textContent = _runFileSteps(file);
     document.getElementById('progressFill').style.width = `${value}%`;
     document.getElementById('progressPercent').textContent = `${value}%`;
