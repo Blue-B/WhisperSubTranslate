@@ -20,6 +20,25 @@ function run() {
     '[<time>] <text>',
     'a transcript line keeps no words'
   );
+  // Lines as the Activity log holds them: time and icon in front, the cue anywhere, quoted previews.
+  assert.strictEqual(
+    redactText('12:34:56  ·  [00:00:01.000 --> 00:00:03.500]   private speech', opts),
+    '[<time>] <text>',
+    'the log prefix does not hide a cue'
+  );
+  assert.strictEqual(
+    redactText('[ERROR] seg [00:01.000 --> 00:02.000] words here', opts),
+    '[ERROR] seg [<time>] <text>'
+  );
+  assert.strictEqual(
+    redactText('번역 진행: 번역 중... 3/31  · “private words of the line…”', opts),
+    '번역 진행: 번역 중... 3/31  · “<text>”'
+  );
+  assert.strictEqual(redactText('Translating 3/31 · “cut off at the end', opts), 'Translating 3/31 · “<text>”');
+  assert.strictEqual(
+    redactText('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "secret source line")', opts),
+    '로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "<text>")'
+  );
   assert.strictEqual(redactText('key sk-abcdefghijklmnopqrstuvwxyz123456 used', opts), 'key <key> used');
   assert.strictEqual(redactText('Authorization: Bearer abcdefghijklmnop1234', opts), 'Authorization: <key>');
   assert.strictEqual(redactText('\\\\server\\share\\a\\b.mkv problem', opts), '<path> problem');

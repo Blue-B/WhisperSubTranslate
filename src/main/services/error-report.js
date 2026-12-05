@@ -22,7 +22,15 @@ const DEEPL_KEY = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const KEY_VALUE =
   /\b(x-api-key|api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|key)("?\s*[:=]\s*"?)(?!<key>)[^\s"',;&}]+/gi;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const CUE_LINE = /^(\s*(?:\[[^\]]*\]\s*)?)\[(\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->\s*[\d:.,]+)\]\s*\S.*$/;
+// A subtitle cue anywhere in a line ("[00:00:01.000 --> 00:00:03.500] words", also after a prefix): everything from the
+// cue on is spoken text.
+const CUE = /\[\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->/;
+// The Activity log's own "12:34:56  ✓  " prefix (time and category icon) in front of every line.
+const LOG_PREFIX = /^\d{2}:\d{2}:\d{2}\s+\S{1,2}\s+/;
+// Subtitle text the app quotes in its own lines: the translation preview “…” and the local translator's
+// (3/9 "source line") note. A quote cut at the end of a line counts to the end.
+const CURLY_QUOTE = /“[^”\r\n]*(?:”|$)/g;
+const COUNTED_QUOTE = /(\(\d+\/\d+\s+)"[^"\r\n]*(?:"|$)/g;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -35,9 +43,10 @@ const longestFirst = (list) =>
 // any pattern can cut it apart: the queued files' full paths and their folders (plus whatever follows a folder) become
 // <path>, their names <file>, the user name <user>. Then keys, e-mail addresses, paths and media file names by pattern.
 function redactText(text, { paths = [], folders = [], names = [], user = [] } = {}) {
-  let out = String(text ?? '');
-  const cue = CUE_LINE.exec(out);
-  if (cue) return `${cue[1]}[<time>] <text>`;
+  let out = String(text ?? '').replace(LOG_PREFIX, '');
+  const cue = CUE.exec(out);
+  if (cue) out = `${out.slice(0, cue.index)}[<time>] <text>`;
+  out = out.replace(CURLY_QUOTE, '“<text>”').replace(COUNTED_QUOTE, '$1"<text>"');
   for (const full of longestFirst(paths)) out = out.replace(new RegExp(escapeRegExp(full), 'gi'), '<path>');
   for (const folder of longestFirst(folders)) {
     out = out.replace(new RegExp(`${escapeRegExp(folder)}(?:[\\\\/][^'"|\\r\\n]*)?`, 'gi'), '<path>');

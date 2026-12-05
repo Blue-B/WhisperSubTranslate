@@ -682,10 +682,11 @@ async function maybeShowFirstRun() {
 // ---------------------------------------------------------------------------------------------------------------
 // Problem report: shows exactly what would be shared (redacted in the main process), then copy / GitHub / send.
 // ---------------------------------------------------------------------------------------------------------------
+// One entry per log row. A row's title holds the raw line (no time or icon); a folded row has only its text.
 function _logLines(limit = 200) {
   const output = document.getElementById('output');
-  return (output?.textContent || '')
-    .split(/\r?\n/)
+  return [...(output?.children || [])]
+    .map((row) => row.title || row.textContent || '')
     .filter((line) => line.trim())
     .slice(-limit);
 }

@@ -1174,11 +1174,14 @@ async function run() {
   // Problem report: the sheet shows redacted text, never the user's paths, names or subtitle words.
   {
     const report = await w.evaluate(async () => {
-      document.getElementById('output').textContent = [
-        'Processing C:\\Users\\tester\\Videos\\Secret Movie.mp4 failed',
-        '[00:00:01.000 --> 00:00:03.000]   private spoken words here',
-        'ffmpeg exited with code 1',
-      ].join('\n');
+      // The log is filled the way a real run fills it: every line through addOutput / updateTranslatingLine,
+      // so each row carries the time and icon prefix the report has to see through.
+      clearOutput();
+      addOutput('Processing C:\\Users\\tester\\Videos\\Secret Movie.mp4 failed\n');
+      addOutput('[00:00:01.000 --> 00:00:03.000]   private spoken words here\n');
+      updateTranslatingLine('번역 진행: 번역 중... 2/9  · “private preview sentence”\n');
+      addOutput('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "private source line")\n');
+      addOutput('ffmpeg exited with code 1\n');
       const file = {
         path: 'C:\\Users\\tester\\Videos\\Secret Movie.mp4',
         status: 'error',
@@ -1192,13 +1195,18 @@ async function run() {
         await new Promise((resolve) => setTimeout(resolve, 100));
       return {
         text: document.getElementById('reportText').textContent,
+        rows: document.getElementById('output').children.length,
         buttons: ['reportCopy', 'reportIssue', 'reportSend', 'reportLogs'].map(
           (id) => !!document.getElementById(id).textContent.trim()
         ),
       };
     });
-    if (/tester|Secret|private spoken/.test(report.text))
-      fail(`Report leaks personal data: ${report.text.slice(0, 300)}`);
+    if (/tester|Secret|private/.test(report.text)) fail(`Report leaks personal data: ${report.text.slice(0, 600)}`);
+    const logCount = Number(/Last (\d+) log lines/.exec(report.text)?.[1]);
+    if (report.rows < 5 || logCount !== report.rows)
+      fail(`Report log is not one entry per log row (${logCount} of ${report.rows}): ${report.text.slice(-600)}`);
+    if (!report.text.includes('“<text>”') || !report.text.includes('(3/9 "<text>")'))
+      fail(`Quoted previews not replaced: ${report.text.slice(-600)}`);
     if (!report.text.includes('<path>') || !report.text.includes('<text>') || !report.text.includes('App version'))
       fail(`Report incomplete: ${report.text.slice(0, 300)}`);
     if (report.buttons.some((b) => !b)) fail('Report sheet buttons are missing');
