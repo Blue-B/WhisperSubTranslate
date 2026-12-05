@@ -250,19 +250,31 @@ async function run() {
   await w.evaluate(() => hideSettingsView());
   ok('Navigation rail/keyboard and provider tab controls switch visible views');
 
-  // The Models card and the line under the local model dropdown name the same speed for each Hy-MT model.
+  // The featured Models row and the line under the local model dropdown name the same speed for each Hy-MT model.
   const speeds = await w.evaluate(async () => {
     const lang = window.__E2E_HOOK__.getCurrentUiLang();
     window.__E2E_HOOK__.setUiLang('ko');
-    await renderModels();
+    const trSelect = document.getElementById('translationSelect');
+    const trBefore = trSelect.value;
+    trSelect.value = 'local';
+    _modelsTab = 'mt';
+    const localSelect = document.getElementById('localModelSelect');
+    const localBefore = localSelect.value;
     const models = await window.electronAPI.localModelList();
-    const result = models.map((model) => ({
-      id: model.id,
-      line: model.requirements.speed,
-      card: document.querySelector(
-        `.model-row[data-card-id="hy-mt-${model.id}"] .model-row-meta-item[data-meta="speed"] .model-row-meta-value`
-      )?.textContent,
-    }));
+    const result = [];
+    for (const model of models) {
+      localSelect.value = model.id;
+      await renderModels();
+      result.push({
+        id: model.id,
+        line: model.requirements.speed,
+        card: document.querySelector(`.model-feature[data-card-id="hy-mt-${model.id}"] [data-meta="speed"] b`)
+          ?.textContent,
+      });
+    }
+    localSelect.value = localBefore;
+    trSelect.value = trBefore;
+    _modelsTab = 'asr';
     window.__E2E_HOOK__.setUiLang(lang);
     return result;
   });
@@ -620,22 +632,30 @@ async function run() {
         uiLanguage.value = L;
         uiLanguage.dispatchEvent(new Event('change', { bubbles: true }));
         setView('models');
-        await renderModels();
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const clipped = [...document.querySelectorAll('.model-row-desc, .model-row-meta-value')]
-          .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
-          .map((el) => el.textContent);
-        // List rows keep their stat columns and buttons on the same vertical lines.
+        const clipped = [];
         const uneven = [];
         let rowsWithTwoOrMore = 0;
-        for (const list of document.querySelectorAll('.model-list')) {
-          const rows = [...list.querySelectorAll('.model-row')];
-          if (rows.length > 1) rowsWithTwoOrMore++;
-          for (const part of ['[data-meta="size"]', '[data-meta="speed"]', '.model-row-actions']) {
-            const lefts = rows.map((row) => Math.round(row.querySelector(part).getBoundingClientRect().right));
-            if (Math.max(...lefts) - Math.min(...lefts) > 1) uneven.push(`${part}: ${lefts.join(',')}`);
+        for (const tab of ['asr', 'mt']) {
+          _modelsTab = tab;
+          await renderModels();
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          clipped.push(
+            ...[...document.querySelectorAll('.model-row-desc, .size-text, .model-row-fit span:last-child')]
+              .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+              .map((el) => el.textContent)
+          );
+          // List rows keep their size, fit and button columns on the same vertical lines.
+          for (const list of document.querySelectorAll('.model-list')) {
+            const rows = [...list.querySelectorAll('.model-row')];
+            if (rows.length > 1) rowsWithTwoOrMore++;
+            for (const part of ['[data-meta="size"]', '[data-meta="fit"]', '.model-row-actions']) {
+              const lefts = rows.map((row) => Math.round(row.querySelector(part).getBoundingClientRect().right));
+              if (Math.max(...lefts) - Math.min(...lefts) > 1) uneven.push(`${tab} ${part}: ${lefts.join(',')}`);
+            }
           }
         }
+        _modelsTab = 'asr';
+        await renderModels();
         return { clipped, uneven, rowsWithTwoOrMore };
       }, lang);
       if (cards.clipped.length) fail(`Model cards clip text (${lang}/${size}): ${cards.clipped.join(' | ')}`);
@@ -732,8 +752,8 @@ async function run() {
 
   // NVIDIA CUDA pack status reaches the device card through the real main -> preload -> renderer path.
   await w.selectOption('#uiLanguageSelect', 'en', { force: true });
-  await w.evaluate(() => showSettingsView('gpu'));
-  await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+  // The acceleration pack line lives at the bottom of the Models page.
+  await w.evaluate(() => setView('models'));
   if (await w.locator('#cudaPackStatus').isVisible()) fail('CUDA pack card must stay hidden when no pack is managed');
   if (await w.evaluate(() => !document.getElementById('gpuStatusRow').hidden))
     fail('Sidebar GPU status must stay hidden when no pack is managed');
@@ -787,8 +807,12 @@ async function run() {
     });
   });
   await w.locator('#cudaPackRetryBtn').click();
-  await w.waitForFunction(() => document.getElementById('cudaPackStatus').style.display === 'none');
-  await w.evaluate(() => hideSettingsView());
+  await w.waitForFunction(
+    () =>
+      document.getElementById('cudaPackStatus').style.display === 'none' ||
+      document.getElementById('cudaPackText').textContent === I18N[currentUiLang].modelsPackInstalled
+  );
+  await w.evaluate(() => setView('workspace'));
   ok(
     'CUDA pack device card: downloading/extracting/paused/failed/no-space texts, retry button and hide on retry in all five locales'
   );
@@ -884,6 +908,67 @@ async function run() {
   await w.selectOption('#outputPolicy', 'rename');
   await w.evaluate(() => hideSettingsView());
   ok('Output folder/policy persist; reset and private diagnostic copy buttons work');
+
+  // Models page: tabs, storage block with real numbers, one featured row, groups of single-row lists.
+  {
+    const page = await w.evaluate(async () => {
+      setView('models');
+      const out = {};
+      for (const tab of ['asr', 'mt']) {
+        _modelsTab = tab;
+        document.getElementById('translationSelect').value = 'local';
+        await renderModels();
+        out[tab] = {
+          selected: document.querySelector(`#modelsTabs [data-models-tab="${tab}"]`).getAttribute('aria-selected'),
+          groups: [...document.querySelectorAll('.model-group-title')].map((el) => el.textContent.trim()),
+          rows: document.querySelectorAll('.model-row').length,
+          featured: document.querySelectorAll('.model-feature').length,
+          wispy: document.querySelectorAll('.model-feature .wispy').length,
+          fits: [...document.querySelectorAll('.model-row-fit')].every((el) => el.textContent.trim().length > 0),
+        };
+      }
+      document.getElementById('translationSelect').value = 'none';
+      _modelsTab = 'asr';
+      await renderModels();
+      out.storage = {
+        path: document.getElementById('modelsStoragePath').textContent,
+        text: document.getElementById('modelsStorageText').textContent,
+      };
+      const shadows = [...document.querySelectorAll('.model-row, .model-feature')].filter(
+        (el) => getComputedStyle(el).boxShadow !== 'none'
+      ).length;
+      out.shadows = shadows;
+      return out;
+    });
+    if (
+      page.asr.selected !== 'true' ||
+      page.asr.groups.length !== 3 ||
+      page.asr.featured !== 1 ||
+      !page.asr.wispy ||
+      !page.asr.fits
+    )
+      fail(`Speech tab layout wrong: ${JSON.stringify(page.asr)}`);
+    if (page.mt.selected !== 'true' || page.mt.groups.length !== 3 || page.mt.featured !== 1 || page.mt.rows !== 6)
+      fail(`Translation tab layout wrong: ${JSON.stringify(page.mt)}`);
+    if (!page.storage.path || !/\d/.test(page.storage.text))
+      fail(`Storage block empty: ${JSON.stringify(page.storage)}`);
+    if (page.shadows) fail('Model rows must not have card shadows');
+    ok('Models page: tabs, storage block, featured row and grouped single-row lists on both tabs');
+  }
+
+  // Status style: no filled pills or discs for the header status, queue rows or sidebar files.
+  {
+    const filled = await w.evaluate(() => {
+      setView('workspace');
+      const title = document.getElementById('progressTitle');
+      const probes = [title, ...document.querySelectorAll('.file-chip, .sb-state, .pipe-step')];
+      return probes
+        .map((el) => getComputedStyle(el))
+        .filter((style) => style.backgroundColor !== 'rgba(0, 0, 0, 0)' && !style.maskImage.includes('url')).length;
+    });
+    if (filled) fail(`${filled} status element(s) still have a filled background`);
+    ok('Status style: typographic, no filled status backgrounds');
+  }
 
   // Failed file view: Retry/Remove instead of Stop, a friendly reason with the raw detail folded below it.
   {
@@ -987,8 +1072,8 @@ async function run() {
     const stops = [
       ['general', '#uiLanguageSelect', 'en'],
       ['transcription', '#modelSelect', 'tiny'],
+      ['transcription', '#deviceSelect', 'cpu'],
       ['translation', '#translationSelect', 'mymemory'],
-      ['gpu', '#deviceSelect', 'cpu'],
       ['output', '#outputPolicy', 'skip'],
     ];
     await w.evaluate(() => showSettingsView('general'));
@@ -1017,6 +1102,14 @@ async function run() {
     await w.locator('.set-cat[data-cat="translation"]').click();
     await w.selectOption('#translationSelect', 'local');
     await w.waitForSelector('#localModelGroup', { state: 'visible' });
+    // The device is one setting shown on two pages: the translation page mirrors the speech page.
+    await w.selectOption('#localDeviceSelect', 'cpu');
+    if ((await w.inputValue('#deviceSelect')) !== 'cpu')
+      fail('Translation device row did not change the shared device');
+    await w.selectOption('#deviceSelect', 'auto', { force: true });
+    if ((await w.inputValue('#localDeviceSelect')) !== 'auto')
+      fail('Translation device row did not follow the shared device');
+    if (await w.locator('.set-cat[data-cat="gpu"]').count()) fail('The GPU and downloads category must be gone');
     await w.selectOption('#localModelSelect', 'mt3-7b-q4');
     await w.selectOption('#localProcessingSelect', 'auto');
     await w.selectOption('#localProcessingSelect', 'sequential');

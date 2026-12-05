@@ -691,6 +691,11 @@ function updateQueueDisplayImmediate() {
         </div>
         <span class="file-status file-chip">${statusText}${file.progress && !file.dlText ? ` · ${file.progress}%` : ''}</span>
         <div class="file-actions">${actionButtons}</div>
+        ${
+          file.status === 'processing' || file.status === 'translating'
+            ? `<div class="file-progress"><i style="width:${Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)))}%"></i></div>`
+            : ''
+        }
       </div>
     `;
       })

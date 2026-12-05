@@ -624,25 +624,30 @@ function renderRecent() {
   );
 }
 
-function _ring(file) {
-  const ring = document.createElement('span');
-  ring.className = 'ring';
+// Typographic state for a sidebar file: an ink check when done, a coral alert when failed, the percentage while it
+// runs (with a thin coral line under the row), nothing while it waits.
+function _fileState(file) {
+  const state = document.createElement('span');
+  state.className = 'sb-state';
   const pct = Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)));
   if (file.status === 'completed') {
-    ring.classList.add('done');
-    ring.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>';
+    state.classList.add('done');
   } else if (file.status === 'error' || file.status === 'stopped') {
-    ring.classList.add('fail');
-    ring.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>';
+    state.classList.add('fail');
   } else if (file.status === 'processing' || file.status === 'translating') {
-    ring.style.setProperty('--p', String(pct));
-    const label = document.createElement('span');
-    label.textContent = `${pct}`;
-    ring.appendChild(label);
-  } else {
-    ring.classList.add('idle');
+    state.classList.add('busy');
+    state.textContent = `${pct}%`;
   }
-  return ring;
+  return state;
+}
+
+function _fileLine(file) {
+  if (file.status !== 'processing' && file.status !== 'translating') return null;
+  const pct = Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)));
+  const line = document.createElement('i');
+  line.className = 'sb-line';
+  line.style.width = `${pct}%`;
+  return line;
 }
 
 function renderSidebarLists() {
@@ -670,13 +675,11 @@ function renderSidebarLists() {
       name.textContent = _fileLabel(file);
       const sub = document.createElement('span');
       sub.className = 'sub';
-      sub.textContent =
-        _runFileSteps(file) +
-        (file.progress && (file.status === 'processing' || file.status === 'translating')
-          ? ` · ${file.progress}%`
-          : '');
+      sub.textContent = _runFileSteps(file);
       text.append(name, sub);
-      button.append(text, _ring(file));
+      button.append(text, _fileState(file));
+      const line = _fileLine(file);
+      if (line) button.appendChild(line);
       button.addEventListener('click', () => selectRunFile(index));
       li.appendChild(button);
       return li;
@@ -952,6 +955,7 @@ function updatePipeline() {
     el.classList.toggle('is-current', current);
     const pct = el.querySelector('.pipe-pct');
     if (pct) pct.textContent = current && file.progress ? `${Math.round(file.progress)}%` : '';
+    el.style.setProperty('--p', current ? String(Math.round(file.progress || 0)) : '0');
   });
   setWispyPose(document.getElementById('runWispy'), _poseFor(file, stage));
   // Confetti once, when the file shown has just finished (not when an already finished file is opened).

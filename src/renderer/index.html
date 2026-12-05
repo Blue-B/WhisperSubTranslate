@@ -674,7 +674,7 @@
                       <span class="insp-value" id="engineValueTranslation">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
                     </button>
-                    <button type="button" class="insp-link" id="engineRowDevice" data-open-settings="gpu">
+                    <button type="button" class="insp-link" id="engineRowDevice" data-open-settings="transcription">
                       <span class="insp-label" data-i18n="inspDevice">장치</span>
                       <span class="insp-value" id="engineValueDevice">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
@@ -770,32 +770,47 @@
         <!-- ---- Models ---- -->
         <section class="view view-panel" id="viewModels">
           <div class="panel-scroll">
-            <header class="page-head">
-              <h1 class="page-title" id="modelsTitle">모델</h1>
-              <p class="page-sub" id="modelsSubtitle">내려받은 음성 인식 · 번역 모델</p>
-              <div class="view-actions">
-                <button
-                  id="openModelsFolderBtn"
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  data-open-models-folder
-                  data-i18n="modelsFolderBtnText"
-                  data-i18n-title="modelsFolderBtnTitle"
-                >
-                  모델 폴더
-                </button>
-                <button
-                  id="refreshModelsBtn"
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  data-i18n="refreshBtnText"
-                  data-i18n-title="refreshBtnTitle"
-                >
-                  새로고침
-                </button>
+            <header class="models-head">
+              <div class="models-head-left">
+                <h1 class="page-title" id="modelsTitle">모델</h1>
+                <div class="segmented models-tabs" id="modelsTabs" role="tablist">
+                  <button type="button" role="tab" aria-selected="true" data-models-tab="asr" id="modelsTabSpeech">
+                    음성 인식
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-models-tab="mt" id="modelsTabTranslation">
+                    번역
+                  </button>
+                </div>
+              </div>
+              <div class="models-storage" id="modelsStorage">
+                <div class="storage-line">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+                  <span class="storage-label" id="modelsStoreLabel">저장 위치</span>
+                  <span class="storage-path" id="modelsStoragePath"></span>
+                  <button
+                    id="openModelsFolderBtn"
+                    type="button"
+                    class="link-btn"
+                    data-open-models-folder
+                    data-i18n="setOpenFolder"
+                    data-i18n-title="modelsFolderBtnTitle"
+                  >
+                    폴더 열기
+                  </button>
+                </div>
+                <div class="storage-bar" aria-hidden="true"><i id="modelsStorageFill"></i></div>
+                <p class="storage-text" id="modelsStorageText"></p>
               </div>
             </header>
             <div class="models-grid" id="modelsGrid"></div>
+            <footer class="models-foot">
+              <div class="pack-line" id="cudaPackStatus" style="display: none">
+                <svg class="icon" aria-hidden="true"><use href="#i-cpu" /></svg>
+                <span class="pack-name" id="modelsPackLabel">NVIDIA 가속 부품</span>
+                <span class="pack-text" id="cudaPackText"></span>
+                <button id="cudaPackRetryBtn" type="button" class="link-btn" style="display: none"></button>
+              </div>
+            </footer>
           </div>
         </section>
 
@@ -840,15 +855,9 @@
                 </button>
               </li>
               <li>
-                <button type="button" class="set-cat" data-cat="gpu" role="tab">
-                  <svg class="icon" aria-hidden="true"><use href="#i-cpu" /></svg
-                  ><span data-i18n="catGpu">GPU와 다운로드</span>
-                </button>
-              </li>
-              <li>
                 <button type="button" class="set-cat" data-cat="output" role="tab">
                   <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg
-                  ><span data-i18n="catOutput">출력 파일</span>
+                  ><span data-i18n="catOutputDownload">출력과 다운로드</span>
                 </button>
               </li>
               <li>
@@ -1013,6 +1022,38 @@
                   <p id="modelStatus" class="section-note" data-i18n="modelStatusInitial">모델 상태 확인 중...</p>
                 </section>
                 <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setDeviceSpeech">음성 인식 장치</h3>
+                  <div class="group">
+                    <div class="row row-stack">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <label class="row-label" for="deviceSelect" id="labelDevice">처리 장치</label>
+                        </div>
+                        <div class="select-wrap select-wide">
+                          <select id="deviceSelect" class="select">
+                            <option value="auto" selected>자동 (GPU/CPU)</option>
+                            <option value="cuda">GPU (CUDA/Vulkan)</option>
+                            <option value="cpu">CPU</option></select
+                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                        </div>
+                      </div>
+                      <div id="deviceStatus" class="row-help"></div>
+                      <div
+                        id="deviceSyncLockNote"
+                        class="row-help note-info"
+                        data-i18n="deviceSyncLockNote"
+                        style="display: none"
+                      ></div>
+                      <div
+                        id="deviceSyncBlackwellNote"
+                        class="row-help note-info"
+                        data-i18n="deviceSyncBlackwellNote"
+                        style="display: none"
+                      ></div>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
                   <h3 class="set-heading" id="cleanupSectionTitle" data-i18n="cleanupSectionTitle">출력 정리</h3>
                   <div class="group">
                     <div class="row">
@@ -1164,6 +1205,21 @@
                         <span class="chip chip-neutral" data-i18n="chipExperimental">실험 기능</span>
                         <span data-i18n="localProcessingHint"></span>
                       </p>
+                    </div>
+                    <div class="row row-stack">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <label for="localDeviceSelect" class="row-label" data-i18n="setDeviceTranslation"
+                            >번역 장치</label
+                          >
+                        </div>
+                        <div class="select-wrap select-wide">
+                          <select id="localDeviceSelect" class="select"></select
+                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                        </div>
+                      </div>
+                      <div id="localDeviceStatus" class="row-help"></div>
+                      <div class="row-help" data-i18n="setDeviceTranslationNote">로컬 번역을 돌리는 장치예요.</div>
                     </div>
                   </div>
                 </section>
@@ -1435,81 +1491,9 @@
                 </section>
               </div>
 
-              <!-- GPU & downloads -->
-              <div class="set-page" data-cat="gpu" hidden>
-                <h2 class="set-page-title" data-i18n="catGpu">GPU와 다운로드</h2>
-                <section class="set-section">
-                  <h3 class="set-heading" data-i18n="setDevice">처리 장치</h3>
-                  <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label class="row-label" for="deviceSelect" id="labelDevice">처리 장치</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="deviceSelect" class="select">
-                            <option value="auto" selected>자동 (GPU/CPU)</option>
-                            <option value="cuda">GPU (CUDA/Vulkan)</option>
-                            <option value="cpu">CPU</option></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
-                      </div>
-                      <div id="deviceStatus" class="row-help"></div>
-                      <div
-                        id="deviceSyncLockNote"
-                        class="row-help note-info"
-                        data-i18n="deviceSyncLockNote"
-                        style="display: none"
-                      ></div>
-                      <div
-                        id="deviceSyncBlackwellNote"
-                        class="row-help note-info"
-                        data-i18n="deviceSyncBlackwellNote"
-                        style="display: none"
-                      ></div>
-                    </div>
-                    <div class="row row-stack" id="cudaPackStatus" style="display: none">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <span class="row-label" data-i18n="setGpuAccel">NVIDIA GPU 가속</span>
-                        </div>
-                        <button
-                          id="cudaPackRetryBtn"
-                          type="button"
-                          class="btn btn-secondary btn-sm"
-                          style="display: none"
-                        ></button>
-                      </div>
-                      <div class="row-help" id="cudaPackText"></div>
-                    </div>
-                  </div>
-                </section>
-                <section class="set-section">
-                  <h3 class="set-heading" data-i18n="setStorage">모델 저장 위치</h3>
-                  <div class="group">
-                    <div class="row">
-                      <div class="row-text">
-                        <span class="row-label" data-i18n="setModelFolder">모델 폴더</span>
-                        <p class="row-help" data-i18n="setModelFolderHelp">
-                          내려받은 모델이 저장되는 폴더예요. 직접 받은 모델도 여기에 넣으면 돼요.
-                        </p>
-                      </div>
-                      <button type="button" class="btn btn-secondary btn-sm" data-open-models-folder>
-                        <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
-                        ><span data-i18n="setOpenFolder">폴더 열기</span>
-                      </button>
-                    </div>
-                    <button type="button" class="row row-link" data-open-view="models">
-                      <div class="row-text"><span class="row-label" data-i18n="setManageModels">모델 관리</span></div>
-                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
-                    </button>
-                  </div>
-                </section>
-              </div>
-
               <!-- Output -->
               <div class="set-page" data-cat="output" hidden>
-                <h2 class="set-page-title" data-i18n="catOutput">출력 파일</h2>
+                <h2 class="set-page-title" data-i18n="catOutputDownload">출력과 다운로드</h2>
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="outputSettingsTitle">출력 파일</h3>
                   <div class="group">
@@ -1561,6 +1545,20 @@
                           <option value="overwrite" data-i18n="outputOverwrite">성공하면 바꿔 쓰기</option></select
                         ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
                       </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setDownloadSection">다운로드</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="setModelFolder">모델 저장 위치</span>
+                        <p class="row-help" data-i18n="setDownloadNote"></p>
+                      </div>
+                      <button type="button" class="btn btn-secondary btn-sm" data-open-view="models">
+                        <span data-i18n="setOpenModelsView">모델 화면 열기</span>
+                      </button>
                     </div>
                   </div>
                 </section>
