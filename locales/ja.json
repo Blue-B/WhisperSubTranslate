@@ -128,7 +128,7 @@
     "whisper-tiny": "最小で最速。CPUでも動作。精度は低め。",
     "whisper-base": "Tinyより高精度。一般の音声字幕用。",
     "whisper-small": "高速な字幕抽出。日常使用に適しています。",
-    "whisper-medium": "精度と速度のバランス。デフォルト推奨。",
+    "whisper-medium": "精度と速度のバランス。",
     "whisper-large-v3-turbo": "Largeの精度 + 8倍高速。高性能GPUに推奨。",
     "whisper-large-v3": "turboより遅いが、より正確。長い動画では同期がずれることがある (F16 約3.1GB)。",
     "whisper-large-v2-sync": "同期が合わない字幕を補正する別エンジン(Faster-Whisper)。初回はエンジンとモデル約4.5GBをダウンロードします。NVIDIAではCUDAを使い、AMD/IntelではCPUで実行します。通常の作業にはVulkan対応のlarge-v3-turboを推奨します。",
@@ -333,7 +333,7 @@
     "whisper-large-v2-sync": "Whisper · Large v2 同期",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 同期 ライト"
   },
-  "modelSizeShared": "Large v2 同期と共有",
+  "modelSizeShared": "共有",
   "trClaude": "Claude（APIキー必要）",
   "translationClaudeHtml": "<strong>Claude:</strong> ユーザーAPIキー必要<br><strong>文脈</strong>理解が得意",
   "labelClaudeKey": "Claude API キー（任意）",
@@ -519,5 +519,6 @@
   "emptyHistoryHelp": "処理したファイルがここに表示されます。",
   "langHelpShort": "自動検出はファイルごとに判別します",
   "outLabelOriginal": "原文",
-  "outLabelSubtitles": "字幕"
+  "outLabelSubtitles": "字幕",
+  "modelSizeSharedTip": "Large v2 同期と共有"
 }

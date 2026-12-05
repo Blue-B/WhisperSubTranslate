@@ -3426,3 +3426,226 @@ textarea:focus-visible {
 .log-content {
   padding: 8px 16px 12px;
 }
+
+/* ==========================================================================
+   v7.2 — window sizes and dropdowns
+   ========================================================================== */
+.app-shell {
+  overflow: hidden;
+}
+.sidebar {
+  overflow-y: auto;
+}
+
+/* Dropdowns: the chevron belongs to the box, so the wrapper shrinks to the select. */
+.select-wrap {
+  display: inline-flex;
+  max-width: 100%;
+}
+.select-wide {
+  width: min(360px, 100%);
+}
+.select-wide .select,
+.select-wrap .select {
+  width: 100%;
+}
+#languageSelect {
+  width: 168px;
+}
+.select option,
+.select optgroup {
+  background-color: var(--bg-group);
+  color: var(--text);
+}
+select.form-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696972' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+[data-theme='dark'] select.form-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.select-wrap .select-chev {
+  right: 10px;
+}
+/* Model combos: one chevron button and one refresh button, no stray glyphs. */
+.input-with-refresh .form-input {
+  padding-right: 68px;
+}
+.combo-btn,
+.model-refresh {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+.model-refresh {
+  right: 4px;
+}
+.combo-btn {
+  right: 34px;
+}
+.combo-btn:hover,
+.model-refresh:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.model-refresh.is-loading .icon {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.combo-menu {
+  z-index: 120;
+}
+.row-head > .select-wrap {
+  margin-left: auto;
+}
+
+/* The stage keeps its content reachable at any height. */
+.dropzone.is-empty {
+  display: flex;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+.dropzone.is-empty .drop-empty {
+  margin: auto;
+}
+@container (max-width: 600px) {
+  .stage-chips {
+    display: none;
+  }
+}
+@media (max-height: 780px) {
+  .wispy-xl {
+    --h: 160px;
+  }
+  .dropzone.is-empty .drop-title {
+    font-size: 24px;
+  }
+  .dropzone.is-empty .drop-empty {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .stage-art {
+    margin-bottom: 12px;
+  }
+  .dropzone.is-empty .drop-actions {
+    margin-top: 16px;
+  }
+  .dropzone.is-empty .drop-formats {
+    display: none;
+  }
+  .chip-a {
+    top: 12px;
+  }
+  .chip-b {
+    top: 56px;
+  }
+  .chip-c {
+    top: 120px;
+  }
+}
+
+/* Between 1100 and 1180 px the inspector is a little narrower. */
+@media (max-width: 1180px) {
+  :root {
+    --inspector-w: 296px;
+  }
+}
+/* Narrow windows: the inspector sits under the list, keeps its own scroll area and a fixed Create button. */
+@media (max-width: 1100px) {
+  .view-workspace {
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ws-center {
+    flex: 1 1 0;
+    min-height: 220px;
+  }
+  .inspector {
+    width: auto;
+    flex: 0 0 auto;
+    max-height: min(36vh, 340px);
+    padding: 0 16px;
+    border-top: 1px solid var(--separator);
+  }
+  .insp-compose,
+  .insp-run {
+    min-height: 0;
+    gap: 0;
+  }
+  .insp-scroll {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+    padding: 12px 0 4px;
+  }
+  .insp-foot {
+    padding: 10px 0 12px;
+  }
+  .view-workspace[data-mode='progress'] .ws-center {
+    min-height: 240px;
+  }
+}
+
+/* Sheets scroll inside themselves instead of overflowing the window. */
+.sheet {
+  max-height: calc(100vh - 48px);
+}
+.sheet > * {
+  flex-shrink: 0;
+}
+
+/* Processing view in a narrow or short window: a compact header gives the subtitle document the room. */
+@media (max-width: 1100px) {
+  .view-workspace[data-mode='progress'] .inspector {
+    max-height: min(26vh, 200px);
+  }
+  .view-workspace[data-mode='progress'] .ws-center {
+    min-height: 320px;
+  }
+}
+@media (max-width: 1100px), (max-height: 760px) {
+  .run-head {
+    padding: 14px 20px 12px 24px;
+  }
+  .run-head .wispy-md {
+    --h: 72px;
+  }
+  .run-head .page-title {
+    font-size: 20px;
+  }
+  .pipeline {
+    margin-top: 10px;
+  }
+  .pipe-step {
+    height: 34px;
+    padding: 0 12px;
+  }
+  .run-progress {
+    margin-top: 10px;
+  }
+  #progressView {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .wispy-xl {
+    --h: 132px;
+  }
+  .stage-art {
+    margin-bottom: 8px;
+  }
+}

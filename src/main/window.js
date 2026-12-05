@@ -1,6 +1,6 @@
 const path = require('path');
 const { fileURLToPath, pathToFileURL } = require('url');
-const { BrowserWindow, Menu, dialog, shell } = require('electron');
+const { BrowserWindow, Menu, dialog, screen, shell } = require('electron');
 const C = require('../shared/ipc-channels');
 const { isAllowedExternalUrl } = require('./ipc/files');
 const appUpdater = require('./services/app-updater');
@@ -21,12 +21,30 @@ function isTrustedIpcSender(event, window) {
   }
 }
 
+// The layout needs 232 px of sidebar and a 320 px inspector beside the list; below 1100 px the inspector moves under
+// the list. These minimums keep every control reachable (Create button, sheets) without page scrolling.
+const MIN_WINDOW_WIDTH = 1040;
+const MIN_WINDOW_HEIGHT = 680;
+
+// 1280x820 on a roomy screen, clamped to the work area of smaller ones (1366x768 laptops, high Windows scaling).
+function initialWindowSize() {
+  let area = { width: 1280, height: 820 };
+  try {
+    area = screen.getPrimaryDisplay().workAreaSize;
+  } catch (_error) {
+    /* no display information: keep the defaults */
+  }
+  return {
+    width: Math.max(MIN_WINDOW_WIDTH, Math.min(1280, area.width)),
+    height: Math.max(MIN_WINDOW_HEIGHT, Math.min(820, area.height)),
+  };
+}
+
 function createWindow(app, transcription, checkForUpdates) {
   const window = new BrowserWindow({
-    width: 1280,
-    height: 900,
-    minWidth: 1000,
-    minHeight: 760,
+    ...initialWindowSize(),
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     title: 'WhisperSubTranslate',
     webPreferences: {
       nodeIntegration: false,

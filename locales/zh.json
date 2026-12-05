@@ -128,7 +128,7 @@
     "whisper-tiny": "最小最快。CPU上也能运行。准确度较低。",
     "whisper-base": "比Tiny更准确。适用于一般语音字幕。",
     "whisper-small": "快速字幕提取。适合日常使用。",
-    "whisper-medium": "准确度与速度平衡。默认推荐。",
+    "whisper-medium": "准确度与速度平衡。",
     "whisper-large-v3-turbo": "Large精度+8倍速度。高性能GPU推荐。",
     "whisper-large-v3": "比 turbo 慢，但更准确。长视频的字幕时间可能偏移 (F16 约3.1GB)。",
     "whisper-large-v2-sync": "修复字幕不同步的独立引擎(Faster-Whisper)。首次使用需下载约4.5GB的引擎和模型。NVIDIA使用CUDA，AMD/Intel使用CPU。日常任务推荐支持Vulkan的large-v3-turbo。",
@@ -333,7 +333,7 @@
     "whisper-large-v2-sync": "Whisper · Large v2 同步",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 同步 轻量"
   },
-  "modelSizeShared": "与 Large v2 同步共享",
+  "modelSizeShared": "共享",
   "trClaude": "Claude（需API密钥）",
   "translationClaudeHtml": "<strong>Claude:</strong> 需用户API密钥<br>擅长<strong>上下文</strong>理解",
   "labelClaudeKey": "Claude API 密钥（可选）",
@@ -519,5 +519,6 @@
   "emptyHistoryHelp": "处理过的文件会显示在这里。",
   "langHelpShort": "自动检测会逐个文件判断语言",
   "outLabelOriginal": "原文",
-  "outLabelSubtitles": "字幕"
+  "outLabelSubtitles": "字幕",
+  "modelSizeSharedTip": "与 Large v2 同步共享"
 }

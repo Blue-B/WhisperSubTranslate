@@ -697,7 +697,10 @@ async function run() {
         if (document.getElementById('mainContainer').getAttribute('data-view')) setView('workspace');
         const zone = document.querySelector('#dropZone').getBoundingClientRect();
         return ['.drop-title', '.drop-hint', '#selectFileBtn', '.drop-formats'].filter((selector) => {
-          const rect = document.querySelector(selector).getBoundingClientRect();
+          const element = document.querySelector(selector);
+          // The format list is dropped on short windows by design; whatever is drawn must fit the stage.
+          if (!element.getClientRects().length) return false;
+          const rect = element.getBoundingClientRect();
           return rect.top < zone.top || rect.bottom > zone.bottom || rect.left < zone.left || rect.right > zone.right;
         });
       });
@@ -881,6 +884,149 @@ async function run() {
   await w.selectOption('#outputPolicy', 'rename');
   await w.evaluate(() => hideSettingsView());
   ok('Output folder/policy persist; reset and private diagnostic copy buttons work');
+
+  // -------------------------------------------------------------------------
+  // Dropdowns: every select and custom list opens, sits inside its box and takes a value (light and dark).
+  // -------------------------------------------------------------------------
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('list-provider-models');
+    ipcMain.handle('list-provider-models', () => ({
+      success: true,
+      models: ['dropdown-model-a', 'dropdown-model-b', 'dropdown-model-c'],
+    }));
+  });
+  const languageBefore = await w.inputValue('#uiLanguageSelect');
+  for (const theme of ['light', 'dark']) {
+    await w.evaluate((mode) => {
+      localStorage.setItem('appearance', mode);
+      applyAppearance(mode);
+      hideSettingsView?.();
+      setView('workspace');
+      setWorkspaceMode('compose');
+      clearQueue();
+    }, theme);
+    const scheme = await w.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    if (scheme !== theme) fail(`color-scheme is ${scheme} in the ${theme} theme (native lists would be unreadable)`);
+    const optionColors = await w.evaluate(() => {
+      const option = document.querySelector('#languageSelect option');
+      const style = getComputedStyle(option);
+      return { bg: style.backgroundColor, fg: style.color };
+    });
+    if (optionColors.bg === optionColors.fg)
+      fail(`Option text unreadable in ${theme}: ${JSON.stringify(optionColors)}`);
+
+    // Inspector language select (visible in the workspace)
+    await w.selectOption('#languageSelect', 'ko');
+    if ((await w.inputValue('#languageSelect')) !== 'ko')
+      fail(`Inspector language select did not take a value (${theme})`);
+    await w.selectOption('#languageSelect', 'auto');
+
+    // Settings selects, each on its own page
+    const stops = [
+      ['general', '#uiLanguageSelect', 'en'],
+      ['transcription', '#modelSelect', 'tiny'],
+      ['translation', '#translationSelect', 'mymemory'],
+      ['gpu', '#deviceSelect', 'cpu'],
+      ['output', '#outputPolicy', 'skip'],
+    ];
+    await w.evaluate(() => showSettingsView('general'));
+    await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
+    for (const [category, selector, value] of stops) {
+      await w.locator(`.set-cat[data-cat="${category}"]`).click();
+      const geometry = await w.evaluate((selector) => {
+        const select = document.querySelector(selector);
+        const box = select.getBoundingClientRect();
+        const wrap = select.closest('.select-wrap');
+        const chevron = wrap?.querySelector('.select-chev')?.getBoundingClientRect();
+        return {
+          visible: box.width > 0 && box.height > 0,
+          chevronInside: !chevron || (chevron.right <= box.right + 1 && chevron.left >= box.left),
+          wrapMatches: !wrap || Math.abs(wrap.getBoundingClientRect().width - box.width) <= 2,
+          inViewport: box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+        };
+      }, selector);
+      if (!geometry.visible || !geometry.chevronInside || !geometry.wrapMatches || !geometry.inViewport) {
+        fail(`${selector} is not drawn as one box (${theme}): ${JSON.stringify(geometry)}`);
+      }
+      await w.selectOption(selector, value);
+      if ((await w.inputValue(selector)) !== value) fail(`${selector} did not take ${value} (${theme})`);
+    }
+    await w.selectOption('#uiLanguageSelect', languageBefore, { force: true });
+    await w.locator('.set-cat[data-cat="translation"]').click();
+    await w.selectOption('#translationSelect', 'local');
+    await w.waitForSelector('#localModelGroup', { state: 'visible' });
+    await w.selectOption('#localModelSelect', 'mt3-7b-q4');
+    await w.selectOption('#localProcessingSelect', 'auto');
+    await w.selectOption('#localProcessingSelect', 'sequential');
+    await w.selectOption('#localModelSelect', 'mt3-1.8b');
+    await w.selectOption('#translationSelect', 'mymemory');
+    await w.selectOption('#modelSelect', 'large-v3-turbo', { force: true });
+    await w.selectOption('#deviceSelect', 'auto', { force: true });
+    await w.selectOption('#outputPolicy', 'rename', { force: true });
+
+    // Cloud model lists open inside the window, flip near the edge, and put the chosen name in the field
+    for (const [panel, input] of [
+      ['openai', 'openaiModel'],
+      ['gemini', 'geminiModel'],
+      ['claude', 'claudeModel'],
+    ]) {
+      await w.locator(`.provider-tab[data-panel="${panel}"]`).click();
+      await w.locator(`.provider-panel[data-panel="${panel}"] .combo-btn`).click();
+      const menu = w.locator(`.provider-panel[data-panel="${panel}"] .combo-menu`);
+      await menu.waitFor({ state: 'visible' });
+      const fit = await menu.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          inside: r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth,
+          items: el.querySelectorAll('.combo-item').length,
+        };
+      });
+      if (!fit.inside || !fit.items) fail(`${panel} model list is clipped or empty (${theme}): ${JSON.stringify(fit)}`);
+      await menu.locator('.combo-item', { hasText: 'dropdown-model-a' }).waitFor();
+      const pick = menu.locator('.combo-item').first();
+      const name = (await pick.textContent()).trim();
+      await pick.click();
+      if ((await w.inputValue(`#${input}`)) !== name) fail(`${panel} model list did not set the model (${theme})`);
+    }
+    await w.locator('.provider-tab[data-panel="custom"]').click();
+    await w.locator('#addCustomProviderBtn').click();
+    await w.selectOption('.custom-provider-card select[data-field="format"]', 'anthropic');
+    await w.evaluate(() => {
+      _settingsApiDirty = false;
+      renderCustomProviders([]);
+      hideSettingsView();
+    });
+
+    // Target-language picker in the inspector
+    await w.evaluate(() => {
+      const select = document.getElementById('translationSelect');
+      select.value = 'mymemory';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await w.locator('#langMsTrigger').click();
+    await w.locator('#targetLanguageList').waitFor({ state: 'visible' });
+    const picker = await w.evaluate(() => {
+      const list = document.getElementById('targetLanguageList').getBoundingClientRect();
+      return list.width > 0 && list.right <= window.innerWidth + 1;
+    });
+    if (!picker) fail(`Target-language list is clipped (${theme})`);
+    const before = await w.locator('#targetLanguageList input[value="de"]').isChecked();
+    await w.locator('#targetLanguageList label:has(input[value="de"])').click();
+    if ((await w.locator('#targetLanguageList input[value="de"]').isChecked()) === before)
+      fail('Target-language row did not toggle');
+    await w.locator('#targetLanguageList label:has(input[value="de"])').click();
+    await w.locator('#langMsTrigger').click();
+  }
+  await w.evaluate(() => {
+    localStorage.setItem('appearance', 'light');
+    applyAppearance('light');
+    const select = document.getElementById('translationSelect');
+    select.value = 'none';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  ok(
+    'Dropdowns: language, model, device, engine, local model, output policy, UI language, cloud model lists, custom format and target picker open and take a value in light and dark'
+  );
 
   // Real translator + handler + UI. Only the network translation response is simulated.
   const retryInput = path.join(userData, 'retry.srt');

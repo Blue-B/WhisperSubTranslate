@@ -128,7 +128,7 @@
     "whisper-tiny": "Smallest and fastest. Runs on CPU. Lower accuracy.",
     "whisper-base": "More accurate than Tiny. For general voice subtitles.",
     "whisper-small": "Fast subtitle extraction. Good for daily use.",
-    "whisper-medium": "Balanced accuracy & speed. Default recommendation.",
+    "whisper-medium": "Balanced accuracy & speed.",
     "whisper-large-v3-turbo": "Large accuracy + 8x speed. Recommended for high-end GPUs.",
     "whisper-large-v3": "Slower than large-v3-turbo but more accurate. Subtitle timing may drift on long videos (F16 ~3.1GB).",
     "whisper-large-v2-sync": "Separate engine (Faster-Whisper) for subtitles that will not sync. The first use downloads about 4.5GB of engine and model files. Uses NVIDIA CUDA and runs on CPU on AMD/Intel. For normal work, large-v3-turbo with Vulkan support is recommended.",
@@ -333,7 +333,7 @@
     "whisper-large-v2-sync": "Whisper · Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 Sync Lite"
   },
-  "modelSizeShared": "Shared with Large v2 Sync",
+  "modelSizeShared": "Shared",
   "trClaude": "Claude (Requires API key)",
   "translationClaudeHtml": "<strong>Claude:</strong> User API key required<br>Strong at <strong>context</strong> understanding",
   "labelClaudeKey": "Claude API Key (optional)",
@@ -519,5 +519,6 @@
   "emptyHistoryHelp": "Processed files will show up here.",
   "langHelpShort": "Auto-detect works out each file",
   "outLabelOriginal": "Original",
-  "outLabelSubtitles": "subtitles"
+  "outLabelSubtitles": "subtitles",
+  "modelSizeSharedTip": "Shared with Large v2 Sync"
 }

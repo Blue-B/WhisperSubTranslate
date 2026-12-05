@@ -128,7 +128,7 @@
     "whisper-tiny": "Najmniejszy i najszybszy. Działa na CPU. Mniejsza dokładność.",
     "whisper-base": "Dokładniejszy niż Tiny. Do ogólnych napisów głosowych.",
     "whisper-small": "Szybka ekstrakcja napisów. Dobry do codziennego użytku.",
-    "whisper-medium": "Równowaga dokładności i szybkości. Domyślne polecane.",
+    "whisper-medium": "Równowaga dokładności i szybkości.",
     "whisper-large-v3-turbo": "Dokładność Large + 8x szybkość. Polecane dla wydajnych GPU.",
     "whisper-large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy. W długich filmach napisy mogą tracić synchronizację (F16 ~3.1GB).",
     "whisper-large-v2-sync": "Osobny silnik (Faster-Whisper) naprawiający napisy bez synchronizacji. Pierwsze użycie pobiera około 4,5 GB silnika i modelu. Używa CUDA na kartach NVIDIA, a na AMD/Intel działa na CPU. Do zwykłych zadań polecany jest large-v3-turbo z Vulkanem.",
@@ -333,7 +333,7 @@
     "whisper-large-v2-sync": "Whisper · Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 Sync Lite"
   },
-  "modelSizeShared": "Współdzielone z Large v2 Sync",
+  "modelSizeShared": "Wspólny",
   "trClaude": "Claude (Wymagany klucz API)",
   "translationClaudeHtml": "<strong>Claude:</strong> Wymagany klucz API użytkownika<br>Mocna strona: <strong>kontekst</strong>",
   "labelClaudeKey": "Klucz API Claude (opcjonalny)",
@@ -519,5 +519,6 @@
   "emptyHistoryHelp": "Przetworzone pliki pojawią się tutaj.",
   "langHelpShort": "Auto wykrywa język w każdym pliku",
   "outLabelOriginal": "Oryginał",
-  "outLabelSubtitles": "napisy"
+  "outLabelSubtitles": "napisy",
+  "modelSizeSharedTip": "Współdzielone z Large v2 Sync"
 }

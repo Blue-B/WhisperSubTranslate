@@ -161,7 +161,7 @@ function initCombo(input) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'combo-btn';
-  btn.textContent = '▾';
+  btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg>';
   btn.title = I18N[currentUiLang]?.comboSelectTitle || '목록에서 선택';
 
   const wrap = input.parentElement;
@@ -287,9 +287,8 @@ async function refreshModelList(btn, { quiet } = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   if (!menu || !window.electronAPI?.listProviderModels) return;
 
-  const original = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⋯';
+  btn.classList.add('is-loading');
   // 조회 전 목록(프리셋)을 백업해, 실패하면 그대로 복원한다.
   const previousItems = [...menu.children].map((item) => item.textContent);
   try {
@@ -317,7 +316,7 @@ async function refreshModelList(btn, { quiet } = {}) {
     }
   } finally {
     btn.disabled = false;
-    btn.textContent = original;
+    btn.classList.remove('is-loading');
   }
 }
 
@@ -408,7 +407,7 @@ function createCustomProviderCard(provider) {
       const refresh = document.createElement('button');
       refresh.type = 'button';
       refresh.className = 'model-refresh';
-      refresh.textContent = '↻';
+      refresh.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>';
       refresh.title = d.modelRefreshTitle || '모델 목록 불러오기';
       refresh.dataset.method = options.refreshMethod;
       refresh.dataset.list = options.list;

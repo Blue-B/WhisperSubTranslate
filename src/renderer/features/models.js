@@ -530,7 +530,7 @@ async function renderModels() {
         </div>
         <div class="model-row-meta-item" data-meta="size">
           <span class="model-row-meta-label">${D.modelMetaSize || 'Size'}</span>
-          <span class="model-row-meta-value${m.sizeKey === 'shared' ? ' is-text' : ''}">${m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size}</span>
+          <span class="model-row-meta-value${m.sizeKey === 'shared' ? ' is-text' : ''}"${m.sizeKey === 'shared' ? ` title="${_esc(D.modelSizeSharedTip || '')}"` : ''}>${m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size}</span>
         </div>
         <div class="model-row-meta-item" data-meta="vram">
           <span class="model-row-meta-label">${D.modelMetaVram || 'VRAM'}</span>
