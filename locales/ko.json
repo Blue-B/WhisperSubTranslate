@@ -621,5 +621,9 @@
   "inspSaveOriginal": "원문 자막도 저장",
   "inspOriginalMade": "원문 자막을 만들어요",
   "setSaveOriginal": "원문 자막도 저장",
-  "setSaveOriginalHelp": "번역을 켰을 때만 쓰여요. 끄면 번역된 파일만 남고, 번역이 모두 성공한 뒤에 원문 자막 파일을 지워요. 번역이 실패하면 원문은 그대로 남아요."
+  "setSaveOriginalHelp": "번역을 켰을 때만 쓰여요. 끄면 번역된 파일만 남고, 번역이 모두 성공한 뒤에 원문 자막 파일을 지워요. 번역이 실패하면 원문은 그대로 남아요.",
+  "sbGpuOn": "GPU 가속 사용 중",
+  "sbEngineVulkan": "Vulkan으로 작동 중",
+  "sbEngineCpu": "CPU로 작동 중",
+  "sbGpuOpenTitle": "장치 설정 열기"
 }

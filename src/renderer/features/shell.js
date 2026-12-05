@@ -315,7 +315,18 @@ function updateInspectorSummary() {
   set('engineValueTranslation', _translationSummary());
   const trValue = document.getElementById('engineValueTranslation');
   if (trValue) trValue.title = _selectedText('translationSelect');
-  set('engineValueDevice', _deviceSummary());
+  // The same icon as the sidebar row: bolt when the graphics card accelerates, chip for Vulkan or CPU.
+  const deviceValue = document.getElementById('engineValueDevice');
+  if (deviceValue) {
+    const device = resolveDevice();
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('class', 'icon insp-device-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', device.kind === 'cuda' ? '#i-zap' : '#i-cpu');
+    icon.appendChild(use);
+    deviceValue.replaceChildren(icon, document.createTextNode(device.name));
+  }
   renderStageChips();
   const method = document.getElementById('translationSelect')?.value || 'none';
   const off = document.getElementById('translationOffRow');
@@ -776,53 +787,88 @@ function renderSidebarLists() {
 // ---------------------------------------------------------------------------------------------------------------
 // Sidebar status: NVIDIA GPU acceleration pack (hidden without NVIDIA) and running model downloads
 // ---------------------------------------------------------------------------------------------------------------
+// What the row says, from the pack state and the engine the app really uses. icon: a symbol id; tone: 'ink' (works),
+// 'muted' (quiet fact or waiting), 'coral' (needs attention). Never a coloured dot.
 function _gpuSidebarState(status) {
   const d = I18N[currentUiLang] || I18N.ko;
-  if (!status?.enabled || status.state === 'inactive') return null;
-  const fallback = _gpuStatusData?.backend === 'vulkan' ? 'vulkan' : 'cpu';
-  const base = { label: d.gpuSbLabel, dot: 'busy', progress: null, note: d.gpuSbUntilReady, retry: false };
-  switch (status.state) {
-    case 'missing':
-      // Not started yet: only worth showing on a PC that has an NVIDIA card to accelerate.
-      return _gpuStatusData?.nvidia
-        ? { ...base, label: d.chipAccelPreparing(fallback), progress: 'indeterminate', note: '' }
-        : null;
-    case 'active':
-      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbReady}`, dot: 'ok', note: '' };
-    case 'downloading':
-      return {
-        ...base,
-        label: `${d.gpuSbLabel} · ${d.gpuSbDownloading(Math.round(status.percent || 0))}`,
-        progress: status.percent || 0,
-      };
-    case 'extracting':
-    case 'activating':
-      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbPreparing}`, progress: 'indeterminate' };
-    case 'verifying':
-      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbVerifying}`, progress: 'indeterminate' };
-    case 'waiting':
-      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbWaiting}`, dot: 'warn', note: d.gpuSbWaitingNote };
-    case 'paused':
-      return { ...base, label: `${d.gpuSbLabel} · ${d.gpuSbPaused}`, dot: 'warn', note: d.gpuSbPausedNote };
-    case 'disk-space':
-      return {
-        ...base,
-        label: d.chipNoAccel(fallback),
-        dot: 'bad',
-        note: `${d.gpuSbNoSpace(status.needGB)}. ${status.reason === 'app-drive' ? d.gpuSbNoSpaceAppDrive : d.packFailReason('disk')}`,
-        retry: status.reason !== 'readonly',
-      };
-    case 'failed':
-      return {
-        ...base,
-        label: d.chipNoAccel(fallback),
-        dot: 'bad',
-        note: status.reason === 'readonly' ? d.gpuSbReadonlyNote : d.packFailReason(status.reason),
-        retry: status.reason !== 'readonly',
-      };
-    default:
-      return base;
+  const gpu = typeof _gpuStatusData !== 'undefined' ? _gpuStatusData : null;
+  const device = document.getElementById('deviceSelect')?.value || 'auto';
+  const quiet = (kind) => ({
+    label: kind === 'vulkan' ? d.sbEngineVulkan : d.sbEngineCpu,
+    sub: '',
+    icon: 'i-cpu',
+    tone: 'muted',
+    progress: null,
+    note: '',
+    retry: false,
+  });
+  const fallback = gpu?.backend === 'vulkan' ? 'vulkan' : 'cpu';
+  // The user picked a device that does not use the pack: say what runs, nothing about the pack.
+  if (device === 'cpu') return quiet('cpu');
+  if (device === 'vulkan') return quiet(gpu?.vulkanAvailable ? 'vulkan' : 'cpu');
+  const pack = status?.enabled && status.state !== 'inactive' ? status : null;
+  const base = { sub: '', icon: 'i-download', tone: 'muted', progress: null, note: '', retry: false };
+  if (pack) {
+    switch (pack.state) {
+      case 'missing':
+        // Not started yet: only worth showing on a PC that has an NVIDIA card to accelerate.
+        if (gpu?.nvidia)
+          return { ...base, label: d.chipAccelPreparing(fallback), progress: 'indeterminate', note: d.gpuSbUntilReady };
+        break;
+      case 'active':
+        return { ...base, label: d.sbGpuOn, sub: resolveDevice().name, icon: 'i-zap', tone: 'ink' };
+      case 'downloading':
+        return {
+          ...base,
+          label: d.chipGpuDownloading(Math.round(pack.percent || 0)),
+          progress: pack.percent || 0,
+          note: d.gpuSbUntilReady,
+        };
+      case 'extracting':
+      case 'activating':
+        return {
+          ...base,
+          label: `${d.gpuSbLabel} · ${d.gpuSbPreparing}`,
+          progress: 'indeterminate',
+          note: d.gpuSbUntilReady,
+        };
+      case 'verifying':
+        return {
+          ...base,
+          label: `${d.gpuSbLabel} · ${d.gpuSbVerifying}`,
+          progress: 'indeterminate',
+          note: d.gpuSbUntilReady,
+        };
+      case 'waiting':
+        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel} · ${d.gpuSbWaiting}`, note: d.gpuSbWaitingNote };
+      case 'paused':
+        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel} · ${d.gpuSbPaused}`, note: d.gpuSbPausedNote };
+      case 'disk-space':
+        return {
+          ...base,
+          icon: 'i-circle-alert',
+          tone: 'coral',
+          label: d.chipNoAccel(fallback),
+          note: `${d.gpuSbNoSpace(pack.needGB)}. ${pack.reason === 'app-drive' ? d.gpuSbNoSpaceAppDrive : d.packFailReason('disk')}`,
+          retry: pack.reason !== 'readonly',
+        };
+      case 'failed':
+        return {
+          ...base,
+          icon: 'i-circle-alert',
+          tone: 'coral',
+          label: d.chipNoAccel(fallback),
+          note: pack.reason === 'readonly' ? d.gpuSbReadonlyNote : d.packFailReason(pack.reason),
+          retry: pack.reason !== 'readonly',
+        };
+      default:
+        break;
+    }
   }
+  if (!gpu) return null;
+  if (gpu.backend === 'cuda')
+    return { ...base, label: d.sbGpuOn, sub: resolveDevice().name, icon: 'i-zap', tone: 'ink' };
+  return quiet(fallback);
 }
 
 function renderGpuStatus() {
@@ -832,8 +878,12 @@ function renderGpuStatus() {
   const state = _gpuSidebarState(typeof _cudaPackStatus !== 'undefined' ? _cudaPackStatus : null);
   row.hidden = !state;
   if (state) {
-    document.getElementById('gpuDot').className = `status-dot ${state.dot}`;
+    row.dataset.tone = state.tone;
+    document.getElementById('gpuIconUse').setAttribute('href', `#${state.icon}`);
     document.getElementById('gpuStatusLabel').textContent = state.label;
+    const sub = document.getElementById('gpuStatusSub');
+    sub.textContent = state.sub;
+    sub.hidden = !state.sub;
     const note = document.getElementById('gpuStatusNote');
     note.textContent = state.note;
     note.hidden = !state.note;
@@ -845,6 +895,7 @@ function renderGpuStatus() {
     const retry = document.getElementById('gpuRetryBtn');
     retry.hidden = !state.retry;
     retry.textContent = (I18N[currentUiLang] || I18N.ko).cudaPackRetry;
+    document.getElementById('gpuStatusOpen').title = (I18N[currentUiLang] || I18N.ko).sbGpuOpenTitle;
   }
   refreshStatusVisibility();
 }
@@ -892,6 +943,12 @@ function renderDownloadStatus() {
 }
 
 function initSidebarStatus() {
+  // The row opens the device setting in Settings > Speech recognition.
+  document.getElementById('gpuStatusOpen')?.addEventListener('click', () => {
+    showSettingsView('transcription');
+    setTimeout(() => document.getElementById('deviceSelect')?.scrollIntoView({ block: 'center' }), 50);
+  });
+  document.getElementById('deviceSelect')?.addEventListener('change', () => renderGpuStatus());
   document.getElementById('gpuRetryBtn')?.addEventListener('click', async () => {
     applyCudaPackStatus(await window.electronAPI.retryCudaPack());
   });

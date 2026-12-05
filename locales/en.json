@@ -621,5 +621,9 @@
   "inspSaveOriginal": "Also save the original subtitles",
   "inspOriginalMade": "Creates the original subtitles",
   "setSaveOriginal": "Also save the original subtitles",
-  "setSaveOriginalHelp": "Applies only when translation is on. Off keeps just the translated files: the original subtitle file is removed after every translation succeeded. If a translation fails, the original stays."
+  "setSaveOriginalHelp": "Applies only when translation is on. Off keeps just the translated files: the original subtitle file is removed after every translation succeeded. If a translation fails, the original stays.",
+  "sbGpuOn": "GPU acceleration on",
+  "sbEngineVulkan": "Running on Vulkan",
+  "sbEngineCpu": "Running on CPU",
+  "sbGpuOpenTitle": "Open device settings"
 }

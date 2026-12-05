@@ -621,5 +621,9 @@
   "inspSaveOriginal": "原文の字幕も保存",
   "inspOriginalMade": "原文の字幕を作ります",
   "setSaveOriginal": "原文の字幕も保存",
-  "setSaveOriginalHelp": "翻訳をオンにしたときだけ使われます。オフにすると翻訳したファイルだけが残り、すべての翻訳が成功した後に原文の字幕ファイルを削除します。翻訳に失敗した場合、原文は残ります。"
+  "setSaveOriginalHelp": "翻訳をオンにしたときだけ使われます。オフにすると翻訳したファイルだけが残り、すべての翻訳が成功した後に原文の字幕ファイルを削除します。翻訳に失敗した場合、原文は残ります。",
+  "sbGpuOn": "GPU高速化を使用中",
+  "sbEngineVulkan": "Vulkanで動作中",
+  "sbEngineCpu": "CPUで動作中",
+  "sbGpuOpenTitle": "デバイス設定を開く"
 }

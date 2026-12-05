@@ -4914,3 +4914,60 @@ button.wiz-row:hover {
 .insp-check[hidden] {
   display: none;
 }
+
+/* Sidebar engine row: an icon and words, never a coloured dot. ink = works, muted = quiet fact or waiting, coral = needs a look. */
+.sb-gpu-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.sb-gpu-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+.sb-gpu[data-tone='ink'] .sb-gpu-icon {
+  color: var(--text);
+}
+.sb-gpu[data-tone='coral'] .sb-gpu-icon {
+  color: var(--accent-text);
+}
+.sb-gpu[data-tone='muted'] .sb-status-label {
+  font-weight: 450;
+  color: var(--text-2);
+}
+.sb-gpu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sb-gpu-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-gpu-sub[hidden],
+.sb-status-note[hidden] {
+  display: none;
+}
+.insp-device-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--text-2);
+}

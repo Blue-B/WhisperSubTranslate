@@ -621,5 +621,9 @@
   "inspSaveOriginal": "Zapisz też napisy oryginalne",
   "inspOriginalMade": "Tworzy napisy oryginalne",
   "setSaveOriginal": "Zapisz też napisy oryginalne",
-  "setSaveOriginalHelp": "Działa tylko przy włączonym tłumaczeniu. Wyłączone: zostają tylko przetłumaczone pliki, a plik napisów oryginalnych jest usuwany po udanym przetłumaczeniu wszystkiego. Jeśli tłumaczenie się nie uda, oryginał zostaje."
+  "setSaveOriginalHelp": "Działa tylko przy włączonym tłumaczeniu. Wyłączone: zostają tylko przetłumaczone pliki, a plik napisów oryginalnych jest usuwany po udanym przetłumaczeniu wszystkiego. Jeśli tłumaczenie się nie uda, oryginał zostaje.",
+  "sbGpuOn": "Przyspieszenie GPU włączone",
+  "sbEngineVulkan": "Działa na Vulkan",
+  "sbEngineCpu": "Działa na CPU",
+  "sbGpuOpenTitle": "Otwórz ustawienia urządzenia"
 }

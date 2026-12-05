@@ -621,5 +621,9 @@
   "inspSaveOriginal": "同时保存原文字幕",
   "inspOriginalMade": "生成原文字幕",
   "setSaveOriginal": "同时保存原文字幕",
-  "setSaveOriginalHelp": "仅在开启翻译时生效。关闭后只保留翻译后的文件：所有翻译成功后会删除原文字幕文件。如果翻译失败，原文会保留。"
+  "setSaveOriginalHelp": "仅在开启翻译时生效。关闭后只保留翻译后的文件：所有翻译成功后会删除原文字幕文件。如果翻译失败，原文会保留。",
+  "sbGpuOn": "正在使用 GPU 加速",
+  "sbEngineVulkan": "正在使用 Vulkan",
+  "sbEngineCpu": "正在使用 CPU",
+  "sbGpuOpenTitle": "打开设备设置"
 }

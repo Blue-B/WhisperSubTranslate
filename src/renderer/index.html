@@ -394,10 +394,17 @@
         <div class="sb-spacer"></div>
 
         <section class="sb-status" id="sbStatus" aria-live="polite" hidden>
-          <div class="sb-status-row" id="gpuStatusRow" hidden>
+          <div class="sb-status-row sb-gpu" id="gpuStatusRow" hidden>
             <div class="sb-status-head">
-              <span class="status-dot" id="gpuDot" aria-hidden="true"></span>
-              <span class="sb-status-label" id="gpuStatusLabel"></span>
+              <button type="button" class="sb-gpu-main" id="gpuStatusOpen">
+                <svg class="icon sb-gpu-icon" id="gpuIcon" aria-hidden="true">
+                  <use id="gpuIconUse" href="#i-cpu" />
+                </svg>
+                <span class="sb-gpu-text">
+                  <span class="sb-status-label" id="gpuStatusLabel"></span>
+                  <span class="sb-gpu-sub" id="gpuStatusSub"></span>
+                </span>
+              </button>
               <button type="button" class="link-btn" id="gpuRetryBtn" hidden></button>
             </div>
             <div class="thin-progress" id="gpuProgress" hidden><div id="gpuProgressFill"></div></div>

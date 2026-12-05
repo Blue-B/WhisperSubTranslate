@@ -836,8 +836,15 @@ async function run() {
   // The acceleration pack line lives at the bottom of the Models page.
   await w.evaluate(() => setView('models'));
   if (await w.locator('#cudaPackStatus').isVisible()) fail('CUDA pack card must stay hidden when no pack is managed');
-  if (await w.evaluate(() => !document.getElementById('gpuStatusRow').hidden))
-    fail('Sidebar GPU status must stay hidden when no pack is managed');
+  // Without a managed pack the row only states the engine in use, quietly (no alert, no retry).
+  const quietRow = await w.evaluate(() => ({
+    tone: document.getElementById('gpuStatusRow').dataset.tone,
+    retry: !document.getElementById('gpuRetryBtn').hidden,
+    text: document.getElementById('gpuStatusLabel').textContent,
+    dots: document.querySelectorAll('#gpuStatusRow .status-dot').length,
+  }));
+  if (quietRow.retry || quietRow.dots || !['muted', 'ink'].includes(quietRow.tone) || !quietRow.text)
+    fail(`Sidebar engine row without a pack wrong: ${JSON.stringify(quietRow)}`);
   for (const lang of ['ko', 'en', 'ja', 'zh', 'pl']) {
     await w.selectOption('#uiLanguageSelect', lang, { force: true });
     for (const status of [

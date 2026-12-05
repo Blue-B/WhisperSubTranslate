@@ -242,6 +242,7 @@ async function checkGpuCompatibility() {
   };
   updateSyncModelUI();
   if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
   const deviceStatus = document.getElementById('deviceStatus');
   if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
   syncLocalDevice();
