@@ -124,7 +124,7 @@ async function run() {
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
   await w.locator('#wizChoose .wiz-row[data-model="whisper-base"]').click();
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 7);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
   await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-7b-q4"]').click();
   const chosen = await w.evaluate(() => ({
     speech: _wiz.picks.speech,
@@ -133,10 +133,53 @@ async function run() {
   }));
   if (chosen.speech !== 'whisper-base' || chosen.translation !== 'hy-mt-mt3-7b-q4' || !chosen.chosen)
     fail(`Model choice not kept: ${JSON.stringify(chosen)}`);
+  // Cloud-only users: "I'll use an online translator" keeps the translation row but downloads no translation model.
+  await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.locator('#wizChoose .wiz-row[data-model="online"]').click();
+  const online = await w.evaluate(() => ({
+    pick: _wiz.picks.translation,
+    downloads: _wizardItems({ forDownload: true }).map((item) => item.key),
+    row: document.querySelector('#wizPicks .wiz-row[data-item="translation"] .wiz-row-name')?.textContent,
+  }));
+  if (online.pick !== 'online' || online.downloads.includes('translation') || !online.row)
+    fail(`Online translator pick wrong: ${JSON.stringify(online)}`);
+  // Downloads that fail (offline): Back cancels them and returns to the picks; "Skip for now" finishes the setup.
+  await w.evaluate(() => {
+    _wiz.hw.nvidia = false; // no acceleration pack download in this test
+    window.__downloadCatalogModel = downloadCatalogModel;
+    downloadCatalogModel = async () => ({ success: false, error: 'getaddrinfo ENOTFOUND huggingface.co' });
+  });
+  await w.locator('#wizNext').click();
+  await w.waitForSelector('#wizProgress .wiz-row[data-item="speech"][data-state="failed"]');
+  const failedStep = await w.evaluate(() => ({
+    rows: [...document.querySelectorAll('#wizProgress .wiz-row')].map((row) => row.dataset.item),
+    skip: !document.querySelector('#wizProgress .wiz-row[data-item="speech"] .wiz-skip').hidden,
+    back: !document.getElementById('wizBack').hidden,
+  }));
+  if (failedStep.rows.join() !== 'speech' || !failedStep.skip || !failedStep.back)
+    fail(`Failed download step wrong: ${JSON.stringify(failedStep)}`);
   await w.locator('#wizBack').click();
-  await w.waitForSelector('#wizBody .wiz-lang');
-  await w.evaluate(() => window.__E2E_HOOK__.skipFirstRun());
+  await w.waitForSelector('#wizPicks .wiz-row[data-item="translation"]');
+  await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-1.8b"]').click();
+  await w.locator('#wizNext').click();
+  await w.waitForSelector('#wizProgress .wiz-row[data-item="translation"][data-state="failed"]');
+  await w.locator('#wizProgress .wiz-row[data-item="translation"] .wiz-skip').click();
   await w.waitForSelector('#sheetLayer', { state: 'hidden' });
+  const skipped = await w.evaluate(async () => {
+    downloadCatalogModel = window.__downloadCatalogModel;
+    const keys = (await window.electronAPI.loadApiKeys()).keys;
+    return {
+      translation: document.getElementById('translationSelect').value,
+      saved: keys.selectedTranslation,
+      local: keys.localModelId,
+      wizard: keys.firstRunWizard,
+    };
+  });
+  if (skipped.translation !== 'local' || skipped.saved !== 'local' || skipped.local !== 'mt3-1.8b' || skipped.wizard)
+    fail(`Skip for now did not keep the picks: ${JSON.stringify(skipped)}`);
   await w
     .waitForFunction(async () => (await window.electronAPI.loadApiKeys()).keys.firstRunDone === true, null, {
       timeout: 10000,
@@ -154,7 +197,7 @@ async function run() {
   if (wizardSaved?.step !== 'download' || wizardSaved.speech !== 'whisper-base')
     fail('Wizard resume state was not saved');
   ok(
-    'First run: four-step setup, language preselected, no skip, every model selectable with fit text, resume state saved'
+    'First run: four-step setup, language preselected, not dismissable, every model selectable with fit text, online translator pick, Back from failed downloads, Skip for now keeps the picks, resume state saved'
   );
 
   // The language switch next to Settings changes the interface language.

@@ -2,25 +2,44 @@
 // Sheets: a centred panel over the dimmed app. Used for the one-time confirmation before a model download
 // and for the first-run setup. Only one sheet is open at a time; Esc and the backdrop dismiss it.
 
-let _openSheet = null; // { el, resolve, previousFocus }
+let _openSheet = null; // { el, resolve, previousFocus, modal, render, onClose }
+// Sheets waiting for a modal sheet (the first-run setup) to close, oldest first. Each is shown as asked when its turn
+// comes; nothing is answered on the user's behalf while it waits.
+const _sheetQueue = [];
 
 function _sheetLayer() {
   return document.getElementById('sheetLayer');
 }
 
 // modal: Esc and the backdrop do not close it (the first-run setup must be completed).
-function _showSheet(el, resolve, { modal = false } = {}) {
-  if (_openSheet) _closeSheet(false);
-  const layer = _sheetLayer();
-  layer.hidden = false;
+// render: fills the sheet and moves focus; it runs when the sheet is really shown (also after waiting in the queue),
+// so two waiting sheets that share markup never overwrite each other.
+// onClose: runs however the sheet is closed (button, Esc or backdrop).
+function _showSheet(el, resolve, { modal = false, render = null, onClose = null } = {}) {
+  const request = { el, resolve, modal, render, onClose };
+  if (_openSheet?.modal) {
+    _sheetQueue.push(request);
+    return;
+  }
+  if (_openSheet && modal) {
+    // A modal sheet goes on top of an open question: the question waits and comes back afterwards, unanswered.
+    const waiting = _openSheet;
+    _openSheet = null;
+    waiting.el.hidden = true;
+    _sheetQueue.unshift(waiting);
+  } else if (_openSheet) {
+    _closeSheet(false);
+  }
+  _sheetLayer().hidden = false;
   el.hidden = false;
-  _openSheet = { el, resolve, previousFocus: document.activeElement, modal };
+  _openSheet = { ...request, previousFocus: document.activeElement };
   document.getElementById('appShell')?.setAttribute('inert', '');
+  if (render) render();
 }
 
 function _closeSheet(result) {
   if (!_openSheet) return;
-  const { el, resolve, previousFocus } = _openSheet;
+  const { el, resolve, previousFocus, onClose } = _openSheet;
   _openSheet = null;
   el.hidden = true;
   _sheetLayer().hidden = true;
@@ -32,7 +51,10 @@ function _closeSheet(result) {
       /* the opener may be gone */
     }
   }
+  if (onClose) onClose();
   resolve(result);
+  const next = _sheetQueue.shift();
+  if (next) _showSheet(next.el, next.resolve, next);
 }
 
 // Small confirmation sheet. Resolves true (primary) or false (cancel, Esc, backdrop).
@@ -40,16 +62,18 @@ function askConfirm({ title, body, okLabel, cancelLabel }) {
   const d = I18N[currentUiLang] || I18N.ko;
   return new Promise((resolve) => {
     const sheet = document.getElementById('confirmSheet');
-    document.getElementById('confirmTitle').textContent = title || '';
-    document.getElementById('confirmBody').textContent = body || '';
-    const ok = document.getElementById('confirmOk');
-    const cancel = document.getElementById('confirmCancel');
-    ok.textContent = okLabel || d.confirmOk || 'OK';
-    cancel.textContent = cancelLabel || d.btnCancel || 'Cancel';
-    ok.onclick = () => _closeSheet(true);
-    cancel.onclick = () => _closeSheet(false);
-    _showSheet(sheet, resolve);
-    ok.focus();
+    const render = () => {
+      document.getElementById('confirmTitle').textContent = title || '';
+      document.getElementById('confirmBody').textContent = body || '';
+      const ok = document.getElementById('confirmOk');
+      const cancel = document.getElementById('confirmCancel');
+      ok.textContent = okLabel || d.confirmOk || 'OK';
+      cancel.textContent = cancelLabel || d.btnCancel || 'Cancel';
+      ok.onclick = () => _closeSheet(true);
+      cancel.onclick = () => _closeSheet(false);
+      ok.focus();
+    };
+    _showSheet(sheet, resolve, { render });
   });
 }
 
@@ -181,8 +205,12 @@ async function _isCatalogInstalled(m) {
   }
 }
 
+// The translation pick that downloads no model: the user will use an online translator (DeepL, ChatGPT, ...).
+const WIZ_ONLINE = 'online';
+
 // The three parts, in download order. The pack row exists only with an NVIDIA card whose pack is managed.
-function _wizardItems() {
+// The online-translator pick shows as a row on step 2 but has nothing to download.
+function _wizardItems({ forDownload = false } = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   const items = [];
   if (_wiz.hw.nvidia && _cudaPackStatus?.enabled && _cudaPackStatus.state !== 'inactive') {
@@ -194,6 +222,11 @@ function _wizardItems() {
     });
   }
   for (const part of ['speech', 'translation']) {
+    if (part === 'translation' && _wiz.picks.translation === WIZ_ONLINE) {
+      if (!forDownload)
+        items.push({ key: part, online: true, name: d.wizOnlineName, reason: d.wizOnlineReason, gb: 0 });
+      continue;
+    }
     const m = _catalogEntry(_wiz.picks[part]);
     items.push({
       key: part,
@@ -246,7 +279,7 @@ function _wizardLanguageStep() {
     title: d.wizLangTitle,
     sub: d.wizLangSub,
     pose: 'idle',
-    next: { label: d.wizNext, run: _wizardPcStep },
+    next: { label: d.wizNext, run: _wizardPcStep, disabled: !_wiz.hw },
   });
   const list = _el('div', 'wiz-langs');
   list.setAttribute('role', 'radiogroup');
@@ -275,7 +308,11 @@ function _wizardPartRow(part, item) {
   row.dataset.item = part;
   const text = _el('span', 'wiz-row-text');
   text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-reason', item.reason));
-  row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), _el('span', 'wiz-row-action', d.wizChange));
+  row.append(
+    text,
+    _el('span', 'wiz-row-size', item.online ? '' : _fmtGb(item.gb)),
+    _el('span', 'wiz-row-action', d.wizChange)
+  );
   row.addEventListener('click', () => _wizardChooseStep(part));
   return row;
 }
@@ -369,6 +406,23 @@ async function _wizardChooseStep(part) {
     });
     list.appendChild(row);
   }
+  if (part === 'translation') {
+    // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
+    const row = _el('button', 'wiz-row is-choice');
+    row.type = 'button';
+    row.dataset.model = WIZ_ONLINE;
+    row.setAttribute('role', 'radio');
+    row.setAttribute('aria-checked', String(_wiz.picks.translation === WIZ_ONLINE));
+    const text = _el('span', 'wiz-row-text');
+    text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
+    row.append(text, _el('span', 'wiz-row-size'), _el('span', 'wiz-row-fit'));
+    row.addEventListener('click', () => {
+      _wiz.picks.translation = WIZ_ONLINE;
+      _wiz.picks.translationChosen = true;
+      _wizardPcStep();
+    });
+    list.appendChild(row);
+  }
   const hw2 = await readModelsHardware();
   await Promise.all(
     models.map(async (m) => {
@@ -409,7 +463,7 @@ function _itemState(item) {
 
 // The plain reason a part could not be downloaded.
 function _itemFailReason(item, d) {
-  if (item.key === 'pack') return d.packFailReason(_cudaPackStatus?.reason || 'failed');
+  if (item.key === 'pack') return d.packFailReason(_cudaPackStatus?.reason || _cudaPackStatus?.state || 'failed');
   return item.error ? getLocalizedError(item.error) : '';
 }
 
@@ -497,10 +551,39 @@ async function _runWizardDownloads(run) {
   if (alive()) _wizardReadyStep();
 }
 
+// Back from the downloads: stop this setup's model downloads, then return to the picks. Nothing is kept as
+// half-chosen: a restart starts the setup from the beginning again.
+async function _wizardBackFromDownloads() {
+  const items = _wiz.items || [];
+  _wiz.run += 1; // the running download loop stops at its next check
+  clearInterval(_wiz.timer);
+  document.getElementById('wizBack').disabled = true;
+  const busy = items.filter((item) => item.model && !item.done);
+  try {
+    if (busy.some((item) => item.model.category === 'translation')) {
+      for (const item of busy) if (item.model.hyId) await window.electronAPI.localModelCancel?.(item.model.hyId);
+    }
+    if (busy.some((item) => item.model.category !== 'translation')) await window.electronAPI.whisperModelCancel?.();
+  } catch (_e) {
+    /* a download that already ended has nothing to cancel */
+  }
+  // Wait for the cancelled downloads to let go, so Start can begin them again at once.
+  const ids = busy.map((item) => item.model.id);
+  for (let waited = 0; waited < 10000 && ids.some((id) => _downloadingModels.has(id)); waited += 100)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  try {
+    await window.electronAPI.saveApiKeys({ firstRunWizard: null });
+  } catch (_e) {
+    /* the next start shows the setup from the beginning either way */
+  }
+  document.getElementById('wizBack').disabled = false;
+  if (_wiz) _wizardPcStep();
+}
+
 async function _wizardDownloadStep() {
   const d = I18N[currentUiLang] || I18N.ko;
   _wiz.step = 3;
-  _wiz.items = _wizardItems();
+  _wiz.items = _wizardItems({ forDownload: true });
   _wiz.run = (_wiz.run || 0) + 1;
   _wiz.startedAt = Date.now();
   _wiz.startFraction = 0;
@@ -511,7 +594,12 @@ async function _wizardDownloadStep() {
   } catch (_e) {
     /* the setup still runs; it just starts over after a restart */
   }
-  _wizardChrome({ title: d.wizDownloadTitle, sub: d.wizDownloadSub, pose: 'downloading' });
+  _wizardChrome({
+    title: d.wizDownloadTitle,
+    sub: d.wizDownloadSub,
+    pose: 'downloading',
+    back: _wizardBackFromDownloads,
+  });
   const list = _el('div', 'wiz-list');
   list.id = 'wizProgress';
   for (const item of _wiz.items) {
@@ -536,15 +624,16 @@ async function _wizardDownloadStep() {
     });
     const actions = _el('span', 'wiz-row-actions');
     actions.appendChild(retry);
-    if (item.key === 'pack') {
-      const skip = _el('button', 'link-btn wiz-skip', d.wizPackSkipBtn);
-      skip.type = 'button';
-      skip.hidden = true;
-      skip.addEventListener('click', () => {
-        _wiz.packSkipped = true;
-      });
-      actions.appendChild(skip);
-    }
+    const skip = _el('button', 'link-btn wiz-skip', item.key === 'pack' ? d.wizPackSkipBtn : d.wizSkipForNow);
+    skip.type = 'button';
+    skip.hidden = true;
+    skip.addEventListener('click', () => {
+      if (item.key === 'pack') _wiz.packSkipped = true;
+      // A model that cannot be downloaded now: finish the setup; the app asks for the one-time download when a job
+      // first needs it.
+      else _finishWizard();
+    });
+    actions.appendChild(skip);
     const line = _el('span', 'wiz-row-line');
     line.appendChild(_el('i', 'wiz-row-fill'));
     row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), actions, line);
@@ -576,9 +665,12 @@ function _wizardReadyStep() {
   document.getElementById('wizNext').focus();
 }
 
+// Also used by "Skip for now" on a failed download: the picks still become the selection, so the first job that
+// needs a missing model asks for its one-time download.
 async function _finishWizard() {
+  if (!_wiz) return;
   const speech = _catalogEntry(_wiz.picks.speech);
-  const translation = _catalogEntry(_wiz.picks.translation);
+  const translation = _catalogEntry(_wiz.picks.translation); // none for the online-translator pick
   const speechKey = speech.id.replace(/^whisper-/, '');
   try {
     availableModels = (await window.electronAPI.checkModelStatus()) || availableModels;
@@ -592,14 +684,20 @@ async function _finishWizard() {
     modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
   }
   const localSelect = document.getElementById('localModelSelect');
-  if (localSelect && translation.hyId) {
+  if (localSelect && translation?.hyId) {
     localSelect.value = translation.hyId;
     localSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // The local model the setup downloaded is what translates from now on.
+  const translationSelect = document.getElementById('translationSelect');
+  if (translation?.hyId && translationSelect) {
+    translationSelect.value = 'local';
+    translationSelect.dispatchEvent(new Event('change', { bubbles: true }));
   }
   try {
     await window.electronAPI.saveApiKeys({
       selectedModel: speechKey,
-      localModelId: translation.hyId,
+      ...(translation?.hyId && { localModelId: translation.hyId, selectedTranslation: 'local' }),
       firstRunDone: true,
       firstRunWizard: null,
     });
@@ -623,33 +721,40 @@ async function skipFirstRunForTests() {
   await window.electronAPI.saveApiKeys({ firstRunDone: true, firstRunWizard: null });
 }
 
+// The sheet opens at once (before the hardware read, which loads the GPU libraries and takes a few seconds), so no job
+// can start under it. Step 1 needs no hardware; the later steps wait for it.
 async function showFirstRunWizard(resume = null) {
   const sheet = document.getElementById('firstRunSheet');
+  const wiz = { step: 1, hw: null, recommended: null, picks: {}, packSkipped: false, run: 0 };
+  _wiz = wiz;
+  const opened = new Promise((resolve) => _showSheet(sheet, resolve, { modal: true }));
+  if (!resume) _wizardLanguageStep();
+  else {
+    _wizardChrome({ title: (I18N[currentUiLang] || I18N.ko).wizDownloadTitle, sub: '', pose: 'downloading' });
+    document.getElementById('wizBody').replaceChildren();
+  }
   const hw = await readHardware();
+  if (_wiz !== wiz) return opened;
   const recommended = recommendModels({ vramGB: hw.vramGB, ramGB: hw.ramGB });
-  _wiz = {
-    step: 1,
+  Object.assign(wiz, {
     hw,
     recommended,
     picks: { speech: recommended.speech.id, translation: recommended.translation.id },
-    packSkipped: false,
-    run: 0,
-  };
+  });
   if (resume) {
     if (_catalogEntry(resume.speech)) {
-      _wiz.picks.speech = resume.speech;
-      _wiz.picks.speechChosen = resume.speech !== recommended.speech.id;
+      wiz.picks.speech = resume.speech;
+      wiz.picks.speechChosen = resume.speech !== recommended.speech.id;
     }
-    if (_catalogEntry(resume.translation)) {
-      _wiz.picks.translation = resume.translation;
-      _wiz.picks.translationChosen = resume.translation !== recommended.translation.id;
+    if (_catalogEntry(resume.translation) || resume.translation === WIZ_ONLINE) {
+      wiz.picks.translation = resume.translation;
+      wiz.picks.translationChosen = resume.translation !== recommended.translation.id;
     }
+    _wizardDownloadStep();
+  } else if (wiz.step === 1) {
+    _wizardLanguageStep(); // the Next button waited for the hardware
   }
-  return new Promise((resolve) => {
-    _showSheet(sheet, resolve, { modal: true });
-    if (resume) _wizardDownloadStep();
-    else _wizardLanguageStep();
-  });
+  return opened;
 }
 
 // A fresh install: nothing saved yet, no history, no model on disk, and the setup was never finished.
@@ -782,38 +887,37 @@ async function openReportSheet(file, { diagnosticsOnly = false } = {}) {
     input.friendly = '';
   }
   const report = await window.electronAPI.buildErrorReport(input);
-  document.getElementById('reportTitle').textContent = d.reportTitle;
-  document.getElementById('reportSub').textContent = d.reportSub;
-  document.getElementById('reportText').textContent = report.text;
-  document.getElementById('reportNote').textContent = d.reportSendNote;
-  const logs = document.getElementById('reportLogs');
-  logs.textContent = d.reportOpenLogs;
-  logs.onclick = () => window.electronAPI.openErrorLogLocation();
-  const copy = document.getElementById('reportCopy');
-  copy.textContent = d.reportCopy;
-  copy.onclick = async () => {
-    await navigator.clipboard.writeText(report.text);
-    showToast(d.reportCopied);
-  };
-  const issue = document.getElementById('reportIssue');
-  issue.textContent = d.reportIssue;
-  issue.onclick = () => window.electronAPI.openExternal(report.issueUrl);
-  const send = document.getElementById('reportSend');
-  const status = document.getElementById('reportStatus');
-  status.textContent = '';
-  status.dataset.tone = '';
-  copy.classList.remove('btn-primary');
-  copy.classList.add('btn-secondary');
-  const sender = createReportSender({ send, copy, status, d });
-  send.onclick = sender.click;
-  const close = document.getElementById('reportClose');
-  close.textContent = d.reportClose;
-  close.onclick = () => {
-    sender.stop();
-    _closeSheet(false);
-  };
-  return new Promise((resolve) => {
-    _showSheet(sheet, resolve);
+  let sender = null;
+  const render = () => {
+    document.getElementById('reportTitle').textContent = d.reportTitle;
+    document.getElementById('reportSub').textContent = d.reportSub;
+    document.getElementById('reportText').textContent = report.text;
+    document.getElementById('reportNote').textContent = d.reportSendNote;
+    const logs = document.getElementById('reportLogs');
+    logs.textContent = d.reportOpenLogs;
+    logs.onclick = () => window.electronAPI.openErrorLogLocation();
+    const copy = document.getElementById('reportCopy');
+    copy.textContent = d.reportCopy;
+    copy.onclick = async () => {
+      await navigator.clipboard.writeText(report.text);
+      showToast(d.reportCopied);
+    };
+    const issue = document.getElementById('reportIssue');
+    issue.textContent = d.reportIssue;
+    issue.onclick = () => window.electronAPI.openExternal(report.issueUrl);
+    const send = document.getElementById('reportSend');
+    const status = document.getElementById('reportStatus');
+    status.textContent = '';
+    status.dataset.tone = '';
+    copy.classList.remove('btn-primary');
+    copy.classList.add('btn-secondary');
+    sender = createReportSender({ send, copy, status, d });
+    send.onclick = sender.click;
+    const close = document.getElementById('reportClose');
+    close.textContent = d.reportClose;
+    close.onclick = () => _closeSheet(false);
     close.focus();
-  });
+  };
+  // The send cooldown timer stops however the sheet closes (button, Esc or backdrop).
+  return new Promise((resolve) => _showSheet(sheet, resolve, { render, onClose: () => sender?.stop() }));
 }
