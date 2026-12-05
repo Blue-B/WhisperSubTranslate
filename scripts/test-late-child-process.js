@@ -16,6 +16,9 @@ async function runLateChildProcessTests() {
   const outputEnd = source.indexOf("currentProcess.on('error'", output);
   const helper = source.indexOf('function sendToRenderer(');
   const helperEnd = source.indexOf('function setMainWindow(', helper);
+  // The stderr filter is real code too: only error lines of whisper's stderr reach the log.
+  const visible = source.indexOf('function userVisibleWhisperStderr(');
+  const visibleEnd = source.indexOf('\n}\n', visible) + 3;
   assert.ok(capture >= 0 && captureEnd > capture && output > captureEnd && outputEnd > output);
   assert.ok(helper >= 0 && helperEnd > helper);
 
@@ -98,7 +101,10 @@ async function runLateChildProcessTests() {
         },
       });
       vm.runInContext(
-        source.slice(helper, helperEnd) + source.slice(capture, captureEnd) + source.slice(output, outputEnd),
+        source.slice(helper, helperEnd) +
+          source.slice(visible, visibleEnd) +
+          source.slice(capture, captureEnd) +
+          source.slice(output, outputEnd),
         context
       );
       assert.ok(context.childProcessIds.has(child.pid));

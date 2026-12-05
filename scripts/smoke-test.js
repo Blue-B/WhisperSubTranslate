@@ -2558,7 +2558,8 @@ async function runLongGapCheck() {
     } finally {
       Date.now = realNow;
     }
-    // 클립 받아쓰기(quiet)는 whisper stdout/stderr를 사용자 로그로 보내지 않는다. 본 받아쓰기는 그대로 보낸다.
+    // 클립 받아쓰기(quiet)는 whisper stdout/stderr를 사용자 로그로 보내지 않는다. 본 받아쓰기는 자막 줄과
+    // stderr의 오류 줄만 보낸다(모델·백엔드 정보 같은 디버그 줄은 실패 시 오류 로그 파일로).
     if (process.platform !== 'win32') {
       const exe = path.join(root, 'whisper-cli');
       fs.writeFileSync(
@@ -2568,6 +2569,7 @@ async function runLongGapCheck() {
           'while [ $# -gt 0 ]; do [ "$1" = "-of" ] && of="$2"; shift; done',
           'echo "[00:00:00.000 --> 00:00:01.000]  clip text"',
           'echo "whisper_init_from_file: loading model" >&2',
+          'echo "whisper_vad_init: failed to open vad file" >&2',
           'printf "1\\n00:00:00,000 --> 00:00:01,000\\nclip text\\n" > "$of.srt"',
           ': > "$of.extra"',
         ].join('\n'),
@@ -2583,8 +2585,9 @@ async function runLongGapCheck() {
         logLines().some((line) => line.includes('clip text')),
         logLines().join('')
       );
+      assert.ok(!logLines().some((line) => line.includes('loading model')), logLines().join(''));
       assert.ok(
-        logLines().some((line) => line.includes('loading model')),
+        logLines().some((line) => line.includes('[ERROR] whisper_vad_init: failed to open vad file')),
         logLines().join('')
       );
       // 클립 결과는 outputDir(gapcheck_ 폴더)에 생긴다. 멈춘 클립은 timeoutMs에 끊긴다.

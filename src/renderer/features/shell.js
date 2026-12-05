@@ -125,10 +125,13 @@ function initNavigation() {
     if (!isProcessing && !translationSessionActive) setWorkspaceMode('compose');
     else renderRunView();
   });
-  document
-    .getElementById('runReportBtn')
-    ?.addEventListener('click', () => openReportSheet(fileQueue[selectedRunIndex]));
+  initRunMoreMenu();
+  document.getElementById('runReportBtn')?.addEventListener('click', () => {
+    closeRunMoreMenu();
+    openReportSheet(fileQueue[selectedRunIndex]);
+  });
   document.getElementById('runRemoveBtn')?.addEventListener('click', () => {
+    closeRunMoreMenu();
     removeFromQueue(selectedRunIndex);
     selectedRunIndex = Math.min(selectedRunIndex, fileQueue.length - 1);
     if (!fileQueue.length || (!isProcessing && !translationSessionActive)) setWorkspaceMode('compose');
@@ -517,6 +520,10 @@ function renderRunOutputs(file) {
       return li;
     })
   );
+  // A failed or stopped file made nothing: say so instead of "they appear here when processing is done".
+  const d = I18N[currentUiLang] || I18N.ko;
+  const ended = file && ['error', 'stopped'].includes(file.status);
+  empty.textContent = ended ? d.runOutputNone || d.runOutputEmpty : d.runOutputEmpty;
   empty.hidden = entries.length > 0;
   folderBtn.disabled = entries.length === 0;
 }
@@ -570,8 +577,12 @@ function renderRunView() {
   // Stop stays reachable while a job runs, also when a finished file is on screen.
   document.getElementById('stopBtn').style.display = active || running ? 'inline-flex' : 'none';
   document.getElementById('runRetryBtn').hidden = !failed;
-  document.getElementById('runReportBtn').hidden = !failed || !file.lastError;
-  document.getElementById('runRemoveBtn').hidden = !failed || active;
+  const report = document.getElementById('runReportBtn');
+  const remove = document.getElementById('runRemoveBtn');
+  report.hidden = !failed || !file.lastError;
+  remove.hidden = !failed || active;
+  document.getElementById('runMore').hidden = report.hidden && remove.hidden;
+  if (report.hidden && remove.hidden) closeRunMoreMenu();
   document.getElementById('runBackBtn').hidden = running;
   if (!active) {
     // A file that is not being worked on shows its own result, not the running job's progress.
@@ -635,6 +646,34 @@ function renderLanguageMenu() {
       return item;
     })
   );
+}
+
+// The "more" menu of a failed file in the processing header (Report a problem, Remove from the list).
+function closeRunMoreMenu() {
+  document.getElementById('runMoreMenu')?.setAttribute('hidden', '');
+  document.getElementById('runMoreBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+function initRunMoreMenu() {
+  const button = document.getElementById('runMoreBtn');
+  const menu = document.getElementById('runMoreMenu');
+  if (!button || !menu) return;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!menu.hidden) return closeRunMoreMenu();
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    menu.querySelector('button:not([hidden])')?.focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (!menu.hidden && !menu.contains(event.target)) closeRunMoreMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      closeRunMoreMenu();
+      button.focus();
+    }
+  });
 }
 
 function closeLanguageMenu() {
@@ -979,6 +1018,7 @@ function initShell() {
   initInspectorSummary();
   initSidebarStatus();
   renderRecent();
+  initActivityLogFit();
   document.getElementById('viewWorkspace').dataset.mode = 'compose';
   // Shortcut hints follow the platform: Ctrl on Windows and Linux, ⌘ on macOS.
   if (/Mac/i.test(navigator.platform)) {
@@ -986,6 +1026,41 @@ function initShell() {
       kbd.textContent = kbd.textContent.replace('Ctrl', '⌘');
     });
   }
+}
+
+// The open Activity log takes 200 px when there is room and shrinks (down to 64 px) before the subtitle list gets
+// shorter than 160 px, so a short or narrow window still shows several subtitle lines.
+const LOG_FIT = { min: 64, max: 200, docMin: 160 };
+
+function fitActivityLog() {
+  const pane = document.getElementById('progressView');
+  const panel = document.getElementById('activityPanel');
+  const doc = document.getElementById('docScroll');
+  const log = document.getElementById('output');
+  if (!pane || pane.hidden || !panel?.open || !doc || !log) return;
+  const current = log.getBoundingClientRect().height;
+  const room = doc.getBoundingClientRect().height - LOG_FIT.docMin;
+  const next = Math.round(Math.max(LOG_FIT.min, Math.min(LOG_FIT.max, current + room)));
+  if (Math.abs(next - current) >= 1) pane.style.setProperty('--log-h', `${next}px`);
+}
+
+function initActivityLogFit() {
+  const pane = document.getElementById('progressView');
+  const panel = document.getElementById('activityPanel');
+  if (!pane || !panel || typeof ResizeObserver !== 'function') return;
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      fitActivityLog();
+    });
+  };
+  const observer = new ResizeObserver(schedule);
+  observer.observe(pane);
+  const head = pane.querySelector('.run-head');
+  if (head) observer.observe(head);
+  panel.addEventListener('toggle', schedule);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

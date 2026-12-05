@@ -70,9 +70,25 @@ function showToast(message, options = {}) {
   }
 
   document.body.appendChild(toast);
+  _placeToast(toast);
 
   // 5초 후 자동 제거
   setTimeout(() => toast.remove(), 5000);
+}
+
+// The toast sits above an open Activity log instead of over its last lines; with no room above it, at the top.
+function _placeToast(toast) {
+  const panel = document.getElementById('activityPanel');
+  if (!panel?.open || !panel.getClientRects().length) return;
+  const top = panel.getBoundingClientRect().top;
+  if (top >= window.innerHeight) return;
+  const bottom = window.innerHeight - top + 12;
+  if (window.innerHeight - bottom - toast.offsetHeight < 80) {
+    toast.style.top = '16px';
+    toast.style.bottom = 'auto';
+  } else {
+    toast.style.bottom = `${bottom}px`;
+  }
 }
 
 // Utility: sleep function for delays (지연용 sleep 함수)
@@ -105,14 +121,16 @@ const _LOG_CATS = [
 ];
 // whisper 전사 출력 줄 감지: " [00:00:15.320 --> 00:00:19.460]   text" 형태.
 const _TRANSCRIPT_LINE_RE = /\[\d{1,2}:\d{2}:\d{2}[.,]\d{3}\s*-->/;
+const _ZERO_COUNT_RE =
+  /(?:failed|stopped|errors?|실패|중지|失敗|停止|中止|失败|błędy|zatrzymane|nieudane)\s*[:：]?\s*0(?![\d]|[.,]\d)[^\s,)]*/gi;
 function _classifyLog(line) {
   // 전사 줄은 상태 메시지가 아니라 자막 "내용"이다. 내용에 error/errors/fail 같은
   // 단어가 들어있어도(예: TypeScript errors 강의) 에러 줄로 오분류하면 안 되므로
   // 키워드 매칭을 건너뛰고 info(·)로 처리한다.
   if (_TRANSCRIPT_LINE_RE.test(line)) return _LOG_CATS[_LOG_CATS.length - 1];
   // 따옴표 안은 인용한 자막 원문이다("원문 그대로 둡니다 (3/9 "停止…")"). 그 안의 낱말로 분류하지 않는다.
-  // 'failed: 0'(실패 0건)은 실패가 아니다.
-  const status = line.replace(/"[^"]*"/g, '""').replace(/\bfailed:\s*0\b/gi, '');
+  // A zero count is not an event: 'failed: 0', '실패: 0개', '중지: 0개', '停止: 0件', 'Błędy: 0' and so on.
+  const status = line.replace(/"[^"]*"/g, '""').replace(_ZERO_COUNT_RE, '');
   for (const c of _LOG_CATS) if (c.re.test(status)) return c;
   return _LOG_CATS[_LOG_CATS.length - 1];
 }
@@ -121,21 +139,42 @@ function _ts() {
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
-let _lastLog = { cat: null, count: 0, groupEl: null };
+let _lastLog = { fold: null, count: 0, groupEl: null };
 const _LOG_GROUP_THRESHOLD = 3; // 3개 이상 연속이면 "... 외 N개"
+
+// What may fold into "... n more items": runs of transcript lines and of "name 40%" download steps. Status lines are
+// never folded, so a real step is not hidden among the subtitle text.
+function _foldKind(line) {
+  if (_TRANSCRIPT_LINE_RE.test(line)) return 'transcript';
+  if (/\s\d{1,3}%$/.test(line)) return 'percent';
+  return null;
+}
+
+// One log row: the time and the icon in their own columns, so a long line wraps under its text, not under the time.
+// title keeps the raw line (the problem report reads it).
+function _fillLogRow(el, cat, text, raw = text) {
+  const time = document.createElement('span');
+  time.className = 'log-ts';
+  time.textContent = _ts();
+  const icon = document.createElement('span');
+  icon.className = 'log-ic';
+  icon.textContent = cat.icon;
+  const body = document.createElement('span');
+  body.className = 'log-tx';
+  body.textContent = text;
+  el.replaceChildren(time, icon, body);
+  if (raw) el.title = raw;
+}
 
 function _appendLogLine(output, line) {
   const cat = _classifyLog(line);
-  // Keep local runtime, fallback and completion notices visible rather than folding them into translation logs.
-  const sameAsPrev =
-    !/^(?:로컬 번역:|Local translation:|ローカル翻訳:|本地翻译：|Tłumaczenie lokalne:)/.test(line) &&
-    _lastLog.cat &&
-    _lastLog.cat.id === cat.id;
+  const fold = _foldKind(line);
+  const sameAsPrev = fold && _lastLog.fold === fold;
 
   if (sameAsPrev) {
     _lastLog.count += 1;
     if (_lastLog.count >= _LOG_GROUP_THRESHOLD) {
-      // Collapse: keep the first 2 개의 visible 줄 + 1개의 summary 줄.
+      // Collapse: keep the first 2 lines visible + 1 summary line.
       // clearOutput()/prune 등으로 groupEl이 DOM에서 제거된 뒤에도 재사용하면
       // 줄이 화면에 붙지 않으므로 연결 상태를 확인하고 재생성한다.
       if (!_lastLog.groupEl || !_lastLog.groupEl.isConnected) {
@@ -146,29 +185,44 @@ function _appendLogLine(output, line) {
       }
       const extras = _lastLog.count - 2;
       const foldFn = I18N[currentUiLang]?.logGroupMoreItems;
-      _lastLog.groupEl.textContent = `${_ts()}  ${cat.icon}  (... ${foldFn ? foldFn(extras) : `외 ${extras}개 항목`})`;
+      _fillLogRow(_lastLog.groupEl, cat, `(... ${foldFn ? foldFn(extras) : `외 ${extras}개 항목`})`, '');
       return;
     }
   } else {
-    _lastLog = { cat, count: 1, groupEl: null };
+    _lastLog = { fold, count: 1, groupEl: null };
   }
 
   const el = document.createElement('div');
   el.className = `log-line log-${cat.id}`;
-  el.textContent = `${_ts()}  ${cat.icon}  ${line}`;
-  el.title = line;
+  _fillLogRow(el, cat, line);
   output.appendChild(el);
 }
 
-// The log follows new lines only while the user is at the bottom, so a scrolled-up view stays put.
+// The log follows new lines only while the user is at the bottom, so a scrolled-up view stays put. "At the bottom" is
+// remembered from the user's own scrolling, so a resize that rewraps the lines keeps a pinned log on its last line.
+let _logPinned = true;
 function _isLogAtBottom(output) {
   return output.scrollHeight - output.scrollTop - output.clientHeight <= 8;
+}
+
+function _initLogPinning(output) {
+  if (output.dataset.pinning) return;
+  output.dataset.pinning = '1';
+  output.addEventListener('scroll', () => {
+    _logPinned = _isLogAtBottom(output);
+  });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (_logPinned) output.scrollTop = output.scrollHeight;
+    }).observe(output);
+  }
 }
 
 function addOutput(text) {
   const output = document.getElementById('output');
   if (!output) return;
-  const follow = _isLogAtBottom(output);
+  if (output.addEventListener) _initLogPinning(output);
+  const follow = _logPinned || _isLogAtBottom(output);
   // Split incoming text into lines; ignore empty lines (the old code dumped lots of \n).
   const lines = String(text)
     .split('\n')
@@ -182,15 +236,19 @@ function addOutput(text) {
   // Prune to last 500 lines to keep DOM light during long batches.
   // Browser scroll anchoring keeps a scrolled-up view on the same lines when lines above it are removed.
   while (output.childNodes.length > 500) output.removeChild(output.firstChild);
-  if (follow) output.scrollTop = output.scrollHeight;
+  if (follow) {
+    output.scrollTop = output.scrollHeight;
+    _logPinned = true;
+  }
 }
 
 // eslint-disable-next-line no-unused-vars -- shared classic-script API used by renderer/index.js E2E hook
 function clearOutput() {
   const output = document.getElementById('output');
   if (output) output.textContent = '';
-  _lastLog = { cat: null, count: 0, groupEl: null };
+  _lastLog = { fold: null, count: 0, groupEl: null };
   _translatingLineEl = null; // 진행 줄 참조도 초기화 (이전 세션 div는 이미 제거됨)
+  _logPinned = true;
 }
 
 // File selector (multi-select) (파일 선택 함수, 다중 선택 지원)**
@@ -380,6 +438,152 @@ const LOG_I18N = {
   ],
 };
 
+// The main process writes some status lines in English. Each is shown in the interface language (English stays as it
+// is); a file name or reason after the prefix is kept. ja/zh also have older English rules in LOG_I18N above.
+const LOG_FROM_ENGLISH = [
+  {
+    re: /^Converting audio to WAV format\.\.\.$/,
+    ko: '오디오를 WAV로 바꾸는 중…',
+    ja: '音声を WAV に変換中…',
+    zh: '正在将音频转换为 WAV…',
+    pl: 'Konwertowanie dźwięku do WAV…',
+  },
+  {
+    re: /^Audio conversion: (.+)$/,
+    ko: '오디오 변환: $1',
+    ja: '音声変換: $1',
+    zh: '音频转换：$1',
+    pl: 'Konwersja dźwięku: $1',
+  },
+  {
+    re: /^Audio conversion completed\.$/,
+    ko: '오디오 변환 완료',
+    ja: '音声の変換が完了しました',
+    zh: '音频转换完成',
+    pl: 'Konwersja dźwięku zakończona',
+  },
+  {
+    re: /^Starting extraction with whisper\.cpp \((CPU|Vulkan|CUDA)(?: mode|, flash-attn)?\)\.\.\.$/,
+    ko: '자막 추출을 시작해요 (whisper.cpp · $1)',
+    ja: '字幕の抽出を開始します (whisper.cpp · $1)',
+    zh: '开始提取字幕（whisper.cpp · $1）',
+    pl: 'Rozpoczynam wyodrębnianie napisów (whisper.cpp · $1)',
+  },
+  {
+    re: /^Auto device: using (\S+)$/,
+    ko: '처리 장치 자동 선택: $1',
+    ja: '処理装置の自動選択: $1',
+    zh: '自动选择处理设备：$1',
+    pl: 'Automatyczny wybór urządzenia: $1',
+  },
+  {
+    re: /^GPU not available, falling back to CPU$/,
+    ko: 'GPU를 쓸 수 없어 CPU로 진행해요',
+    ja: 'GPU を使えないため CPU で続行します',
+    zh: 'GPU 不可用，改用 CPU',
+    pl: 'GPU jest niedostępne, używam CPU',
+  },
+  {
+    re: /^CUDA unavailable, using Vulkan GPU$/,
+    ko: 'CUDA를 쓸 수 없어 Vulkan으로 GPU를 써요',
+    ja: 'CUDA を使えないため Vulkan で GPU を使います',
+    zh: 'CUDA 不可用，改用 Vulkan 调用 GPU',
+    pl: 'CUDA jest niedostępne, używam GPU przez Vulkan',
+  },
+  {
+    re: /^(\S+) run failed, falling back to (\S+)\.\.\.$/,
+    ko: '$1 실행이 실패해 $2로 다시 시도해요',
+    ja: '$1 での実行に失敗したため $2 で再試行します',
+    zh: '$1 运行失败，改用 $2 重试',
+    pl: 'Uruchomienie na $1 nie powiodło się, ponawiam na $2',
+  },
+  { re: /^Completed: (.+)$/, ko: '저장함: $1', ja: '保存しました: $1', zh: '已保存：$1', pl: 'Zapisano: $1' },
+  {
+    re: /^Extraction stage finished \(success: (\d+), failed: (\d+)\)$/,
+    ko: '자막 추출 단계 완료 (성공: $1, 실패: $2)',
+    ja: '字幕抽出の段階が完了 (成功: $1, 失敗: $2)',
+    zh: '字幕提取阶段完成（成功: $1, 失败: $2）',
+    pl: 'Etap wyodrębniania zakończony (sukces: $1, nieudane: $2)',
+  },
+  {
+    re: /^Model already prepared: (.+)$/,
+    ko: '모델 준비됨: $1',
+    ja: 'モデルは準備済みです: $1',
+    zh: '模型已就绪：$1',
+    pl: 'Model gotowy: $1',
+  },
+  {
+    re: /^Starting GGML model download: (.+)$/,
+    ko: '모델 내려받기 시작: $1',
+    ja: 'モデルのダウンロードを開始: $1',
+    zh: '开始下载模型：$1',
+    pl: 'Rozpoczynam pobieranie modelu: $1',
+  },
+  {
+    re: /^GGML Model download completed: (.+)$/,
+    ko: '모델 내려받기 완료: $1',
+    ja: 'モデルのダウンロード完了: $1',
+    zh: '模型下载完成：$1',
+    pl: 'Pobieranie modelu zakończone: $1',
+  },
+  {
+    re: /^Model download cancelled$/,
+    ko: '모델 내려받기를 취소했어요',
+    ja: 'モデルのダウンロードを中止しました',
+    zh: '已取消下载模型',
+    pl: 'Anulowano pobieranie modelu',
+  },
+  {
+    re: /^Splitting long audio into segments for stable processing\.\.\.$/,
+    ko: '긴 오디오를 안정적으로 처리하려고 구간으로 나누는 중…',
+    ja: '長い音声を安定して処理するため区間に分けています…',
+    zh: '为稳定处理，正在将长音频分段…',
+    pl: 'Dzielę długie nagranie na fragmenty, aby przetworzyć je stabilnie…',
+  },
+  {
+    re: /^=== Processing segment (\d+)\/(\d+) ===$/,
+    ko: '구간 $1/$2 처리 중',
+    ja: '区間 $1/$2 を処理中',
+    zh: '正在处理第 $1/$2 段',
+    pl: 'Przetwarzanie fragmentu $1/$2',
+  },
+  {
+    re: /^Cleaning memory before next segment\.\.\.$/,
+    ko: '다음 구간 전에 메모리 정리 중…',
+    ja: '次の区間の前にメモリを整理中…',
+    zh: '处理下一段前正在清理内存…',
+    pl: 'Zwalnianie pamięci przed kolejnym fragmentem…',
+  },
+  {
+    re: /^Merging (\d+) subtitle segments\.\.\.$/,
+    ko: '자막 구간 $1개를 합치는 중…',
+    ja: '字幕の区間 $1 個を結合中…',
+    zh: '正在合并 $1 段字幕…',
+    pl: 'Łączenie $1 fragmentów napisów…',
+  },
+  {
+    re: /^Subtitle merge completed!$/,
+    ko: '자막 합치기 완료',
+    ja: '字幕の結合が完了しました',
+    zh: '字幕合并完成',
+    pl: 'Łączenie napisów zakończone',
+  },
+  {
+    re: /^Segmented processing failed, trying standard method\.\.\.$/,
+    ko: '구간 처리에 실패해 한 번에 처리하는 방식으로 다시 시도해요',
+    ja: '区間ごとの処理に失敗したため、一括処理で再試行します',
+    zh: '分段处理失败，改为整体处理重试',
+    pl: 'Przetwarzanie fragmentami nie powiodło się, próbuję w całości',
+  },
+  {
+    re: /^Output cleanup skipped \(would remove all lines\)\.$/,
+    ko: '정리하면 모든 줄이 지워져서 자막 정리를 건너뛰었어요',
+    ja: 'すべての行が消えてしまうため、字幕の整理をスキップしました',
+    zh: '整理会删除所有行，已跳过字幕整理',
+    pl: 'Pominięto porządkowanie napisów (usunęłoby wszystkie wiersze)',
+  },
+];
+
 // === UI 텍스트 I18N ===
 // I18N object moved to locales/i18n.js
 
@@ -396,7 +600,7 @@ function getAllFailedMsg() {
   return d.allFailed || 'All tasks failed';
 }
 
-// eslint-disable-next-line no-unused-vars -- shared classic-script API used by progress.js, processing.js and models.js
+// Shared classic-script API used by progress.js, processing.js and models.js.
 function getLocalizedError(errorMessage) {
   if (!errorMessage) return I18N[currentUiLang].errorUnknown;
 
@@ -500,17 +704,21 @@ function describeError(errorMessage) {
 }
 
 function localizeLog(text) {
-  if (!text || currentUiLang === 'ko') return text;
-  const rules = LOG_I18N[currentUiLang];
-  if (!rules) return text;
+  if (!text) return text;
+  const rules = [
+    ...(LOG_I18N[currentUiLang] || []),
+    ...LOG_FROM_ENGLISH.filter((rule) => rule[currentUiLang]).map((rule) => ({ re: rule.re, to: rule[currentUiLang] })),
+  ];
+  if (!rules.length) return text;
   // 청크에 섞인 상태 줄은 번역하되, 전사 내용과 원래 줄바꿈은 보존한다.
   return text
     .split(/(\r\n|\n|\r)/)
     .map((line) => {
       if (_TRANSCRIPT_LINE_RE.test(line)) return line;
+      const trimmed = line.trim();
       for (const { re, to } of rules) {
         // 상태 접두사 하나만 치환한다. 뒤의 파일명/오류 사유는 다시 번역하지 않는다.
-        if (re.test(line)) return line.replace(re, to);
+        if (re.test(trimmed)) return trimmed.replace(re, to);
       }
       return line;
     })
@@ -525,31 +733,41 @@ function appendOutputRaw(text) {
   addOutput(text);
 }
 
-// translating 단계 진행 줄: div 로그와 같은 방식으로 추가하고, 다음 이벤트에서 같은 div만 교체한다.
-// (이전 구현은 output.textContent.split('\n')로 전체 로그를 textContent로 바꿔 기존 div 로그를 소멸시킴)
+// The translation progress line: one row per translation (time, icon and text like every other row) that each
+// progress event rewrites in place. endTranslatingLine() closes it, so the next file's translation gets its own row at
+// the bottom instead of rewriting an old one higher up.
 let _translatingLineEl = null;
 // eslint-disable-next-line no-unused-vars -- shared classic-script API used by progress.js
 function updateTranslatingLine(text) {
   const output = document.getElementById('output');
   if (!output) return;
-  const follow = _isLogAtBottom(output);
+  if (output.addEventListener) _initLogPinning(output);
+  const follow = _logPinned || _isLogAtBottom(output);
   const clean = String(text).replace(/\n$/, '');
+  const cat = _LOG_CATS.find((c) => c.id === 'translate');
   if (_translatingLineEl && output.contains(_translatingLineEl)) {
     // 같은 진행 줄 갱신 (타임스탬프 유지)
-    _translatingLineEl.textContent = clean;
+    _translatingLineEl.lastChild.textContent = clean;
     _translatingLineEl.title = clean;
   } else {
-    // 새 진행 줄 추가
     const el = document.createElement('div');
     el.className = 'log-line log-translating';
-    el.textContent = clean;
-    el.title = clean;
+    _fillLogRow(el, cat, clean);
     output.appendChild(el);
     _translatingLineEl = el;
-    // DOM 가벌게 유지 (addOutput과 동일한 프루닝)
+    _lastLog = { fold: null, count: 0, groupEl: null };
+    // DOM 가볍게 유지 (addOutput과 동일한 프루닝)
     while (output.childNodes.length > 500) output.removeChild(output.firstChild);
   }
-  if (follow) output.scrollTop = output.scrollHeight;
+  if (follow) {
+    output.scrollTop = output.scrollHeight;
+    _logPinned = true;
+  }
+}
+
+// eslint-disable-next-line no-unused-vars -- shared classic-script API used by progress.js
+function endTranslatingLine() {
+  _translatingLineEl = null;
 }
 
 // addOutput도 현지화 적용: 원본 addOutput를 백업한 뒤 현지화 래퍼로 교체.

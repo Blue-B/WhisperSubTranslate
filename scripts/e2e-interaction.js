@@ -731,7 +731,7 @@ async function run() {
     await frame();
     updateTranslatingLine(`Translating... 4/50 · "${'long line '.repeat(30)}"`);
     await frame();
-    r.followsTranslating = atBottom() && output.lastElementChild.textContent.startsWith('Translating... 4/50');
+    r.followsTranslating = atBottom() && output.lastElementChild.title.startsWith('Translating... 4/50');
     window.__E2E_HOOK__.clearOutput();
     setWorkspaceMode('compose');
     return r;
@@ -854,16 +854,17 @@ async function run() {
   ok('Minimum Windows client area: drop instructions, file button and formats fit all five locales');
 
   // Real main → preload → renderer → DOM path, including mixed output chunks.
-  for (const [lang, status] of [
-    ['ja', '翻訳を開始します...'],
-    ['zh', '开始翻译...'],
+  for (const [lang, status, saved] of [
+    ['ja', '翻訳を開始します...', '保存しました: '],
+    ['zh', '开始翻译...', '已保存：'],
   ]) {
     await w.selectOption('#uiLanguageSelect', lang, { force: true });
     const subtitle = '[00:00:01.000 --> 00:00:03.000]   Starting translation... 오류가 발생했습니다';
-    const filename = 'Completed: /videos/Starting translation....mkv';
+    // The English status prefix is shown in the interface language; the file name after it stays as it is.
+    const filename = `${saved}/videos/Starting translation....mkv`;
     await app.evaluate(({ BrowserWindow }, text) => {
       BrowserWindow.getAllWindows()[0].webContents.send('output-update', text);
-    }, `Starting translation...\n${subtitle}\n${filename}\n`);
+    }, `Starting translation...\n${subtitle}\nCompleted: /videos/Starting translation....mkv\n`);
     await w.waitForFunction(
       ({ status, subtitle, filename }) => {
         const text = document.getElementById('output').textContent;
@@ -1430,7 +1431,8 @@ async function run() {
       results.failedView = {
         stop: vis('stopBtn'),
         retry: vis('runRetryBtn'),
-        remove: vis('runRemoveBtn'),
+        remove: vis('runMore') && !document.getElementById('runRemoveBtn').hidden,
+        report: vis('runMore') && !document.getElementById('runReportBtn').hidden,
         details: !!document.querySelector('.doc-error-details pre')?.textContent.includes('Audio conversion'),
       };
       selectedRunIndex = 1;
@@ -1448,12 +1450,21 @@ async function run() {
     }
     if (view.unknown.same || view.unknown.detail !== 'zzz strange internal failure 0x1234')
       fail('Unknown error needs a generic line plus details');
-    if (view.failedView.stop || !view.failedView.retry || !view.failedView.remove || !view.failedView.details)
+    // Stop stays reachable while another file of the batch is running.
+    if (
+      !view.failedView.stop ||
+      !view.failedView.retry ||
+      !view.failedView.remove ||
+      !view.failedView.report ||
+      !view.failedView.details
+    )
       fail(`Failed file view controls wrong: ${JSON.stringify(view.failedView)}`);
     if (view.errorBoxes !== 1) fail(`Failure note drawn ${view.errorBoxes} times`);
     if (!view.activeView.stop || view.activeView.retry)
       fail(`Active file view controls wrong: ${JSON.stringify(view.activeView)}`);
-    ok('Failed file: Stop hidden, Retry/Remove shown, friendly reason with raw details; active file keeps Stop');
+    ok(
+      'Failed file during a batch: Stop still shown, Retry plus a menu with Report/Remove, friendly reason with raw details; active file keeps Stop'
+    );
   }
 
   // -------------------------------------------------------------------------

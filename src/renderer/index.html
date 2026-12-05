@@ -342,6 +342,11 @@
           <path d="m9 10-5 5 5 5" />
         </symbol>
         <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+        <symbol id="i-ellipsis" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="19" cy="12" r="1" />
+          <circle cx="5" cy="12" r="1" />
+        </symbol>
       </defs>
     </svg>
 
@@ -557,14 +562,33 @@
                       <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
                       <span id="runRetryLabel" data-i18n="runRetry">다시 시도</span>
                     </button>
-                    <button id="runRemoveBtn" type="button" class="btn btn-ghost btn-pill" hidden>
-                      <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
-                      <span id="runRemoveLabel" data-i18n="runRemove">목록에서 제거</span>
-                    </button>
-                    <button id="runReportBtn" type="button" class="btn btn-ghost btn-pill" hidden>
-                      <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
-                      <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
-                    </button>
+                    <!-- Less used actions of a failed file sit in a menu, so the title keeps its room. -->
+                    <div class="run-more" id="runMore" hidden>
+                      <button
+                        id="runMoreBtn"
+                        type="button"
+                        class="btn btn-secondary btn-pill run-more-btn"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="runMoreMenu"
+                        data-i18n-title="runMoreLabel"
+                        data-i18n-aria-label="runMoreLabel"
+                        title="더 보기"
+                        aria-label="더 보기"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-ellipsis" /></svg>
+                      </button>
+                      <div class="run-more-menu" id="runMoreMenu" role="menu" hidden>
+                        <button id="runReportBtn" type="button" role="menuitem" hidden>
+                          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+                          <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
+                        </button>
+                        <button id="runRemoveBtn" type="button" role="menuitem" hidden>
+                          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                          <span id="runRemoveLabel" data-i18n="runRemove">목록에서 제거</span>
+                        </button>
+                      </div>
+                    </div>
                     <button id="runBackBtn" type="button" class="btn btn-secondary btn-pill" hidden>
                       <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
                       <span id="runBackLabel" data-i18n="runBackToFiles">새 자막 만들기</span>

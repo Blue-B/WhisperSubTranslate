@@ -1,3 +1,15 @@
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
+// No job is running and the processing view shows a finished, failed or waiting file.
+function _runViewOwnsHeader() {
+  if (isProcessing || translationSessionActive) return false;
+  const shown = typeof selectedRunIndex !== 'undefined' ? fileQueue[selectedRunIndex] : null;
+  return (
+    !!shown &&
+    !['processing', 'translating'].includes(shown.status) &&
+    document.getElementById('viewWorkspace')?.dataset.mode === 'progress'
+  );
+}
+
 function updateProgress(progress, text) {
   const progressContainer = document.getElementById('progressContainer');
   const progressFill = document.getElementById('progressFill');
@@ -21,6 +33,13 @@ function updateProgress(progress, text) {
   if (viewingOther) {
     if (_downloadPhase === null) working.progress = Math.round(lastProgress);
     if (typeof renderSidebarLists === 'function') renderSidebarLists();
+    return;
+  }
+  // After the run, a file that is not being worked on shows its own result (renderRunView): a late progress tick or
+  // the end of a failed batch must not write "Complete!" or "Processing..." over a failed file.
+  if (_runViewOwnsHeader()) {
+    stopProgressAnimation();
+    if (typeof renderRunView === 'function') renderRunView();
     return;
   }
   // A running model download takes over the bar: "Downloading speech model 46% · 1.6 GB".
@@ -180,6 +199,7 @@ function resetProgress(textKey) {
   stopProgressAnimation();
   lastProgress = 0;
   targetProgress = 0;
+  if (typeof endTranslatingLine === 'function') endTranslatingLine();
   // A model download left over from a failed, cancelled or stopped step must not take over the next file's bar.
   _downloadPhase = null;
   for (const queued of fileQueue) {
@@ -235,6 +255,8 @@ if (window?.electronAPI) {
       if (typeof liveDocTranslationProgress === 'function') liveDocTranslationProgress(data);
       // 메시지를 I18N으로 생성
       let msg = '';
+      // Each translation gets its own progress row: a new start or the end closes the previous one.
+      if (data?.stage !== 'translating' && typeof endTranslatingLine === 'function') endTranslatingLine();
       if (data?.stage === 'starting') {
         msg = I18N[currentUiLang].translationStarting;
         _maxTranslatedCurrent = 0; // 세션 시작 시 리셋
@@ -372,8 +394,8 @@ if (window?.electronAPI) {
                   showToast(d.allStopped || 'Processing stopped.');
                 } else if (errorCount > 0 && completedCount === 0) {
                   // 전원 실패: 완료 효과음 X, 실패 토스트
-                  setProgressTarget(100, getAllFailedMsg());
-                  showToast(getAllFailedMsg(), { tone: 'error' });
+                  stopProgressAnimation(); // the header shows the failed file, never "Complete!"
+                  showToast(allFailedMessage(), { tone: 'error' });
                 } else if (errorCount > 0) {
                   // 부분 실패: 경고 토스트, 효과음 X
                   setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);

@@ -413,6 +413,10 @@ function applyI18n(lang) {
     const key = el.getAttribute('data-i18n-title');
     if (key && d[key] != null) el.title = d[key];
   });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-aria-label');
+    if (key && d[key] != null) el.setAttribute('aria-label', d[key]);
+  });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (key && d[key] != null) el.placeholder = d[key];

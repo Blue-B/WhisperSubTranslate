@@ -76,8 +76,11 @@ function runLogLocalizationTests() {
       'Starting translation....mkv',
       'Translation failed: sample.srt',
     ]) {
+      // The English status prefix is shown in the interface language; the file name after it is never touched.
       const log = `Completed: /videos/${filename}`;
-      assert.strictEqual(localize(log), log, `${lang}: preserve filenames`);
+      const shown = localize(log);
+      assert.ok(shown.endsWith(`/videos/${filename}`), `${lang}: preserve filenames: ${shown}`);
+      if (lang !== 'en') assert.ok(!shown.startsWith('Completed:'), `${lang}: localized prefix: ${shown}`);
     }
     for (const newline of ['\n', '\r\n', '\r']) {
       for (let i = 0; i < notices.length; i++) {
@@ -106,13 +109,31 @@ function runLogLocalizationTests() {
       this.children.push(node);
     },
   };
-  context.document = { createElement: () => ({}) };
+  // A small stand-in for DOM elements: rows hold time/icon/text spans; textContent joins them like the DOM does.
+  const fakeElement = () => {
+    const el = {
+      parts: [],
+      text: '',
+      replaceChildren(...parts) {
+        this.parts = parts;
+      },
+      get textContent() {
+        return this.parts.length ? this.parts.map((part) => part.textContent).join('') : this.text;
+      },
+      set textContent(value) {
+        this.parts = [];
+        this.text = value;
+      },
+    };
+    return el;
+  };
+  context.document = { createElement: fakeElement };
   context.I18N = {};
   for (const [lang, localized] of Object.entries(translatedNotices)) {
     context.currentUiLang = lang;
     for (const notice of localized) {
       output.children = [];
-      vm.runInContext('_lastLog = { cat: null, count: 0, groupEl: null }', context);
+      vm.runInContext('_lastLog = { fold: null, count: 0, groupEl: null }', context);
       for (let i = 0; i < 3; i++) context._appendLogLine(output, notice);
       assert.strictEqual(
         output.children.filter((node) => node.textContent.includes(notice)).length,
@@ -130,11 +151,42 @@ function runLogLocalizationTests() {
   assert.strictEqual(context._classifyLog('Stopped by user "a.mkv"').id, 'stop');
   assert.strictEqual(context._classifyLog('Extraction stage finished (success: 1, failed: 0)').id, 'success');
   assert.strictEqual(context._classifyLog('Extraction stage finished (success: 0, failed: 1)').id, 'error');
+  // Only runs of transcript lines (and of "name 40%" download steps) fold; status lines always stay visible.
   output.children = [];
-  vm.runInContext('_lastLog = { cat: null, count: 0, groupEl: null }', context);
+  vm.runInContext('_lastLog = { fold: null, count: 0, groupEl: null }', context);
   for (let i = 0; i < 4; i++) context._appendLogLine(output, 'Ordinary diagnostic line');
-  assert.strictEqual(output.children.length, 3, 'ordinary repeated categories still collapse');
+  assert.strictEqual(output.children.length, 4, 'status lines are not folded');
+  output.children = [];
+  vm.runInContext('_lastLog = { fold: null, count: 0, groupEl: null }', context);
+  for (let i = 0; i < 5; i++) context._appendLogLine(output, `[00:00:0${i}.000 --> 00:00:0${i + 1}.000]  words ${i}`);
+  assert.strictEqual(output.children.length, 3, 'transcript lines fold');
   assert.ok(output.children.at(-1).className.includes('log-group'));
+  assert.ok(output.children[0].title.includes('words 0'), 'a row keeps its raw line as title');
+  // A zero count is no event: summaries in every language keep the success colour.
+  for (const summary of [
+    '전체 작업 완료! (성공: 1개, 실패: 0개, 중지: 0개)',
+    'All tasks complete! (Success: 1, Failed: 0, Stopped: 0)',
+    '全作業完了！ (成功: 1件, 失敗: 0件, 停止: 0件)',
+    '全部任务完成！ (成功: 1个, 失败: 0个, 停止: 0个)',
+    'Wszystkie zadania zakończone! (Sukces: 1, Błędy: 0, Zatrzymane: 0)',
+    '자막 추출 단계 완료 (성공: 1, 실패: 0)',
+  ]) {
+    assert.strictEqual(context._classifyLog(summary).id, 'success', summary);
+  }
+  assert.strictEqual(context._classifyLog('전체 작업 완료! (성공: 0개, 실패: 0개, 중지: 1개)').id, 'stop');
+  assert.strictEqual(context._classifyLog('전체 작업 완료! (성공: 0개, 실패: 2개, 중지: 0개)').id, 'error');
+  // English main-process lines are shown in Korean (and the other languages); English stays as it is.
+  context.currentUiLang = 'ko';
+  for (const [from, to] of [
+    ['Converting audio to WAV format...', '오디오를 WAV로 바꾸는 중…'],
+    ['Extraction stage finished (success: 1, failed: 0)', '자막 추출 단계 완료 (성공: 1, 실패: 0)'],
+    ['Starting extraction with whisper.cpp (CPU mode)...', '자막 추출을 시작해요 (whisper.cpp · CPU)'],
+    ['Auto device: using CPU', '처리 장치 자동 선택: CPU'],
+  ]) {
+    assert.strictEqual(context.localizeLog(`${from}\n`), `${to}\n`, from);
+  }
+  context.currentUiLang = 'en';
+  assert.strictEqual(context.localizeLog('Converting audio to WAV format...'), 'Converting audio to WAV format...');
   const engineMessages = [
     [
       'Standalone Faster-Whisper-XXL r245.4 running on: CUDA',

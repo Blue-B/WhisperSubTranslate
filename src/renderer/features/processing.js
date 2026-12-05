@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
 // Both the terminal event and invoke result use the same state, regardless of arrival order.
 function applyTranslationResult(file, result) {
   if (typeof clearDownloadPhase === 'function' && (file.dlText || _downloadPhase)) clearDownloadPhase(file);
@@ -19,6 +20,32 @@ function applyTranslationResult(file, result) {
   file.progress = file.status === 'completed' || file.partial ? 100 : 0;
   saveFileToHistory(file, result.error || result.errorMessage);
   if (typeof liveDocTranslationDone === 'function' && file.status !== 'stopped') liveDocTranslationDone(file, result);
+}
+
+// The failure line for the log: the friendly reason and, when the raw message has one, its short code. A message the
+// app has no words for keeps its raw text, since that is all there is to show.
+function failureLogText(raw) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const { text, detail } = describeError(raw);
+  if (!detail || detail === text) return text;
+  const code =
+    /\b(E[A-Z]{3,}|ERR_[A-Z_]+|0x[0-9A-Fa-f]{4,8})\b/.exec(detail)?.[1] || /code[:= ]+(-?\d+)/i.exec(detail)?.[1];
+  if (code && d.logErrorCode) return `${text} (${d.logErrorCode.replace('{code}', code)})`;
+  return text === d.errorGenericFriendly ? `${text} (${detail})` : text;
+}
+
+// Every file of the batch failed: one failed file says its own reason; failures in translation say what to check for the
+// translation engine; otherwise a plain "none of the files could be made".
+function allFailedMessage() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const failed = fileQueue.filter((f) => f.status === 'error');
+  const inTranslation = failed.length > 0 && failed.every((f) => f.translationInput);
+  if (failed.length === 1 && failed[0].lastError) {
+    const text = describeError(failed[0].lastError).text;
+    if (!(inTranslation && text === d.errorGenericFriendly)) return text;
+  }
+  if (inTranslation) return getAllFailedMsg();
+  return d.allFilesFailed || getAllFailedMsg();
 }
 
 // transcript: the extraction result for a video run ({ srtPath, language }); absent for an SRT input.
@@ -121,8 +148,8 @@ async function continueProcessing() {
       if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
         showToast(d.allStopped || 'Processing stopped.');
       } else if (errorCount > 0 && completedCount === 0) {
-        setProgressTarget(100, getAllFailedMsg());
-        showToast(getAllFailedMsg(), { tone: 'error' });
+        stopProgressAnimation(); // the header shows the failed file, never "Complete!"
+        showToast(allFailedMessage(), { tone: 'error' });
       } else if (skippedCount > 0 && completedCount === 0) {
         // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
         setProgressTarget(100, d.allDoneNoTr || 'All files completed!');
@@ -505,10 +532,9 @@ async function continueProcessing() {
         saveFileToHistory(file, result.error);
       } catch (_e) {}
       {
-        // The log keeps the raw reason next to the friendly line.
-        const { text, detail } = describeError(result.error);
+        // The friendly line in the interface language; the raw English reason stays in the file log and the report.
         addOutput(
-          `[${i + 1}/${fileQueue.length}] ${I18N[currentUiLang].errorFailed}: ${fileName} - ${text}${detail && detail !== text ? ` (${detail})` : ''}\n`
+          `[${i + 1}/${fileQueue.length}] ${I18N[currentUiLang].errorFailed}: ${fileName} - ${failureLogText(result.error)}\n`
         );
       }
       // 추출 실패 시 진행률 바 되돌림 (더 이상 처리할 파일이 없으면)
@@ -516,9 +542,7 @@ async function continueProcessing() {
       const remaining = fileQueue.filter(
         (f) => f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped'
       ).length;
-      if (remaining === 0) {
-        setProgressTarget(100, I18N[currentUiLang].allFailed || 'Processing failed');
-      }
+      if (remaining === 0) stopProgressAnimation(); // the end of the batch shows the failure (allFailedMessage)
       updateQueueDisplay();
       // 추출 실패도 다음 파일로 계속 진행 (다운로드 실패 경로와 동일).
       // autoRetryFailed 상호작용: 배치에 성공 파일이 있으면 후속 tail에서 error 항목이
@@ -719,8 +743,8 @@ async function continueProcessing() {
       if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
         showToast(d.allStopped || 'Processing stopped.');
       } else if (errorCount > 0 && completedCount === 0) {
-        setProgressTarget(100, getAllFailedMsg());
-        showToast(getAllFailedMsg(), { tone: 'error' });
+        stopProgressAnimation(); // the header shows the failed file, never "Complete!"
+        showToast(allFailedMessage(), { tone: 'error' });
       } else if (skippedCount > 0 && completedCount === 0) {
         // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
         setProgressTarget(100, d.allDoneNoTr || 'All files completed!');

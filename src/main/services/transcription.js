@@ -1709,13 +1709,9 @@ function processSegment(
       if (secondVadEarly) secondVadEarly(output);
       const pct = parseWhisperProgress(output);
       if (pct != null && typeof onProgress === 'function') onProgress(pct);
-      const cleaned = stripProgressLines(output);
-      if (quiet || !cleaned.trim()) return; // 진행률 라인만 있던 청크는 로그에 미표시
-      if (cleaned.includes('error') || cleaned.includes('Error')) {
-        sendToRenderer('output-update', '[ERROR] ' + cleaned);
-      } else {
-        sendToRenderer('output-update', cleaned);
-      }
+      if (quiet) return;
+      const visible = userVisibleWhisperStderr(stripProgressLines(output));
+      if (visible) sendToRenderer('output-update', visible);
     });
 
     const checkThisSegment = checkLongGaps && ((cues, detected) => checkLongGaps(segmentPath, cues, detected));
@@ -1792,6 +1788,10 @@ function processSegment(
         }
       } else {
         let segError = `Segment processing failed (code: ${code})`;
+        errLogger.logError(
+          'whisper:segment',
+          `${path.basename(segmentPath)} exit=${code}\nwhisper stderr (end):\n${stripProgressLines(whisperStderr).slice(-8192)}`
+        );
         if (code === 127 && process.platform !== 'win32') {
           segError +=
             '. Required shared libraries (.so) not found. ' +
@@ -2204,6 +2204,17 @@ function parseFasterWhisperProgress(text) {
 // stderr 청크에서 진행률 라인(whisper_print_progress_callback)을 제거 → 로그 스팸 방지.
 function stripProgressLines(text) {
   return text.replace(/.*whisper_print_progress_callback:.*\r?\n?/g, '');
+}
+
+// whisper.cpp writes its model, backend, VAD and timing details to stderr. The Activity log shows only the lines that
+// report an error; the rest is debug detail, kept with the failure in the error log file (see the whisper close
+// handlers). Returns '' when nothing is for the user.
+function userVisibleWhisperStderr(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() && /\b(?:error|failed)\b/i.test(line))
+    .map((line) => `[ERROR] ${line.trim()}\n`)
+    .join('');
 }
 
 // Faster-Whisper-XXL: 일반 빌드와 달리 cuBLAS/cuDNN을 동봉해서 사용자 GPU로 바로 돈다.
@@ -3462,15 +3473,9 @@ function extractSingleFileOnce(filePath, model, language, device, srtOutputOverr
         // 일반 경로는 whisper -pp %가 곧 파일 전체 진행률 → 그대로 전송
         const pct = parseWhisperProgress(output);
         if (pct != null) sendExtractionProgress(pct);
-        const cleaned = stripProgressLines(output);
-        if (!cleaned.trim()) return; // 진행률 라인만 있던 청크는 로그에 미표시
-        // whisper.cpp는 모델 로딩 정보를 stderr로 출력
-        if (cleaned.includes('error') || cleaned.includes('Error') || cleaned.includes('failed')) {
-          sendToRenderer('output-update', '[ERROR] ' + cleaned);
-        } else {
-          // 모델 정보 등 일반 stderr 출력
-          sendToRenderer('output-update', cleaned);
-        }
+        // Model, backend and VAD details stay out of the Activity log (they go to the error log with a failure).
+        const visible = userVisibleWhisperStderr(stripProgressLines(output));
+        if (visible) sendToRenderer('output-update', visible);
       });
 
       currentProcess.on('close', async (code) => {
@@ -3616,7 +3621,7 @@ function extractSingleFileOnce(filePath, model, language, device, srtOutputOverr
           try {
             errLogger.logError(
               'whisper',
-              `${path.basename(filePath)} exit=${code} device=${chosenDevice} model=${path.basename(modelPath || '')}: ${errorMessage}`,
+              `${path.basename(filePath)} exit=${code} device=${chosenDevice} model=${path.basename(modelPath || '')}: ${errorMessage}\nwhisper stderr (end):\n${stripProgressLines(stderrTail)}`,
               new Error(errorMessage)
             );
           } catch (_) {}

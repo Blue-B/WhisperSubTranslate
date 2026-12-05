@@ -107,6 +107,12 @@ async function run() {
   });
   if (!uiPresent) throw new Error('No main UI element found in DOM');
 
+  // A fresh profile opens the first-run setup at once; close it through the test hook to reach the main window.
+  if (await window.waitForSelector('#firstRunSheet:not([hidden])', { timeout: 15000 }).catch(() => null)) {
+    await window.evaluate(() => window.__E2E_HOOK__.skipFirstRun());
+    await window.waitForSelector('#sheetLayer', { state: 'hidden' });
+  }
+
   // 4. The Turkish target can be picked with an online engine.
   await checkTargetSelectable(window, 'tr');
 
