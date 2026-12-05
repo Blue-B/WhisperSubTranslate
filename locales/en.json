@@ -548,7 +548,7 @@
   "modelsOtherEngine": "You are using online translation now. Download a model below to translate on this PC.",
   "modelsPackLabel": "NVIDIA acceleration pack",
   "setDeviceTranslation": "Translation device",
-  "setDeviceTranslationNote": "The device that runs local translation (Hy-MT3). It shares the setting used for speech recognition.",
+  "setDeviceTranslationNote": "Local translation (Hy-MT3) follows this setting too: CPU runs it on the processor; any other choice lets it pick the best available GPU on its own.",
   "setDeviceSpeech": "Speech recognition device",
   "catOutputDownload": "Output and downloads",
   "setDownloadSection": "Downloads",

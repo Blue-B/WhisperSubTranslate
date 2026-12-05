@@ -548,7 +548,7 @@
   "modelsOtherEngine": "Teraz używasz tłumaczenia online. Pobierz model poniżej, aby tłumaczyć na tym komputerze.",
   "modelsPackLabel": "Pakiet przyspieszenia NVIDIA",
   "setDeviceTranslation": "Urządzenie tłumaczenia",
-  "setDeviceTranslationNote": "Urządzenie, na którym działa tłumaczenie lokalne (Hy-MT3). Używa tego samego ustawienia co rozpoznawanie mowy.",
+  "setDeviceTranslationNote": "Tłumaczenie lokalne (Hy-MT3) też korzysta z tego ustawienia: przy CPU działa na procesorze, przy każdym innym wyborze samo wybiera dostępne GPU.",
   "setDeviceSpeech": "Urządzenie rozpoznawania mowy",
   "catOutputDownload": "Wyjście i pobieranie",
   "setDownloadSection": "Pobieranie",

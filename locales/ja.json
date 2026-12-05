@@ -548,7 +548,7 @@
   "modelsOtherEngine": "現在はオンライン翻訳を使っています。このPCで翻訳するには、下のモデルを取得してください。",
   "modelsPackLabel": "NVIDIA高速化パーツ",
   "setDeviceTranslation": "翻訳の処理装置",
-  "setDeviceTranslationNote": "ローカル翻訳（Hy-MT3）を動かす装置です。音声認識と同じ設定を使います。",
+  "setDeviceTranslationNote": "ローカル翻訳（Hy-MT3）もこの設定に従います。CPU を選ぶと CPU で、それ以外を選ぶと使える GPU を自動で選んで動かします。",
   "setDeviceSpeech": "音声認識の処理装置",
   "catOutputDownload": "出力とダウンロード",
   "setDownloadSection": "ダウンロード",

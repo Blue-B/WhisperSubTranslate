@@ -180,6 +180,12 @@ function resetProgress(textKey) {
   stopProgressAnimation();
   lastProgress = 0;
   targetProgress = 0;
+  // A model download left over from a failed, cancelled or stopped step must not take over the next file's bar.
+  _downloadPhase = null;
+  for (const queued of fileQueue) {
+    delete queued.dlText;
+    delete queued.dlPercent;
+  }
   const d = I18N[currentUiLang];
   targetText = textKey === 'prepare' ? d.progressPreparing : '';
   updateProgress(0, targetText);
@@ -404,6 +410,10 @@ if (window?.electronAPI) {
     window.electronAPI.onLocalModelProgress((progress) => {
       const file = fileQueue[currentProcessingIndex];
       if (!file || file.status !== 'translating' || !progress) return;
+      // Only the model this file translates with: a download started on the Models page during a cloud
+      // translation (or for another model) is not this file's progress.
+      const options = file.translationOptions;
+      if (options?.method !== 'local' || (options.localModelId && progress.modelId !== options.localModelId)) return;
       const raw =
         progress.percent != null ? progress.percent : (progress.progress || 0) * (progress.progress <= 1 ? 100 : 1);
       const percent = Math.max(0, Math.min(100, Math.round(raw)));

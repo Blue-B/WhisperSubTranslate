@@ -250,6 +250,13 @@ async function checkGpuCompatibility() {
   // GPU가 2개 이상이면 특정 GPU 하나만 쓰는 선택지를 추가한다.
   const sel = document.getElementById('deviceSelect');
   if (!sel) return;
+  // The saved device may be an option added only now (Vulkan, or one GPU of several): select it once it exists.
+  const restoreSavedDevice = () => {
+    if (_savedDevice && sel.value !== _savedDevice && sel.querySelector(`option[value="${_savedDevice}"]`)) {
+      sel.value = _savedDevice;
+      sel.dispatchEvent(new Event('change', { bubbles: false }));
+    }
+  };
   // Vulkan can be picked by itself (AMD, Intel or NVIDIA through the Vulkan driver), next to Auto, CUDA and CPU.
   if (info.vulkanAvailable && !sel.querySelector('option[value="vulkan"]')) {
     sel.add(
@@ -258,6 +265,7 @@ async function checkGpuCompatibility() {
     );
     syncLocalDevice();
   }
+  restoreSavedDevice();
   if (!info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
   const cpuOption = sel.querySelector('option[value="cpu"]');
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
@@ -266,10 +274,7 @@ async function checkGpuCompatibility() {
     if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
     updateSyncModelUI();
   });
-  if (_savedDevice && sel.querySelector(`option[value="${_savedDevice}"]`)) {
-    sel.value = _savedDevice;
-    sel.dispatchEvent(new Event('change', { bubbles: false }));
-  }
+  restoreSavedDevice();
 }
 
 function getModelDisplayName(lang, id) {

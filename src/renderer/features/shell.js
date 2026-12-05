@@ -46,7 +46,8 @@ function setView(view) {
   const shell = document.getElementById('appShell');
   if (!container) return;
   if (currentView() === 'settings' && view !== 'settings' && typeof requestHideSettingsView === 'function') {
-    if (!requestHideSettingsView()) return;
+    // Leaving Settings for another page (e.g. its Model Manager link) goes there once Settings has closed.
+    if (requestHideSettingsView() && view !== currentView()) setView(view);
     return;
   }
   if (view === 'workspace') {
@@ -472,7 +473,12 @@ function _outputEntries(file) {
   };
   Object.values(file.outputs || {}).forEach(add);
   (file.outputPaths || []).forEach(add);
-  if (file.translationInput && file.translationInput !== file.path && /\.srt$/i.test(file.translationInput))
+  if (
+    !file.originalRemoved &&
+    file.translationInput &&
+    file.translationInput !== file.path &&
+    /\.srt$/i.test(file.translationInput)
+  )
     add(file.translationInput);
   if (!out.length && file.outputPath) add(file.outputPath);
   return out;
@@ -561,7 +567,8 @@ function renderRunView() {
   // Stop belongs to the file that is being worked on; a finished or failed file offers Retry / Remove instead.
   const running = isProcessing || translationSessionActive;
   const failed = file.status === 'error' || file.status === 'stopped';
-  document.getElementById('stopBtn').style.display = active ? 'inline-flex' : 'none';
+  // Stop stays reachable while a job runs, also when a finished file is on screen.
+  document.getElementById('stopBtn').style.display = active || running ? 'inline-flex' : 'none';
   document.getElementById('runRetryBtn').hidden = !failed;
   document.getElementById('runReportBtn').hidden = !failed || !file.lastError;
   document.getElementById('runRemoveBtn').hidden = !failed || active;

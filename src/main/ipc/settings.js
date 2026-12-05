@@ -165,6 +165,8 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
   // One finished job for the anonymous daily counts: only ok, a short error code and the duration are kept.
   ipcMain.handle(C.RECORD_JOB_RESULT, (_event, result) => {
     if (!result || typeof result !== 'object') return false;
+    // Statistics off: nothing is counted (otherwise counts would pile up and go out when it is turned back on).
+    if (translator.loadApiKeys()?.usageStats === false) return false;
     usageStats.recordJob(app.getPath('userData'), {
       ok: !!result.ok,
       code: typeof result.code === 'string' ? result.code : '',

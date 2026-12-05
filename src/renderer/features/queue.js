@@ -474,6 +474,7 @@ function stopProcessing() {
         _curFile.status = 'stopped';
         _curFile.progress = 0;
       }
+      if (typeof clearDownloadPhase === 'function' && (_curFile.dlText || _downloadPhase)) clearDownloadPhase(_curFile);
     }
 
     currentProcessingIndex = -1;

@@ -1,11 +1,13 @@
 // Both the terminal event and invoke result use the same state, regardless of arrival order.
 function applyTranslationResult(file, result) {
+  if (typeof clearDownloadPhase === 'function' && (file.dlText || _downloadPhase)) clearDownloadPhase(file);
   file.failedLangs = result.failedLangs || [];
   file.partial = file.failedLangs.length > 0 && Object.keys({ ...file.outputs, ...result.outputs }).length > 0;
   file.outputs = { ...file.outputs, ...result.outputs };
   file.outputPaths = [...new Set([...(file.outputPaths || []), ...(result.outputPaths || [])])];
   if (result.outputPath) file.outputPath = result.outputPath;
   if (result.transcriptPath) file.translationInput = result.transcriptPath; // retry reads the moved transcript
+  if (result.originalRemoved) file.originalRemoved = true; // the transcript is gone: not listed as an output
   file.lastError = result.error || result.errorMessage || null;
   file.status = result.userStopped
     ? 'stopped'
@@ -28,7 +30,12 @@ function translationRequest(file, input, method, language, speakerDashes, transc
     transcript?.language && !targetLangs.includes(transcript.language) ? transcript.language : null;
   const options =
     file.retryTranslation && file.translationOptions
-      ? { ...file.translationOptions, targetLangs: [...file.failedLangs] }
+      ? {
+          ...file.translationOptions,
+          targetLangs: [...file.failedLangs],
+          // The "also save the original" choice as it is now, not as it was on the first try.
+          removeOriginal: !!file.translationOptions.playerPath && !isSaveOriginalOn(),
+        }
       : {
           method,
           targetLangs,
@@ -205,6 +212,8 @@ async function continueProcessing() {
     console.log('[continueProcessing] SRT file direct translation start, index:', i, 'fileName:', fileName);
     currentProcessingIndex = i;
     file.status = 'translating';
+    file._startedAt = Date.now(); // the job's duration for the usage counts (also for a retried translation)
+    file._statsRecorded = false;
     file.progress = 0;
     updateQueueDisplay();
     const srtEpoch = _processingEpoch; // 세션 epoch 캠처 (중지/재시작 후 stale 콜백 방지)

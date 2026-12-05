@@ -589,7 +589,8 @@ const I18N = {
     modelsOtherEngine: '지금은 온라인 번역을 쓰고 있어요. 이 PC에서 번역하려면 아래 모델을 받아 두세요.',
     modelsPackLabel: 'NVIDIA 가속 부품',
     setDeviceTranslation: '번역 장치',
-    setDeviceTranslationNote: '로컬 번역(Hy-MT3)을 돌리는 장치예요. 음성 인식과 같은 설정을 함께 써요.',
+    setDeviceTranslationNote:
+      '로컬 번역(Hy-MT3)도 이 설정을 따라요. CPU를 고르면 CPU로, 그 밖의 선택이면 쓸 수 있는 GPU를 알아서 골라 돌려요.',
     setDeviceSpeech: '음성 인식 장치',
     catOutputDownload: '출력과 다운로드',
     setDownloadSection: '다운로드',
@@ -1360,7 +1361,7 @@ const I18N = {
     modelsPackLabel: 'NVIDIA acceleration pack',
     setDeviceTranslation: 'Translation device',
     setDeviceTranslationNote:
-      'The device that runs local translation (Hy-MT3). It shares the setting used for speech recognition.',
+      'Local translation (Hy-MT3) follows this setting too: CPU runs it on the processor; any other choice lets it pick the best available GPU on its own.',
     setDeviceSpeech: 'Speech recognition device',
     catOutputDownload: 'Output and downloads',
     setDownloadSection: 'Downloads',
@@ -2131,7 +2132,8 @@ const I18N = {
     modelsOtherEngine: '現在はオンライン翻訳を使っています。このPCで翻訳するには、下のモデルを取得してください。',
     modelsPackLabel: 'NVIDIA高速化パーツ',
     setDeviceTranslation: '翻訳の処理装置',
-    setDeviceTranslationNote: 'ローカル翻訳（Hy-MT3）を動かす装置です。音声認識と同じ設定を使います。',
+    setDeviceTranslationNote:
+      'ローカル翻訳（Hy-MT3）もこの設定に従います。CPU を選ぶと CPU で、それ以外を選ぶと使える GPU を自動で選んで動かします。',
     setDeviceSpeech: '音声認識の処理装置',
     catOutputDownload: '出力とダウンロード',
     setDownloadSection: 'ダウンロード',
@@ -2878,7 +2880,7 @@ const I18N = {
     modelsOtherEngine: '当前使用在线翻译。要在这台电脑上翻译，请下载下方的模型。',
     modelsPackLabel: 'NVIDIA 加速组件',
     setDeviceTranslation: '翻译设备',
-    setDeviceTranslationNote: '运行本地翻译（Hy-MT3）的设备，与语音识别共用同一设置。',
+    setDeviceTranslationNote: '本地翻译（Hy-MT3）也遵循此设置：选 CPU 时用 CPU 运行，选其他项时会自动选择可用的 GPU。',
     setDeviceSpeech: '语音识别设备',
     catOutputDownload: '输出与下载',
     setDownloadSection: '下载',
@@ -3656,7 +3658,7 @@ const I18N = {
     modelsPackLabel: 'Pakiet przyspieszenia NVIDIA',
     setDeviceTranslation: 'Urządzenie tłumaczenia',
     setDeviceTranslationNote:
-      'Urządzenie, na którym działa tłumaczenie lokalne (Hy-MT3). Używa tego samego ustawienia co rozpoznawanie mowy.',
+      'Tłumaczenie lokalne (Hy-MT3) też korzysta z tego ustawienia: przy CPU działa na procesorze, przy każdym innym wyborze samo wybiera dostępne GPU.',
     setDeviceSpeech: 'Urządzenie rozpoznawania mowy',
     catOutputDownload: 'Wyjście i pobieranie',
     setDownloadSection: 'Pobieranie',

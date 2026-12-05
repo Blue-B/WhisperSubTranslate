@@ -11,7 +11,7 @@ const LIVE_DOC_SKELETON_ROWS = 4;
 
 let selectedRunIndex = -1; // file shown in the processing view (shell.js changes it)
 let _liveDocRenderedFor = null; // the file object the DOM currently shows
-let _liveDocRenderedCount = 0;
+let _liveDocRenderedCount = 0; // cues of the file drawn so far (all of them, also those pruned off the top)
 let _liveDocFrame = 0;
 
 function _secondsOf(h, m, s, ms) {
@@ -94,7 +94,7 @@ async function liveDocLoadSource(file) {
   const live = _liveOf(file);
   live.phase = 'translating';
   const cues = await _readCues(file.translationInput || file.path);
-  if (cues?.length && !live.final) {
+  if (cues?.length && !live.final && live.phase !== 'done') {
     live.cues = cues;
     live.final = true;
     scheduleLiveDocRender(true);
@@ -106,7 +106,8 @@ async function liveDocExtractionDone(file, srtPath) {
   const live = _liveOf(file);
   live.phase = 'translating';
   const cues = await _readCues(srtPath);
-  if (cues?.length) {
+  // A translation that finished while the file was read already holds the final lines with their translations.
+  if (cues?.length && live.phase !== 'done') {
     live.cues = cues;
     live.final = true;
   }
@@ -280,11 +281,7 @@ function renderLiveDoc() {
   const visible = live.cues.slice(-LIVE_DOC_MAX_ROWS);
   const offset = live.cues.length - visible.length;
   const canAppend =
-    _liveDocRenderedFor === file &&
-    !translating &&
-    !live.final &&
-    _liveDocRenderedCount <= visible.length &&
-    offset === 0;
+    _liveDocRenderedFor === file && !translating && !live.final && _liveDocRenderedCount <= live.cues.length;
 
   // The failure note is drawn again below; never keep an older copy when rows are only appended.
   doc.querySelectorAll('.doc-error').forEach((el) => el.remove());
@@ -293,14 +290,17 @@ function renderLiveDoc() {
       if (el.classList.contains('cue-skeleton')) el.remove();
       else el.classList.remove('is-current');
     });
-    for (let i = _liveDocRenderedCount; i < visible.length; i++) {
-      doc.appendChild(_cueRow(visible[i], i + offset, live, false));
+    // Past the row limit only the new rows are added and the oldest drop off the top (no redraw of 2,000 rows).
+    for (let i = Math.max(_liveDocRenderedCount, offset); i < live.cues.length; i++) {
+      doc.appendChild(_cueRow(live.cues[i], i, live, false));
     }
+    const rows = doc.querySelectorAll('.cue:not(.cue-skeleton)');
+    for (let i = 0; i < rows.length - LIVE_DOC_MAX_ROWS; i++) rows[i].remove();
   } else {
     doc.replaceChildren(...visible.map((cue, i) => _cueRow(cue, i + offset, live, translating)));
   }
   _liveDocRenderedFor = file;
-  _liveDocRenderedCount = visible.length;
+  _liveDocRenderedCount = live.cues.length;
 
   // The current line: the newest decoded one, or the one being translated.
   const currentIndex = file.status === 'processing' ? live.cues.length - 1 : translating ? live.trIndex : -1;
