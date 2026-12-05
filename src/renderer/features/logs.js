@@ -71,15 +71,23 @@ function showToast(message, options = {}) {
 
   document.body.appendChild(toast);
   _placeToast(toast);
+  // After a resize the log refits its height in the next frame; place the toast once that has happened.
+  const replace = () => requestAnimationFrame(() => requestAnimationFrame(() => _placeToast(toast)));
+  window.addEventListener('resize', replace);
 
   // 5초 후 자동 제거
-  setTimeout(() => toast.remove(), 5000);
+  setTimeout(() => {
+    toast.remove();
+    window.removeEventListener('resize', replace);
+  }, 5000);
 }
 
 // The toast sits above an open Activity log instead of over its last lines; with no room above it, at the top.
 function _placeToast(toast) {
+  toast.style.top = '';
+  toast.style.bottom = '';
   const panel = document.getElementById('activityPanel');
-  if (!panel?.open || !panel.getClientRects().length) return;
+  if (!toast.isConnected || !panel?.open || !panel.getClientRects().length) return;
   const top = panel.getBoundingClientRect().top;
   if (top >= window.innerHeight) return;
   const bottom = window.innerHeight - top + 12;
@@ -208,11 +216,19 @@ function _isLogAtBottom(output) {
 function _initLogPinning(output) {
   if (output.dataset.pinning) return;
   output.dataset.pinning = '1';
+  // A resize rewraps the lines and the browser's scroll anchoring then moves the view: those scroll events are not the
+  // user's, so they do not change the pinned state (the box size differs, or a resize happened just now).
+  const sizeOf = () => `${output.clientWidth}x${output.clientHeight}`;
+  let size = sizeOf();
+  let resizedAt = 0;
   output.addEventListener('scroll', () => {
+    if (sizeOf() !== size || performance.now() - resizedAt < 400) return;
     _logPinned = _isLogAtBottom(output);
   });
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
+      size = sizeOf();
+      resizedAt = performance.now();
       if (_logPinned) output.scrollTop = output.scrollHeight;
     }).observe(output);
   }
@@ -497,7 +513,13 @@ const LOG_FROM_ENGLISH = [
     zh: '$1 运行失败，改用 $2 重试',
     pl: 'Uruchomienie na $1 nie powiodło się, ponawiam na $2',
   },
-  { re: /^Completed: (.+)$/, ko: '저장함: $1', ja: '保存しました: $1', zh: '已保存：$1', pl: 'Zapisano: $1' },
+  {
+    re: /^Completed: (.+)$/,
+    ko: '자막 저장: $1',
+    ja: '字幕を保存: $1',
+    zh: '已保存字幕：$1',
+    pl: 'Zapisano napisy: $1',
+  },
   {
     re: /^Extraction stage finished \(success: (\d+), failed: (\d+)\)$/,
     ko: '자막 추출 단계 완료 (성공: $1, 실패: $2)',

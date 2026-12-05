@@ -709,6 +709,8 @@ async function run() {
     window.__E2E_HOOK__.clearOutput();
     add(0, 520); // past the 500-line cap, so every new line also prunes one above the view
     await frame();
+    // Scrolls right after a resize (the panel just opened) count as layout, not as the user's: wait that out.
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const r = { overflow: output.scrollHeight > output.clientHeight * 2, followedFill: atBottom() };
     output.scrollTop = Math.floor(output.scrollHeight / 2);
     await frame();
@@ -855,8 +857,8 @@ async function run() {
 
   // Real main → preload → renderer → DOM path, including mixed output chunks.
   for (const [lang, status, saved] of [
-    ['ja', '翻訳を開始します...', '保存しました: '],
-    ['zh', '开始翻译...', '已保存：'],
+    ['ja', '翻訳を開始します...', '字幕を保存: '],
+    ['zh', '开始翻译...', '已保存字幕：'],
   ]) {
     await w.selectOption('#uiLanguageSelect', lang, { force: true });
     const subtitle = '[00:00:01.000 --> 00:00:03.000]   Starting translation... 오류가 발생했습니다';
