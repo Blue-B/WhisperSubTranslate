@@ -61,6 +61,7 @@ function registerTranslationHandlers(ipcMain, translator) {
       playerPath,
       playerLang,
       transcriptLang,
+      removeOriginal,
     },
     epoch
   ) {
@@ -179,8 +180,26 @@ function registerTranslationHandlers(ipcMain, translator) {
           throw new Error(`LOCAL_UNSUPPORTED_LANGUAGE: ${unsupportedLangs.join(', ')}`);
         throw new Error(`All target languages failed: ${failedLangs.join(', ')}`);
       }
+      // "Also save the original subtitles" off: the transcript this run wrote goes once every language is saved.
+      // Never on a failed or partial run, and never when the transcript is itself one of the saved files.
+      let originalRemoved = false;
+      if (
+        removeOriginal === true &&
+        playerPath &&
+        !failedLangs.length &&
+        outputPaths.length &&
+        !outputPaths.some((saved) => samePath(saved, filePath))
+      ) {
+        try {
+          fs.rmSync(filePath, { force: true });
+          originalRemoved = true;
+        } catch (error) {
+          console.warn(`[Translate] Could not remove the original subtitles: ${error.message}`);
+        }
+      }
       const result = {
         success: true,
+        originalRemoved,
         outputPath: outputPaths[0] || Object.values(outputs)[0],
         outputPaths,
         outputs,

@@ -629,13 +629,11 @@
                     <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
                   </button>
                   <div class="insp-body">
-                    <label class="insp-check">
-                      <span class="insp-label" data-i18n="inspOriginal">원문</span>
-                      <span class="insp-trail"
-                        ><span class="helper-inline" data-i18n="inspAlwaysSaved">항상 저장</span></span
-                      >
-                      <input type="checkbox" class="check" checked disabled aria-describedby="labelTargetLanguage" />
+                    <label class="insp-check" id="inspSaveOriginalRow" hidden>
+                      <span class="insp-label" data-i18n="inspSaveOriginal">원문 자막도 저장</span>
+                      <input type="checkbox" class="check" id="saveOriginalCheck" checked />
                     </label>
+                    <p class="insp-plain" id="inspOriginalMade" data-i18n="inspOriginalMade">원문 자막을 만들어요</p>
                     <div id="targetLanguageGroup" style="display: none">
                       <button
                         type="button"
@@ -1608,6 +1606,21 @@
                           </button>
                         </div>
                       </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="saveOriginalLabel" data-i18n="setSaveOriginal"
+                          >원문 자막도 저장</span
+                        >
+                        <p class="row-help" data-i18n="setSaveOriginalHelp"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="saveOriginalSetting"
+                          aria-labelledby="saveOriginalLabel"
+                          checked /><span class="switch-track"></span
+                      ></label>
                     </div>
                     <div class="row">
                       <div class="row-text">

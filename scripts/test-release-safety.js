@@ -100,11 +100,13 @@ async function runSubtitleNamingTests(dir) {
     getSelectedTargetLangs: () => targets,
     getOutputOptions: () => outputOptions,
     localStorage: { getItem: () => null },
+    isSaveOriginalOn: () => saveOriginal,
     _processingEpoch: 1,
     saveFileToHistory() {},
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer/features/processing.js'), 'utf8'), renderer);
   let targets = ['ko'];
+  let saveOriginal = true;
   let outputOptions = { policy: 'rename' };
   // Extract then translate, as continueProcessing does for a video with translation.
   async function videoRun(video, language, file = {}) {
@@ -155,6 +157,55 @@ async function runSubtitleNamingTests(dir) {
   await videoRun('video.mp4', 'ko');
   assert.deepStrictEqual(names(), ['video.en.srt', 'video.ko.srt', 'video.srt']);
   assert.strictEqual(read('video.srt'), transcriptText);
+
+  // "Also save the original subtitles" OFF: only the translated files remain once every language succeeded.
+  reset();
+  saveOriginal = false;
+  targets = ['ko'];
+  await videoRun('video.mp4', 'ja');
+  assert.deepStrictEqual(names(), ['video.srt'], 'the transcript moved to video.ja.srt is removed');
+  assert.match(read('video.srt'), /text in ko/);
+  reset();
+  detected = null;
+  await videoRun('video.mp4', 'auto');
+  assert.deepStrictEqual(names(), ['video.ko.srt'], 'the transcript that kept video.srt is removed');
+  // A failed language keeps the original; a partial run keeps it too, and the retry that finishes removes it.
+  reset();
+  targets = ['ko'];
+  failing.add('ko');
+  run = await videoRun('video.mp4', 'ja');
+  assert.deepStrictEqual(names(), ['video.srt'], 'nothing is removed when the translation failed');
+  assert.strictEqual(read('video.srt'), transcriptText);
+  failing.clear();
+  reset();
+  targets = ['ko', 'en'];
+  failing.add('en');
+  run = await videoRun('video.mp4', 'ja');
+  assert.deepStrictEqual(names(), ['video.ja.srt', 'video.srt'], 'a partial run keeps the original');
+  failing.clear();
+  run.file.retryTranslation = true;
+  const finishing = await translate(
+    event,
+    renderer.translationRequest(run.file, run.file.translationInput, 'none', 'ja')
+  );
+  assert.strictEqual(finishing.success, true);
+  assert.deepStrictEqual(names(), ['video.en.srt', 'video.srt'], 'the retry that completes the languages removes it');
+  // An SRT the user added is never removed, whatever the setting.
+  reset();
+  targets = ['ko'];
+  fs.writeFileSync(path.join(dir, 'mine.srt'), transcriptText);
+  const mine = await translate(
+    event,
+    renderer.translationRequest({}, path.join(dir, 'mine.srt'), 'mymemory', 'auto', false)
+  );
+  assert.strictEqual(mine.success, true);
+  assert.ok(names().includes('mine.srt'), 'the user SRT stays');
+  assert.strictEqual(
+    renderer.translationRequest({}, path.join(dir, 'mine.srt'), 'mymemory', 'auto', false).removeOriginal,
+    false
+  );
+  saveOriginal = true;
+  detected = 'ja';
 
   // No translation: the transcript stays video.srt (extraction alone).
   reset();

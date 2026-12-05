@@ -617,5 +617,9 @@
   "reportRateLimited": "今天不能再发送了",
   "reportCopied": "已复制",
   "reportOpenLogs": "打开日志文件夹",
-  "reportClose": "关闭"
+  "reportClose": "关闭",
+  "inspSaveOriginal": "同时保存原文字幕",
+  "inspOriginalMade": "生成原文字幕",
+  "setSaveOriginal": "同时保存原文字幕",
+  "setSaveOriginalHelp": "仅在开启翻译时生效。关闭后只保留翻译后的文件：所有翻译成功后会删除原文字幕文件。如果翻译失败，原文会保留。"
 }

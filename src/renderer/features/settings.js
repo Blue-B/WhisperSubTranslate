@@ -1279,6 +1279,37 @@ function initSettingsView() {
   }
 }
 
+// "Also save the original subtitles": on by default; off removes the original SRT after every translation succeeded.
+function isSaveOriginalOn() {
+  return localStorage.getItem('saveOriginalSubtitle') !== 'false';
+}
+
+// The inspector toggle and the Settings > Output switch show the same saved option.
+function syncSaveOriginalControls() {
+  const on = isSaveOriginalOn();
+  for (const id of ['saveOriginalCheck', 'saveOriginalSetting']) {
+    const el = document.getElementById(id);
+    if (el) el.checked = on;
+  }
+  // With translation off the original is the output: no control, just a plain line.
+  const translating = (document.getElementById('translationSelect')?.value || 'none') !== 'none';
+  const row = document.getElementById('inspSaveOriginalRow');
+  const plain = document.getElementById('inspOriginalMade');
+  if (row) row.hidden = !translating;
+  if (plain) plain.hidden = translating;
+}
+
+function initSaveOriginal() {
+  for (const id of ['saveOriginalCheck', 'saveOriginalSetting']) {
+    document.getElementById(id)?.addEventListener('change', (event) => {
+      localStorage.setItem('saveOriginalSubtitle', String(event.target.checked));
+      syncSaveOriginalControls();
+    });
+  }
+  document.getElementById('translationSelect')?.addEventListener('change', syncSaveOriginalControls);
+  syncSaveOriginalControls();
+}
+
 function getOutputOptions() {
   return {
     directory: localStorage.getItem('outputDirectory') || '',
@@ -1374,6 +1405,7 @@ function showSettingsView(category, loadApiKeys = () => window.electronAPI.loadA
     const outputOptions = getOutputOptions();
     document.getElementById('outputDirectory').value = outputOptions.directory;
     document.getElementById('outputPolicy').value = outputOptions.policy;
+    syncSaveOriginalControls();
     const autoRetryCheckbox = document.getElementById('autoRetryCheckbox');
     if (autoRetryCheckbox) autoRetryCheckbox.checked = localStorage.getItem('autoRetryFailed') === 'true';
     if (soundVolumeRow) {

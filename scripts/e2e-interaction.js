@@ -1180,7 +1180,9 @@ async function run() {
       };
       window.__E2E_HOOK__.setFileQueue([file]);
       openReportSheet(file);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      // Building the report reads the hardware first; wait for the text instead of a fixed delay.
+      for (let waited = 0; waited < 20000 && !document.getElementById('reportText').textContent; waited += 100)
+        await new Promise((resolve) => setTimeout(resolve, 100));
       return {
         text: document.getElementById('reportText').textContent,
         buttons: ['reportCopy', 'reportIssue', 'reportSend', 'reportLogs'].map(
@@ -1196,6 +1198,54 @@ async function run() {
     await w.locator('#reportClose').click();
     await w.evaluate(() => window.__E2E_HOOK__.setFileQueue([]));
     ok('Problem report: redacted preview, copy / GitHub / send buttons');
+  }
+
+  // Inspector "also save the original subtitles": plain line without translation, a real toggle with it, mirrored in Settings.
+  {
+    const original = await w.evaluate(async () => {
+      localStorage.removeItem('saveOriginalSubtitle');
+      const sel = document.getElementById('translationSelect');
+      for (const option of sel.querySelectorAll('option')) option.disabled = false;
+      const pick = (value) => {
+        sel.value = value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      pick('none');
+      const off = {
+        rowHidden: document.getElementById('inspSaveOriginalRow').hidden,
+        plainShown: !document.getElementById('inspOriginalMade').hidden,
+        disabledBoxes: document.querySelectorAll('#groupSubtitles input[disabled]').length,
+      };
+      pick('mymemory');
+      const box = document.getElementById('saveOriginalCheck');
+      const on = {
+        rowShown: !document.getElementById('inspSaveOriginalRow').hidden,
+        plainHidden: document.getElementById('inspOriginalMade').hidden,
+        checked: box.checked,
+        enabled: !box.disabled,
+      };
+      box.checked = false;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      const saved = localStorage.getItem('saveOriginalSubtitle');
+      const mirrored = document.getElementById('saveOriginalSetting').checked;
+      const optionOff = isSaveOriginalOn();
+      document.getElementById('saveOriginalSetting').checked = true;
+      document.getElementById('saveOriginalSetting').dispatchEvent(new Event('change', { bubbles: true }));
+      const restored = { box: box.checked, stored: localStorage.getItem('saveOriginalSubtitle') };
+      pick('none');
+      return { off, on, saved, mirrored, optionOff, restored };
+    });
+    if (!original.off.rowHidden || !original.off.plainShown || original.off.disabledBoxes)
+      fail(`Original row without translation wrong: ${JSON.stringify(original.off)}`);
+    if (!original.on.rowShown || !original.on.plainHidden || !original.on.checked || !original.on.enabled)
+      fail(`Original toggle with translation wrong: ${JSON.stringify(original.on)}`);
+    if (original.saved !== 'false' || original.mirrored !== false || original.optionOff !== false)
+      fail(`Original toggle not saved or mirrored: ${JSON.stringify(original)}`);
+    if (!original.restored.box || original.restored.stored !== 'true')
+      fail('The Settings switch must update the inspector');
+    ok(
+      'Inspector original-subtitles option: plain line without translation, real saved toggle with it, mirrored in Settings'
+    );
   }
 
   // Status style: no filled pills or discs for the header status, queue rows or sidebar files.

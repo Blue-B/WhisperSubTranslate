@@ -33,6 +33,8 @@ function translationRequest(file, input, method, language, speakerDashes, transc
           method,
           targetLangs,
           ...(transcript && { playerPath: input, playerLang: targetLangs[0], transcriptLang }),
+          // Only a transcript this run wrote can be removed; an SRT the user added is never touched.
+          removeOriginal: !!transcript && !isSaveOriginalOn(),
           sourceLang: language === 'auto' ? null : language,
           device: document.getElementById('deviceSelect')?.value || 'auto',
           localModelId: typeof getSelectedLocalModelId === 'function' ? getSelectedLocalModelId() : null,

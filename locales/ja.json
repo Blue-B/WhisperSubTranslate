@@ -617,5 +617,9 @@
   "reportRateLimited": "今日はこれ以上送れません",
   "reportCopied": "コピーしました",
   "reportOpenLogs": "ログフォルダを開く",
-  "reportClose": "閉じる"
+  "reportClose": "閉じる",
+  "inspSaveOriginal": "原文の字幕も保存",
+  "inspOriginalMade": "原文の字幕を作ります",
+  "setSaveOriginal": "原文の字幕も保存",
+  "setSaveOriginalHelp": "翻訳をオンにしたときだけ使われます。オフにすると翻訳したファイルだけが残り、すべての翻訳が成功した後に原文の字幕ファイルを削除します。翻訳に失敗した場合、原文は残ります。"
 }

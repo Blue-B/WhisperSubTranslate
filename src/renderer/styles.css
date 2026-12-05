@@ -4900,3 +4900,17 @@ button.wiz-row:hover {
 .sub-3 .sub-tc {
   visibility: hidden;
 }
+
+/* Inspector: with translation off the original subtitles are the output, so a plain line instead of a control. */
+.insp-plain {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 2px;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--separator);
+}
+.insp-plain[hidden],
+.insp-check[hidden] {
+  display: none;
+}

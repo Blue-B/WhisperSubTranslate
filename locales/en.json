@@ -617,5 +617,9 @@
   "reportRateLimited": "You can't send more today",
   "reportCopied": "Copied",
   "reportOpenLogs": "Open log folder",
-  "reportClose": "Close"
+  "reportClose": "Close",
+  "inspSaveOriginal": "Also save the original subtitles",
+  "inspOriginalMade": "Creates the original subtitles",
+  "setSaveOriginal": "Also save the original subtitles",
+  "setSaveOriginalHelp": "Applies only when translation is on. Off keeps just the translated files: the original subtitle file is removed after every translation succeeded. If a translation fails, the original stays."
 }
