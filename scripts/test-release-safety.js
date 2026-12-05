@@ -550,7 +550,26 @@ function sqliteD1() {
   };
 }
 
+// Node 22.12 (the oldest supported) keeps node:sqlite behind --experimental-sqlite: run these tests in a child with it.
+function hasNodeSqlite() {
+  try {
+    require('node:sqlite');
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
 async function runReportWorkerTests() {
+  if (!hasNodeSqlite()) {
+    if (process.env.WST_SQLITE_CHILD) throw new Error('node:sqlite is unavailable even with --experimental-sqlite');
+    const script = `require(${JSON.stringify(__filename)}).runReportWorkerTests().catch((e) => { console.error(e); process.exit(1); })`;
+    require('child_process').execFileSync(process.execPath, ['--experimental-sqlite', '--no-warnings', '-e', script], {
+      stdio: 'inherit',
+      env: { ...process.env, WST_SQLITE_CHILD: '1' },
+    });
+    return;
+  }
   const { pathToFileURL } = require('url');
   const worker = (await import(pathToFileURL(path.join(__dirname, '../infra/update-worker/src/index.js')).href))
     .default;
@@ -1468,3 +1487,4 @@ if (require.main === module)
     process.exitCode = 1;
   });
 module.exports = run;
+module.exports.runReportWorkerTests = runReportWorkerTests;
