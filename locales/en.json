@@ -19,7 +19,7 @@
   "errorLogOpenFailed": "Could not open the error log location.",
   "qPartial": "Partially completed",
   "btnRetryFailedLanguages": "Retry failed languages",
-  "dropTitle": "Drop a video. Wispy writes the subtitles.",
+  "dropTitle": "Drop a video and get subtitles",
   "dropHint1": "Video, audio or SRT · everything stays on this PC",
   "dropHint2": "MP4 · AVI · MKV · MOV · WMV · WEBM · TS · MTS · MPG · 3GP · SRT",
   "queueTitle": "Queue",
@@ -598,5 +598,11 @@
   "wizRetryAll": "Retry failed downloads",
   "deviceVulkan": "Vulkan (AMD, Intel or NVIDIA)",
   "modelFitSlow": "Runs, but slowly",
-  "modelFitShort": "Too much for this PC"
+  "modelFitShort": "Too much for this PC",
+  "saveFeedbackSaved": "Saved",
+  "saveFeedbackFailed": "Couldn't save",
+  "engineCardLocal": "On this PC · no internet needed",
+  "engineCardOnline": "Online · uses your own API key",
+  "engineCardOnlineFree": "Online · free, no API key needed",
+  "engineCardPickKey": "Enter an API key to use it."
 }

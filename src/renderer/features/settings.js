@@ -202,7 +202,7 @@ function rebuildTranslationSelectOptions(lang) {
     if (original === 'none') statusMarkup = I18N[lang].translationDisabledHtml;
     else if (original === 'local') {
       updateLocalModelStatus();
-      statusMarkup = null;
+      statusMarkup = '';
     } else if (original === 'deepl')
       statusMarkup = I18N[lang].translationDeeplHtml || I18N[lang].translationEnabledHtml;
     else if (original === 'chatgpt')
@@ -211,7 +211,7 @@ function rebuildTranslationSelectOptions(lang) {
       statusMarkup = I18N[lang].translationGeminiHtml || I18N[lang].translationEnabledHtml;
     else if (original === 'claude')
       statusMarkup = I18N[lang].translationClaudeHtml || I18N[lang].translationEnabledHtml;
-    if (statusMarkup) setStatusMarkup(translationStatus, statusMarkup);
+    if (statusMarkup !== null) setStatusMarkup(translationStatus, statusMarkup);
   }
   // Local 서브-셀렉트 가시성 토글 (local일 때만 표시)
   const localGrp = document.getElementById('localModelGroup');
@@ -431,6 +431,7 @@ function applyI18n(lang) {
   if (d.historyTitleText) setText('historyTitle', d.historyTitleText);
   if (d.historySubtitleText) setText('historySubtitle', d.historySubtitleText);
   if (d.modelsTitleText) setText('modelsTitle', d.modelsTitleText);
+  if (typeof renderEngineCard === 'function') renderEngineCard();
   setText('modelsTabSpeech', d.modelsTabSpeech);
   setText('modelsTabTranslation', d.modelsTabTranslation);
   setText('modelsStoreLabel', d.modelsStoreLabel);
@@ -830,7 +831,8 @@ function initTranslationSelect() {
         } else if (method === 'claude') {
           setStatusMarkup(translationStatus, I18N[currentUiLang].translationClaudeHtml);
         } else if (method === 'local') {
-          // Check model install status
+          // The install status sits under the local model row, not under the engine row.
+          setStatusMarkup(translationStatus, '');
           updateLocalModelStatus();
         } else {
           setStatusMarkup(translationStatus, I18N[currentUiLang].translationEnabledHtml);
@@ -992,6 +994,8 @@ async function loadSavedSettings() {
     if (localProcessingSelect) {
       localProcessingSelect.value = keys.localProcessingMode === 'auto' ? 'auto' : 'sequential';
     }
+    if (typeof syncLocalProcessingNote === 'function') syncLocalProcessingNote();
+    if (typeof renderEngineCard === 'function') renderEngineCard();
   } catch (error) {
     console.error('[Settings] Failed to load saved settings:', error.message);
   }
@@ -1171,8 +1175,10 @@ function initSettingsView() {
   saveSettingsBtn.addEventListener('click', async () => {
     const saveRevision = _settingsEditRevision;
     const saved = await saveApiKeys();
+    showSaveFeedback(!!saved);
     if (!saved || saveRevision !== _settingsEditRevision) return;
     _settingsApiDirty = false;
+    refreshSaveButton();
   });
 
   initProviderSettings();
@@ -1554,4 +1560,93 @@ async function playCompletionSound() {
   } catch (_) {
     /* ignore */
   }
+}
+
+// ---- Settings > Translation: processing note, current-engine card, save feedback ----
+const ONLINE_ENGINE_NAMES = { deepl: 'DeepL', chatgpt: 'OpenAI', gemini: 'Gemini', claude: 'Claude' };
+
+// "Run several subtitles in parallel" is an experiment of the automatic mode only.
+function syncLocalProcessingNote() {
+  const select = document.getElementById('localProcessingSelect');
+  const note = document.getElementById('localProcessingNote');
+  if (select && note) note.hidden = select.value !== 'auto';
+}
+
+// What the chosen engine means for the user: local (on this PC, no internet) or online (who receives the text).
+function renderEngineCard() {
+  const section = document.getElementById('engineCardSection');
+  const select = document.getElementById('translationSelect');
+  if (!section || !select) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  const method = select.value;
+  section.hidden = method === 'none';
+  if (method === 'none') return;
+  const card = document.getElementById('engineCard');
+  const art = document.getElementById('engineCardArt');
+  const online = method !== 'local';
+  card.dataset.kind = online ? 'online' : 'local';
+  const custom = method.startsWith('custom:')
+    ? (cachedApiConfig.customProviders || []).find((p) => `custom:${p.id}` === method)
+    : null;
+  const provider = custom ? custom.name || 'Custom' : method === 'mymemory' ? 'MyMemory' : ONLINE_ENGINE_NAMES[method];
+  const model = TR_METHOD_MODEL_FIELDS[method] ? cachedApiConfig[TR_METHOD_MODEL_FIELDS[method]] : custom?.model || '';
+  art.replaceChildren();
+  if (online) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon icon-20');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#i-cloud');
+    svg.appendChild(use);
+    art.appendChild(svg);
+  } else {
+    art.appendChild(wispyElement('idle', 'wispy-xs'));
+  }
+  const localName = (document.getElementById('localModelSelect')?.selectedOptions[0]?.textContent || 'Hy-MT3').replace(
+    /\s*[·(].*$/,
+    ''
+  );
+  document.getElementById('engineCardTitle').textContent = online
+    ? `${provider}${model ? ` · ${model}` : ''}`
+    : localName;
+  document.getElementById('engineCardLine').textContent = !online
+    ? d.engineCardLocal
+    : method === 'mymemory'
+      ? d.engineCardOnlineFree
+      : d.engineCardOnline;
+  document.getElementById('engineCardNote').textContent = online ? d.engineCardSends(provider) : '';
+}
+
+let _saveFeedbackTimer = null;
+function showSaveFeedback(ok) {
+  const el = document.getElementById('saveFeedback');
+  if (!el) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  el.textContent = ok ? d.saveFeedbackSaved : d.saveFeedbackFailed;
+  el.dataset.state = ok ? 'saved' : 'error';
+  el.classList.add('is-visible');
+  clearTimeout(_saveFeedbackTimer);
+  if (ok) _saveFeedbackTimer = setTimeout(() => el.classList.remove('is-visible'), 2600);
+}
+
+// Save is only offered when something changed.
+function refreshSaveButton() {
+  const button = document.getElementById('saveSettingsBtn');
+  if (button) button.disabled = !_settingsApiDirty;
+}
+
+function initTranslationPageFeedback() {
+  ['localProcessingSelect', 'translationSelect', 'localModelSelect'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', () => {
+      syncLocalProcessingNote();
+      renderEngineCard();
+    })
+  );
+  const pane = document.getElementById('settingsPane');
+  ['input', 'change', 'click'].forEach((type) =>
+    pane?.addEventListener(type, () => setTimeout(refreshSaveButton, 0), true)
+  );
+  syncLocalProcessingNote();
+  renderEngineCard();
+  refreshSaveButton();
 }

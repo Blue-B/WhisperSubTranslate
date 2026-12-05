@@ -88,7 +88,7 @@ async function localModelFitWarning(modelId) {
 }
 
 async function updateLocalModelStatus() {
-  const statusEl = document.getElementById('translationStatus');
+  const statusEl = document.getElementById('localModelStatus');
   if (!statusEl) return;
 
   await rebuildLocalModelSelect();
@@ -133,7 +133,7 @@ if (window.electronAPI?.onLocalModelProgress) {
     // local 번역이 선택되지 않은 상태에서는 상태 바를 건드리지 않음
     const trSel = document.getElementById('translationSelect');
     if (trSel?.value !== 'local') return;
-    const statusEl = document.getElementById('translationStatus');
+    const statusEl = document.getElementById('localModelStatus');
     if (!statusEl) return;
     let bar = document.getElementById('localDlBar');
     let pct = document.getElementById('localDlPercent');

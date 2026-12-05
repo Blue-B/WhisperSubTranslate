@@ -19,7 +19,7 @@
   "errorLogOpenFailed": "Nie udało się otworzyć lokalizacji logu błędów.",
   "qPartial": "Częściowo ukończono",
   "btnRetryFailedLanguages": "Ponów nieudane języki",
-  "dropTitle": "Upuść wideo. Wispy napisze napisy.",
+  "dropTitle": "Upuść wideo, a przygotujemy napisy",
   "dropHint1": "Wideo, audio lub SRT · wszystko zostaje na tym komputerze",
   "dropHint2": "MP4 · AVI · MKV · MOV · WMV · WEBM · TS · MTS · MPG · 3GP · SRT",
   "queueTitle": "Kolejka",
@@ -598,5 +598,11 @@
   "wizRetryAll": "Ponów nieudane pobrania",
   "deviceVulkan": "Vulkan (AMD, Intel lub NVIDIA)",
   "modelFitSlow": "Działa, ale wolno",
-  "modelFitShort": "Za dużo dla tego komputera"
+  "modelFitShort": "Za dużo dla tego komputera",
+  "saveFeedbackSaved": "Zapisano",
+  "saveFeedbackFailed": "Nie udało się zapisać",
+  "engineCardLocal": "Na tym komputerze · bez internetu",
+  "engineCardOnline": "Online · z Twoim kluczem API",
+  "engineCardOnlineFree": "Online · za darmo, bez klucza API",
+  "engineCardPickKey": "Wpisz klucz API, aby z tego korzystać."
 }

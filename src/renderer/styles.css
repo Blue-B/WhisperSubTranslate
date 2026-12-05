@@ -4609,3 +4609,100 @@ button.wiz-row:hover {
   font-weight: 600;
   color: var(--accent-text);
 }
+
+/* Settings > Translation: processing note, current-engine card, inline save feedback */
+.engine-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--bg-group);
+}
+.engine-card[data-kind='online'] {
+  border-style: dashed;
+}
+.engine-card-art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.engine-card[data-kind='online'] .engine-card-art {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+.engine-card-art .wispy {
+  --h: 48px;
+  animation: none;
+}
+.engine-card-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.engine-card-line {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.engine-card-note {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.engine-card-note:empty {
+  display: none;
+}
+.save-feedback {
+  align-self: center;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+}
+.save-feedback.is-visible {
+  opacity: 1;
+}
+.save-feedback::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--glyph-check) center / contain no-repeat;
+  -webkit-mask: var(--glyph-check) center / contain no-repeat;
+}
+.save-feedback[data-state='error'] {
+  color: var(--accent-text);
+}
+.save-feedback[data-state='error']::before {
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
+}
+.set-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* About: the name and the version read as one block */
+.about-card {
+  align-items: center;
+  gap: 16px;
+}
+.about-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+.about-text .helper {
+  margin: 0;
+}

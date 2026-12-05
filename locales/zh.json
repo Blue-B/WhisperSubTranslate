@@ -19,7 +19,7 @@
   "errorLogOpenFailed": "无法打开错误日志位置。",
   "qPartial": "部分完成",
   "btnRetryFailedLanguages": "重试失败的语言",
-  "dropTitle": "拖入视频，Wispy 来写字幕",
+  "dropTitle": "拖入视频，自动生成字幕",
   "dropHint1": "视频、音频或 SRT · 所有处理都在这台电脑上完成",
   "dropHint2": "MP4 · AVI · MKV · MOV · WMV · WEBM · TS · MTS · MPG · 3GP · SRT",
   "queueTitle": "队列",
@@ -598,5 +598,11 @@
   "wizRetryAll": "重试失败的下载",
   "deviceVulkan": "Vulkan（AMD、Intel 或 NVIDIA 通用）",
   "modelFitSlow": "可以运行，但会比较慢",
-  "modelFitShort": "这台电脑配置不足"
+  "modelFitShort": "这台电脑配置不足",
+  "saveFeedbackSaved": "已保存",
+  "saveFeedbackFailed": "保存失败",
+  "engineCardLocal": "在这台电脑上 · 无需联网",
+  "engineCardOnline": "在线 · 使用你自己的 API 密钥",
+  "engineCardOnlineFree": "在线 · 免费，无需 API 密钥",
+  "engineCardPickKey": "输入 API 密钥后即可使用。"
 }

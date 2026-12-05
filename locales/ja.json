@@ -19,7 +19,7 @@
   "errorLogOpenFailed": "エラーログの場所を開けませんでした。",
   "qPartial": "一部完了",
   "btnRetryFailedLanguages": "失敗した言語を再試行",
-  "dropTitle": "動画をドロップすると、Wispyが字幕を書きます",
+  "dropTitle": "動画をドロップすると、字幕を作ります",
   "dropHint1": "動画・音声・SRT · すべてこのPC内で処理します",
   "dropHint2": "MP4 · AVI · MKV · MOV · WMV · WEBM · TS · MTS · MPG · 3GP · SRT",
   "queueTitle": "キュー",
@@ -598,5 +598,11 @@
   "wizRetryAll": "失敗したものを再取得",
   "deviceVulkan": "Vulkan（AMD・Intel・NVIDIA 共通）",
   "modelFitSlow": "動きますが遅くなります",
-  "modelFitShort": "このPCには力不足です"
+  "modelFitShort": "このPCには力不足です",
+  "saveFeedbackSaved": "保存しました",
+  "saveFeedbackFailed": "保存できませんでした",
+  "engineCardLocal": "このPCで · インターネット不要",
+  "engineCardOnline": "オンライン · 自分のAPIキーを使用",
+  "engineCardOnlineFree": "オンライン · APIキー不要で無料",
+  "engineCardPickKey": "APIキーを入力すると使えます。"
 }
