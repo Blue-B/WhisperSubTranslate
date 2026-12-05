@@ -3954,7 +3954,21 @@ function getGpuStatus() {
     vulkanAvailable: isVulkanAvailable(basePath),
     cudaReady: isCudaRuntimeReady(),
     cudaPack: cudaPack.getStatus(),
+    freeDiskGB: freeDiskGB(),
   };
+}
+
+// Free space on the drive that holds the models, for the first-run hardware line. null when it cannot be read.
+function freeDiskGB() {
+  try {
+    const dir = getGgmlModelsDir();
+    let probe = dir;
+    while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+    const { bavail, bsize } = fs.statfsSync(probe);
+    return Math.floor((bavail * bsize) / 1024 ** 3);
+  } catch (_error) {
+    return null;
+  }
 }
 
 module.exports = {

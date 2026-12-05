@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('open-folder', folderPath);
   },
 
+  // 만들어진 .srt 자막 파일의 텍스트 (처리 화면의 자막 문서가 읽는다)
+  readSrtText: (filePath) => {
+    return ipcRenderer.invoke('read-srt-text', filePath);
+  },
+
   // 모델 저장 폴더 열기 (경로는 main이 결정한다)
   openModelsFolder: () => {
     return ipcRenderer.invoke('open-models-folder');

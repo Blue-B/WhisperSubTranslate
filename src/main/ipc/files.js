@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { dialog, shell } = require('electron');
@@ -74,6 +75,22 @@ async function openPathSafely(targetPath) {
   }
 }
 
+const MAX_SRT_READ_BYTES = 8 * 1024 * 1024;
+
+// The processing view shows the subtitles a stage just wrote: only .srt files, only small ones.
+async function readSrtText(filePath) {
+  if (!isSafeLocalPath(filePath) || path.extname(filePath).toLowerCase() !== '.srt') {
+    return { success: false, error: 'invalid path' };
+  }
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile() || stat.size > MAX_SRT_READ_BYTES) return { success: false, error: 'unreadable' };
+    return { success: true, text: await fs.promises.readFile(filePath, 'utf8') };
+  } catch (_error) {
+    return { success: false, error: 'unreadable' };
+  }
+}
+
 function registerFileHandlers(ipcMain, getMainWindow) {
   ipcMain.handle(C.SHOW_OPEN_DIALOG, (_event, options) => dialog.showOpenDialog(getMainWindow(), options));
   ipcMain.handle(C.OPEN_FILE_LOCATION, async (_event, filePath) => {
@@ -94,6 +111,7 @@ function registerFileHandlers(ipcMain, getMainWindow) {
       return { success: false, error: error.message };
     }
   });
+  ipcMain.handle(C.READ_SRT_TEXT, (_event, filePath) => readSrtText(filePath));
   ipcMain.handle(C.OPEN_EXTERNAL, async (_event, url) => {
     if (!isAllowedExternalUrl(url)) return { success: false, error: 'URL not allowed' };
     try {
@@ -105,4 +123,4 @@ function registerFileHandlers(ipcMain, getMainWindow) {
   });
 }
 
-module.exports = { isAllowedExternalUrl, openPathSafely, registerFileHandlers };
+module.exports = { isAllowedExternalUrl, openPathSafely, readSrtText, registerFileHandlers };
