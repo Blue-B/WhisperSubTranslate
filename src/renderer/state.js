@@ -42,6 +42,7 @@ let soundMuted = localStorage.getItem('soundMuted') === 'true';
 const AUTO_RETRY_MAX = 2;
 
 // The saved UI language is mirrored in localStorage so the first paint already uses it (the config file stays the source of truth).
-let currentUiLang = ['ko', 'en', 'ja', 'zh', 'pl'].includes(localStorage.getItem('uiLang'))
+// Nothing saved yet (a first start): follow the system language instead of assuming Korean.
+let currentUiLang = UI_LANGUAGES.includes(localStorage.getItem('uiLang'))
   ? localStorage.getItem('uiLang')
-  : 'ko';
+  : detectUiLanguage(systemLanguageTags());

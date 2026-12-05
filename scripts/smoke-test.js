@@ -4877,6 +4877,7 @@ async function run() {
   await runProviderModelFiltering();
   await require('./test-settings-runtime')();
   require('./test-live-doc')();
+  require('./test-recommend')();
   await runRetryOn429Case();
   await runThrottleSerialization();
   runCacheKeyConsistency();

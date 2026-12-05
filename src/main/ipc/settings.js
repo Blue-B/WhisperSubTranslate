@@ -19,6 +19,18 @@ const ALLOWED_AUDIO_FILES = new Set(['nya.wav']);
 const AUDIO_DIR = 'assets';
 const SOURCE_ROOT = path.resolve(__dirname, '../../..');
 
+// The interface language a user who never chose one sees: the system language, as in the renderer.
+function systemUiLanguage() {
+  try {
+    const base = String(require('electron').app.getLocale() || '')
+      .toLowerCase()
+      .split(/[-_]/)[0];
+    return ['ko', 'en', 'ja', 'zh', 'pl'].includes(base) ? base : 'en';
+  } catch (_error) {
+    return 'en';
+  }
+}
+
 // The anonymous usage count: one worker request per UTC day with a random install id kept in userData.
 // Returns null (ask GitHub without an id) when statistics are off, the endpoint is unset, today was
 // already counted, or the id cannot be stored.
@@ -40,7 +52,7 @@ async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now) {
       v: CURRENT_VERSION,
       os: process.platform,
       arch: process.arch,
-      lang: settings.uiLanguage || 'ko',
+      lang: settings.uiLanguage || systemUiLanguage(),
       id: usage.installId,
     });
     const response = await axios.get(`${endpoint}/v1/update?${query}`, { timeout: 10000 });

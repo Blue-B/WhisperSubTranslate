@@ -168,6 +168,15 @@ function isOfficialOpenAI(baseUrl) {
   }
 }
 
+// The first-run setup remembers which models it is downloading, so a restart returns to that step.
+function sanitizeFirstRunWizard(value) {
+  const id = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(v) ? v : '');
+  if (!value || typeof value !== 'object' || value.step !== 'download') return null;
+  const speech = id(value.speech);
+  const translation = id(value.translation);
+  return speech && translation ? { step: 'download', speech, translation } : null;
+}
+
 function normalizeCustomProviders(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -293,7 +302,9 @@ class EnhancedSubtitleTranslator {
       localProcessingMode: config.localProcessingMode === 'auto' ? 'auto' : 'sequential',
       localModelId: localTranslator.resolveModelId(config.localModelId),
       maxConcurrent: config.maxConcurrent || this.getOptimalConcurrency(),
-      uiLanguage: config.uiLanguage || 'ko',
+      uiLanguage: config.uiLanguage || '', // '' = never chosen: the renderer follows the system language
+      firstRunDone: config.firstRunDone === true,
+      firstRunWizard: sanitizeFirstRunWizard(config.firstRunWizard),
       selectedModel: config.selectedModel || '',
       selectedLanguage: config.selectedLanguage || '',
       selectedDevice: config.selectedDevice || '',
@@ -332,7 +343,9 @@ class EnhancedSubtitleTranslator {
       localProcessingMode: 'sequential',
       localModelId: localTranslator.DEFAULT_MODEL_ID,
       maxConcurrent: this.getOptimalConcurrency(),
-      uiLanguage: 'ko',
+      uiLanguage: '',
+      firstRunDone: false,
+      firstRunWizard: null,
       autoDownloadUpdates: true,
       usageStats: true,
     };
