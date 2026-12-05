@@ -192,7 +192,8 @@ function _appendLogLine(output, line) {
       }
       const extras = _lastLog.count - 2;
       const foldFn = I18N[currentUiLang]?.logGroupMoreItems;
-      _fillLogRow(_lastLog.groupEl, cat, `(... ${foldFn ? foldFn(extras) : `외 ${extras}개 항목`})`, '');
+      // The fold text is also the row's stored line, so the problem report reads it as one line.
+      _fillLogRow(_lastLog.groupEl, cat, `(... ${foldFn ? foldFn(extras) : `외 ${extras}개 항목`})`);
       return;
     }
   } else {

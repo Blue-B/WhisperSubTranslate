@@ -1300,9 +1300,11 @@ async function run() {
       // so each row carries the time and icon prefix the report has to see through.
       clearOutput();
       addOutput('Processing C:\\Users\\tester\\Videos\\Secret Movie.mp4 failed\n');
-      addOutput('[00:00:01.000 --> 00:00:03.000]   private spoken words here\n');
-      updateTranslatingLine('번역 진행: 번역 중... 2/9  · “private preview sentence”\n');
-      addOutput('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "private source line")\n');
+      // Four transcript lines in a row fold into "(... n more items)", which is a row of its own.
+      for (let n = 1; n <= 4; n++) addOutput(`[00:00:0${n}.000 --> 00:00:0${n + 1}.000]   private spoken words ${n}\n`);
+      // Subtitles may hold quotes of their own.
+      updateTranslatingLine('번역 진행: 번역 중... 2/9  · “private “quoted” preview” sentence”\n');
+      addOutput('로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (3/9 "private "x" source line")\n');
       addOutput('ffmpeg exited with code 1\n');
       const file = {
         path: 'C:\\Users\\tester\\Videos\\Secret Movie.mp4',
@@ -1329,6 +1331,9 @@ async function run() {
       fail(`Report log is not one entry per log row (${logCount} of ${report.rows}): ${report.text.slice(-600)}`);
     if (!report.text.includes('“<text>”') || !report.text.includes('(3/9 "<text>")'))
       fail(`Quoted previews not replaced: ${report.text.slice(-600)}`);
+    // The folded row reads as its own text, without the time and icon run into it.
+    if (!/^\(\.\.\. /m.test(report.text) || /\d{2}:\d{2}:\d{2}\S*\(\.\.\./.test(report.text))
+      fail(`Folded log row reads oddly in the report: ${report.text.slice(-600)}`);
     if (!report.text.includes('<path>') || !report.text.includes('<text>') || !report.text.includes('App version'))
       fail(`Report incomplete: ${report.text.slice(0, 300)}`);
     if (report.buttons.some((b) => !b)) fail('Report sheet buttons are missing');
