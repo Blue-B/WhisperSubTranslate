@@ -113,7 +113,7 @@ async function continueProcessing() {
         showToast(d.allStopped || 'Processing stopped.');
       } else if (errorCount > 0 && completedCount === 0) {
         setProgressTarget(100, getAllFailedMsg());
-        showToast(getAllFailedMsg());
+        showToast(getAllFailedMsg(), { tone: 'error' });
       } else if (skippedCount > 0 && completedCount === 0) {
         // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
         setProgressTarget(100, d.allDoneNoTr || 'All files completed!');
@@ -702,7 +702,7 @@ async function continueProcessing() {
         showToast(d.allStopped || 'Processing stopped.');
       } else if (errorCount > 0 && completedCount === 0) {
         setProgressTarget(100, getAllFailedMsg());
-        showToast(getAllFailedMsg());
+        showToast(getAllFailedMsg(), { tone: 'error' });
       } else if (skippedCount > 0 && completedCount === 0) {
         // 전부 skip: '완료' 토스트는 오해를 부르므로 생략 (출력 로그에 skip 사유가 이미 남음)
         setProgressTarget(100, d.allDoneNoTr || 'All files completed!');

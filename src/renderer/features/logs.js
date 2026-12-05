@@ -51,6 +51,10 @@ function showToast(message, options = {}) {
 
   const toast = document.createElement('div');
   toast.className = 'toast-notification';
+  if (options.tone === 'error') {
+    toast.classList.add('is-error');
+    toast.appendChild(wispyElement('error', 'wispy-xs'));
+  }
   const text = document.createElement('span');
   text.textContent = message;
   toast.appendChild(text);

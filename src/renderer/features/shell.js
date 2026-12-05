@@ -478,6 +478,7 @@ function renderRunView() {
   }
   updateRunKv();
   renderRunOutputs(file);
+  updatePipeline();
   scheduleLiveDocRender(true);
   void d;
 }
@@ -490,11 +491,18 @@ function onQueueChanged() {
     // Keep the header chip and outputs in step with the file shown.
     const file = fileQueue[selectedRunIndex];
     if (file && !(file.status === 'processing' || file.status === 'translating')) renderRunView();
-    else if (file) renderRunOutputs(file);
+    else if (file) {
+      renderRunOutputs(file);
+      updatePipeline();
+    }
   }
+  renderStageChips();
+  setWispyPose(document.getElementById('composeWispy'), 'idle');
+  if (document.getElementById('viewWorkspace')?.dataset.mode === 'progress') scheduleLiveDocRender();
 }
 
 function onLanguageApplied() {
+  renderStageChips();
   renderSidebarLists();
   renderGpuStatus();
   updateInspectorSummary();
@@ -644,6 +652,7 @@ function _gpuSidebarState(status) {
 function renderGpuStatus() {
   const row = document.getElementById('gpuStatusRow');
   if (!row) return;
+  renderStageChips();
   const state = _gpuSidebarState(typeof _cudaPackStatus !== 'undefined' ? _cudaPackStatus : null);
   row.hidden = !state;
   if (state) {
@@ -718,6 +727,8 @@ function initSidebarStatus() {
 // Boot
 // ---------------------------------------------------------------------------------------------------------------
 function initShell() {
+  initWispy();
+  renderStageChips();
   initAppearance();
   initNavigation();
   initSettingsChrome();
@@ -732,4 +743,160 @@ function initShell() {
       kbd.textContent = kbd.textContent.replace('Ctrl', '⌘');
     });
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Wispy, the mascot: seven transparent poses stacked in one box and cross-faded by [data-pose]
+// ---------------------------------------------------------------------------------------------------------------
+const WISPY_POSES = ['idle', 'listening', 'writing', 'translating', 'done', 'error', 'downloading'];
+
+function fillWispy(el) {
+  if (!el || el.dataset.filled) return;
+  el.dataset.filled = '1';
+  el.replaceChildren(
+    ...WISPY_POSES.map((pose) => {
+      const img = document.createElement('img');
+      img.src = `assets/wispy/${pose}.webp`;
+      img.alt = '';
+      img.decoding = 'async';
+      img.draggable = false;
+      img.dataset.pose = pose;
+      return img;
+    })
+  );
+}
+
+function setWispyPose(el, pose) {
+  if (el && el.dataset.pose !== pose) el.dataset.pose = pose;
+}
+
+// A small standalone Wispy (toasts, empty states): only the pose that is shown is loaded.
+function wispyMarkup(pose, sizeClass = 'wispy-sm') {
+  return `<div class="wispy ${sizeClass}" data-pose="${pose}" aria-hidden="true"><img src="assets/wispy/${pose}.webp" alt="" draggable="false" data-pose="${pose}" /></div>`;
+}
+
+// DOM version of wispyMarkup, for code that builds elements directly.
+function wispyElement(pose, sizeClass = 'wispy-sm') {
+  const box = document.createElement('div');
+  box.className = `wispy ${sizeClass}`;
+  box.dataset.pose = pose;
+  box.setAttribute('aria-hidden', 'true');
+  const img = document.createElement('img');
+  img.src = `assets/wispy/${pose}.webp`;
+  img.alt = '';
+  img.draggable = false;
+  img.dataset.pose = pose;
+  box.appendChild(img);
+  return box;
+}
+
+function initWispy() {
+  document.querySelectorAll('.wispy').forEach(fillWispy);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Stage chips: facts about this PC, from real state
+// ---------------------------------------------------------------------------------------------------------------
+function renderStageChips() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const languages = document.querySelectorAll('#languageSelect option:not([value="auto"])').length || 14;
+  const set = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  set('chipLanguages', typeof d.chipLanguages === 'function' ? d.chipLanguages(languages) : String(languages));
+  set('chipLocal', d.chipLocal);
+  const pack = typeof _cudaPackStatus !== 'undefined' ? _cudaPackStatus : null;
+  const gpu = typeof _gpuStatusData !== 'undefined' ? _gpuStatusData : null;
+  let text = d.chipGpuCpu;
+  let tone = 'cpu';
+  if (pack?.enabled && pack.state === 'downloading') {
+    text = d.chipGpuDownloading(Math.round(pack.percent || 0));
+    tone = 'busy';
+  } else if (gpu?.backend === 'cuda') {
+    text = d.chipGpuCuda;
+    tone = 'ok';
+  } else if (gpu?.backend === 'vulkan') {
+    text = d.chipGpuVulkan;
+    tone = 'ok';
+  }
+  set('chipGpu', text);
+  document.getElementById('chipGpuWrap')?.setAttribute('data-tone', tone);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Processing view: pipeline pills, Wispy pose, completion confetti
+// ---------------------------------------------------------------------------------------------------------------
+// listen = preparing / downloading / decoding until the first line; write = lines appear; translate = translation.
+function runStageOf(file) {
+  const srt = isSrtFile(file.path);
+  const method = file.runInfo?.method ?? document.getElementById('translationSelect')?.value;
+  const steps = srt
+    ? ['translate']
+    : method && method !== 'none'
+      ? ['listen', 'write', 'translate']
+      : ['listen', 'write'];
+  let current = null;
+  if (file.status === 'translating') current = 'translate';
+  else if (file.status === 'processing') current = !file.dlText && file.live?.cues.length ? 'write' : 'listen';
+  const all = file.status === 'completed';
+  return { steps, current, all };
+}
+
+function _poseFor(file, stage) {
+  if (file.status === 'error' || file.status === 'stopped') return 'error';
+  if (file.status === 'completed') return 'done';
+  if (file.dlText) return 'downloading';
+  if (stage.current === 'translate') return 'translating';
+  if (stage.current === 'write') return 'writing';
+  if (stage.current === 'listen') return 'listening';
+  return 'idle';
+}
+
+function updatePipeline() {
+  const pipeline = document.getElementById('pipeline');
+  const file = fileQueue[selectedRunIndex];
+  if (!pipeline || !file) return;
+  const stage = runStageOf(file);
+  const order = ['listen', 'write', 'translate'];
+  const at = order.indexOf(stage.current);
+  pipeline.querySelectorAll('.pipe-step').forEach((el) => {
+    const key = el.dataset.step;
+    el.hidden = !stage.steps.includes(key);
+    const done = stage.all || (at >= 0 && order.indexOf(key) < at);
+    const current = key === stage.current;
+    el.classList.toggle('is-done', done);
+    el.classList.toggle('is-current', current);
+    const pct = el.querySelector('.pipe-pct');
+    if (pct) pct.textContent = current && file.progress ? `${Math.round(file.progress)}%` : '';
+  });
+  setWispyPose(document.getElementById('runWispy'), _poseFor(file, stage));
+  if (file.status === 'completed' && !file._confetti && currentView() === 'workspace') {
+    file._confetti = true;
+    spawnConfetti();
+  }
+}
+
+// One-shot: tiny caption bars and coral / butter-yellow bits burst from Wispy. CSS only, skipped for reduced motion.
+function spawnConfetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const host = document.getElementById('runWispy');
+  if (!host) return;
+  const layer = document.createElement('div');
+  layer.className = 'confetti';
+  layer.setAttribute('aria-hidden', 'true');
+  const palette = ['coral', 'butter', 'coral', 'bar'];
+  for (let i = 0; i < 22; i++) {
+    const bit = document.createElement('span');
+    bit.className = `bit bit-${palette[i % palette.length]}`;
+    const angle = (Math.PI * 2 * i) / 22 + Math.random() * 0.4;
+    const distance = 70 + Math.random() * 90;
+    bit.style.setProperty('--x', `${Math.cos(angle) * distance}px`);
+    bit.style.setProperty('--y', `${Math.sin(angle) * distance - 30}px`);
+    bit.style.setProperty('--r', `${Math.round(Math.random() * 360)}deg`);
+    bit.style.setProperty('--d', `${Math.round(Math.random() * 120)}ms`);
+    layer.appendChild(bit);
+  }
+  host.appendChild(layer);
+  setTimeout(() => layer.remove(), 1500);
 }

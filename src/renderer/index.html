@@ -380,6 +380,7 @@
                   <kbd class="kbd" aria-hidden="true">Ctrl O</kbd>
                   <span class="queue-meta" id="queueMeta"></span>
                 </p>
+                <div class="wispy wispy-sm" id="composeWispy" data-pose="idle" aria-hidden="true"></div>
                 <div class="queue-actions" id="queueActions" hidden>
                   <button
                     id="clearCompletedBtn"
@@ -409,17 +410,32 @@
 
                 <div id="dropZone" class="dropzone is-empty" tabindex="-1">
                   <div class="drop-empty">
-                    <div class="drop-icon" aria-hidden="true">
-                      <svg class="icon icon-xl"><use href="#i-upload" /></svg>
+                    <div class="stage-chips" aria-hidden="false">
+                      <span class="glass-chip chip-a"
+                        ><svg class="icon" aria-hidden="true"><use href="#i-globe" /></svg
+                        ><span id="chipLanguages">14</span></span
+                      >
+                      <span class="glass-chip chip-b"
+                        ><svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg
+                        ><span id="chipLocal" data-i18n="chipLocal">Hy-MT3</span></span
+                      >
+                      <span class="glass-chip chip-c" id="chipGpuWrap"
+                        ><svg class="icon" aria-hidden="true"><use href="#i-cpu" /></svg
+                        ><span id="chipGpu">GPU</span></span
+                      >
                     </div>
-                    <h2 id="dropTitle" class="drop-title">비디오, 오디오, SRT 파일을 여기에 놓으세요</h2>
-                    <p id="dropHint1" class="drop-hint">클릭해서 파일을 고를 수도 있어요</p>
+                    <div class="stage-art">
+                      <div class="wispy wispy-xl" id="stageWispy" data-pose="idle" aria-hidden="true"></div>
+                      <div class="stage-shadow" aria-hidden="true"></div>
+                    </div>
+                    <h2 id="dropTitle" class="drop-title">영상을 놓으면 Wispy가 자막을 써 드려요</h2>
+                    <p id="dropHint1" class="drop-hint">동영상, 오디오, SRT · 모든 처리는 이 PC 안에서 해요</p>
                     <div class="drop-actions">
-                      <button id="selectFileBtn" type="button" class="btn btn-secondary">
-                        <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg>
-                        <span id="selectFileLabel">찾아보기</span>
+                      <button id="selectFileBtn" type="button" class="btn btn-primary btn-lg btn-pill">
+                        <svg class="icon icon-20" aria-hidden="true"><use href="#i-folder-open" /></svg>
+                        <span id="selectFileLabel">파일 고르기</span>
+                        <kbd class="kbd kbd-on-accent" aria-hidden="true">Ctrl O</kbd>
                       </button>
-                      <kbd class="kbd" aria-hidden="true">Ctrl O</kbd>
                     </div>
                     <p class="drop-formats" id="dropHint2" translate="no">
                       MP4 · MKV · MOV · WEBM · AVI · MP3 · WAV · M4A · SRT
@@ -445,22 +461,43 @@
                     <span id="runDuration" class="mono"></span
                     ><span id="progressText" class="run-step" data-i18n="progressTextInitial">준비 중...</span>
                   </p>
+                  <ol class="pipeline" id="pipeline" aria-label="Progress">
+                    <li class="pipe-step" data-step="listen">
+                      <svg class="icon" aria-hidden="true"><use href="#i-audio-waveform" /></svg>
+                      <span class="pipe-label" data-i18n="pipeListen">듣기</span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                    <li class="pipe-step" data-step="write">
+                      <svg class="icon" aria-hidden="true"><use href="#i-file-text" /></svg>
+                      <span class="pipe-label" data-i18n="pipeWrite">자막 쓰기</span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                    <li class="pipe-step" data-step="translate">
+                      <svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg>
+                      <span class="pipe-label" data-i18n="pipeTranslate">번역</span>
+                      <span class="pipe-pct mono"></span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                  </ol>
                 </div>
-                <div class="run-actions">
-                  <button id="stopBtn" type="button" class="btn btn-secondary" style="display: none">
-                    <svg class="icon icon-fill" aria-hidden="true"><use href="#i-square" /></svg>
-                    <span id="stopBtnText">중지</span>
-                  </button>
-                  <button id="runBackBtn" type="button" class="btn btn-secondary" hidden>
-                    <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
-                    <span id="runBackLabel" data-i18n="runBackToFiles">새 자막 만들기</span>
-                  </button>
+                <div class="run-side">
+                  <div class="wispy wispy-md" id="runWispy" data-pose="listening" aria-hidden="true"></div>
+                  <div class="run-actions">
+                    <button id="stopBtn" type="button" class="btn btn-secondary btn-pill" style="display: none">
+                      <svg class="icon icon-fill" aria-hidden="true"><use href="#i-square" /></svg>
+                      <span id="stopBtnText">중지</span>
+                    </button>
+                    <button id="runBackBtn" type="button" class="btn btn-secondary btn-pill" hidden>
+                      <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                      <span id="runBackLabel" data-i18n="runBackToFiles">새 자막 만들기</span>
+                    </button>
+                  </div>
                 </div>
                 <div id="progressContainer" class="run-progress" style="display: none">
-                  <span id="progressPercent" class="progress-percent mono">0%</span>
                   <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
                     <div id="progressFill" class="progress-fill"></div>
                   </div>
+                  <span id="progressPercent" class="progress-percent mono">0%</span>
                 </div>
               </header>
 
@@ -1623,7 +1660,7 @@
       <div class="sheet-backdrop" id="sheetBackdrop"></div>
 
       <div class="sheet sheet-lg" id="firstRunSheet" role="dialog" aria-modal="true" aria-labelledby="frTitle" hidden>
-        <svg class="logo-mark logo-xl" aria-hidden="true"><use href="#logo-mark" /></svg>
+        <div class="wispy wispy-md" data-pose="downloading" aria-hidden="true"></div>
         <h2 class="sheet-title" id="frTitle" data-i18n="frTitle">이 PC를 준비해 볼까요</h2>
         <p class="sheet-sub" id="frSub" data-i18n="frSub">
           모든 처리는 내 컴퓨터 안에서 해요. 필요한 것은 한 번만 내려받고, 업데이트해도 그대로 남아요.
@@ -1648,6 +1685,7 @@
         aria-describedby="confirmBody"
         hidden
       >
+        <div class="wispy wispy-sm sheet-wispy" id="confirmWispy" data-pose="downloading" aria-hidden="true"></div>
         <h2 class="sheet-title sheet-title-sm" id="confirmTitle"></h2>
         <p class="sheet-sub sheet-sub-left" id="confirmBody"></p>
         <div class="sheet-buttons sheet-buttons-end">

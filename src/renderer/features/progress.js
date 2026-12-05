@@ -23,6 +23,7 @@ function updateProgress(progress, text) {
   if (current && (current.status === 'processing' || current.status === 'translating')) {
     current.progress = Math.round(lastProgress);
     if (typeof renderSidebarLists === 'function') renderSidebarLists();
+    if (typeof updatePipeline === 'function') updatePipeline();
   }
   // 진행률 퍼센트와 텍스트를 함께 표시 (예: "25% - 번역 중...")
   const pctStr = `${Math.round(lastProgress)}%`;
@@ -351,7 +352,7 @@ if (window?.electronAPI) {
                 } else if (errorCount > 0 && completedCount === 0) {
                   // 전원 실패: 완료 효과음 X, 실패 토스트
                   setProgressTarget(100, getAllFailedMsg());
-                  showToast(getAllFailedMsg());
+                  showToast(getAllFailedMsg(), { tone: 'error' });
                 } else if (errorCount > 0) {
                   // 부분 실패: 경고 토스트, 효과음 X
                   setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);

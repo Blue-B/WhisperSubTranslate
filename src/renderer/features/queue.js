@@ -651,6 +651,11 @@ function updateQueueDisplayImmediate() {
           itemClass = 'queue-item error';
         }
 
+        // New rows fade in once (staggered, at most 8); re-renders never replay it.
+        const isNew = !file._entered;
+        if (isNew) file._entered = true;
+        const enterClass = isNew ? ' is-entering' : '';
+        const enterStyle = isNew ? ` style="--i:${Math.min(index, 7)}"` : '';
         // 처리 중이 아닌 경우에만 드래그 가능 (처리 중에는 pending 항목도 잠금:
         // 재정렬 시 currentProcessingIndex가 어긋나 미처리 파일이 누락된다)
         const isDraggable = !isProcessing && file.status !== 'processing' && file.status !== 'translating';
@@ -673,7 +678,7 @@ function updateQueueDisplayImmediate() {
         }
 
         return `
-      <div class="${itemClass} file-row${isDraggable ? ' draggable' : ''}" role="listitem" ${dragAttr}>
+      <div class="${itemClass} file-row${isDraggable ? ' draggable' : ''}${enterClass}" role="listitem" ${dragAttr}${enterStyle}>
         <div class="drag-handle" title="${escAttr(d.dragHandleTooltip || 'Drag to reorder')}">${iconSvg('grip-vertical')}</div>
         <div class="file-icon${isSrt ? ' srt' : ''}">${iconSvg(fileKindIcon(file.path))}</div>
         <div class="file-info">

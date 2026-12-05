@@ -436,7 +436,7 @@ async function downloadCatalogModel(m) {
     return { success: true };
   } catch (e) {
     const message = getLocalizedError(e?.message || e);
-    showToast(`${D.toastDownloadFailed || 'Download failed'}: ${message}`);
+    showToast(`${D.toastDownloadFailed || 'Download failed'}: ${message}`, { tone: 'error' });
     return { success: false, error: message };
   } finally {
     cardIds.forEach((cid) => {
@@ -604,7 +604,8 @@ async function renderModels() {
       return;
     event.currentTarget.disabled = true;
     const result = await window.electronAPI.localHyMt2Delete();
-    if (result?.success === false) showToast(`${D.toastDeleteFailed || 'Delete failed'}: ${result.error}`);
+    if (result?.success === false)
+      showToast(`${D.toastDeleteFailed || 'Delete failed'}: ${result.error}`, { tone: 'error' });
     renderModels();
   });
 
@@ -653,7 +654,9 @@ async function renderModels() {
         }
         renderModels();
       } catch (e) {
-        showToast(`${(I18N[currentUiLang] || I18N.ko).toastDeleteFailed || 'Delete failed'}: ${e?.message || e}`);
+        showToast(`${(I18N[currentUiLang] || I18N.ko).toastDeleteFailed || 'Delete failed'}: ${e?.message || e}`, {
+          tone: 'error',
+        });
         renderModels();
       }
     });

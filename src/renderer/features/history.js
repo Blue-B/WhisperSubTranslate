@@ -192,9 +192,9 @@ function renderHistory(filter) {
     setSafeHtml(
       listEl,
       `<div class="empty-state">
-        <div class="drop-icon" aria-hidden="true">${iconSvg('history')}</div>
+        ${wispyMarkup('idle', 'wispy-md')}
         <h2>${q ? d.histNoResult || 'No results' : d.histEmptyTitle || 'No history yet'}</h2>
-        <p>${q ? d.histNoResultHint || 'Try another search' : d.histEmptyHint || 'Process a file to see it here'}</p>
+        <p>${q ? d.histNoResultHint || 'Try another search' : d.emptyHistoryHelp || d.histEmptyHint || 'Process a file to see it here'}</p>
       </div>`
     );
     return;

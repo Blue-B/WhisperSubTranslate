@@ -192,14 +192,29 @@ function scheduleLiveDocRender(full = false) {
   });
 }
 
+// mm:ss.mmm, with hours only when the media is that long.
+function formatStamp(seconds) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const sec = Math.floor((ms % 60000) / 1000);
+  const rest = `${pad(m)}:${pad(sec)}.${pad(ms % 1000, 3)}`;
+  return h ? `${h}:${rest}` : rest;
+}
+
 function _cueRow(cue, index, live, translating) {
   const li = document.createElement('li');
   li.className = 'cue';
   li.dataset.index = String(index);
-  const time = document.createElement('span');
-  time.className = 'cue-time';
-  time.textContent = formatCueTime(cue.start);
+  const idx = document.createElement('span');
+  idx.className = 'cue-idx';
+  idx.textContent = String(index + 1).padStart(3, '0');
+  const stamp = document.createElement('span');
+  stamp.className = 'cue-time';
+  stamp.textContent = `${formatStamp(cue.start)} → ${formatStamp(cue.end)}`;
   const body = document.createElement('div');
+  body.className = 'cue-body';
   const text = document.createElement('div');
   text.className = 'cue-text';
   text.textContent = cue.text;
@@ -214,7 +229,7 @@ function _cueRow(cue, index, live, translating) {
     pending.className = 'cue-tr is-pending sk-shimmer';
     body.appendChild(pending);
   }
-  li.append(time, body);
+  li.append(idx, stamp, body);
   return li;
 }
 
@@ -224,17 +239,20 @@ function _skeletonRows(count) {
     const li = document.createElement('li');
     li.className = 'cue cue-skeleton';
     li.setAttribute('aria-hidden', 'true');
+    const idx = document.createElement('span');
+    idx.className = 'cue-idx';
+    idx.textContent = '···';
     const time = document.createElement('span');
-    time.className = 'cue-time';
-    time.textContent = '--:--:--';
+    time.className = 'cue-time is-skeleton';
     const body = document.createElement('div');
+    body.className = 'cue-body';
     for (const width of ['72%', '46%']) {
       const bar = document.createElement('div');
       bar.className = 'sk';
       bar.style.width = width;
       body.appendChild(bar);
     }
-    li.append(time, body);
+    li.append(idx, time, body);
     rows.push(li);
   }
   return rows;
@@ -257,7 +275,6 @@ function renderLiveDoc() {
     return;
   }
   const live = file.live || { cues: [], final: false, trIndex: -1, phase: 'extracting' };
-  const active = file.status === 'processing' || file.status === 'translating';
   const translating = file.status === 'translating' && live.phase === 'translating';
   const follow = _isDocAtBottom(scroller);
   const visible = live.cues.slice(-LIVE_DOC_MAX_ROWS);
