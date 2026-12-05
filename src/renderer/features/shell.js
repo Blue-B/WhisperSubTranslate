@@ -95,6 +95,8 @@ function initNavigation() {
   });
   // One delegated listener opens exactly one folder, however many "open folder" buttons the page has. The Models
   // page opens the folder of the tab it shows; everywhere else the speech models' folder.
+  if (window.__openFolderWired) return; // initNavigation runs from two places; one listener only
+  window.__openFolderWired = true;
   document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-open-models-folder]');
     if (!button) return;

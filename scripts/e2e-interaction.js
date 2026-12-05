@@ -1056,13 +1056,16 @@ async function run() {
 
   // Models page details: the model in use is also in the list, tabs paint from the cache at once, one folder per click.
   {
-    const details = await w.evaluate(async () => {
-      let opened = 0;
-      const original = window.electronAPI.openModelsFolder;
-      window.electronAPI.openModelsFolder = async () => {
-        opened++;
+    // The main process counts how many times the open-folder request arrives (the renderer API is read-only).
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.__folderOpens = 0;
+      ipcMain.removeHandler('open-models-folder');
+      ipcMain.handle('open-models-folder', () => {
+        globalThis.__folderOpens++;
         return { success: true };
-      };
+      });
+    });
+    const details = await w.evaluate(async () => {
       setView('models');
       _modelsTab = 'asr';
       await renderModels();
@@ -1072,20 +1075,13 @@ async function run() {
       const instant = !!document.querySelector('#modelsGrid [data-cat="mt"], #modelsGrid .models-note');
       await renderModels();
       document.getElementById('openModelsFolderBtn').click();
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      window.electronAPI.openModelsFolder = original;
+      await new Promise((resolve) => setTimeout(resolve, 300));
       _modelsTab = 'asr';
       await renderModels();
       const storage = document.getElementById('modelsStorageText').textContent;
-      return {
-        inList,
-        feature,
-        instant,
-        opened,
-        storage,
-        label: document.getElementById('modelsStoreLabel').textContent,
-      };
+      return { inList, feature, instant, storage, label: document.getElementById('modelsStoreLabel').textContent };
     });
+    details.opened = await app.evaluate(() => globalThis.__folderOpens);
     if (!details.inList || !details.feature)
       fail(`The model in use must be in the list too: ${JSON.stringify(details)}`);
     if (!details.instant) fail('The Models tab did not paint from the cache at once');
@@ -1100,7 +1096,12 @@ async function run() {
 
   // Settings > Translation: local status under its row, parallel note only for automatic mode, engine card, save feedback.
   {
-    await w.evaluate(() => showSettingsView('translation'));
+    await w.evaluate(() => {
+      window.__E2E_HOOK__.setFileQueue([]);
+      window.__E2E_HOOK__.updateUIMode();
+      for (const option of document.querySelectorAll('#translationSelect option')) option.disabled = false;
+      showSettingsView('translation');
+    });
     await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
     await w.selectOption('#translationSelect', 'local');
     await w.selectOption('#localProcessingSelect', 'sequential');
