@@ -378,6 +378,7 @@ function createCudaPack(options) {
 
   // Before anything is downloaded: do not fetch 1 GB that cannot be installed.
   function preflightBeforeDownload() {
+    assertNoLinks(resourcesDir, manifestPaths, PACK_LLAMA_PACKAGES);
     const probe = assertAppFolderWritable();
     let otherVolume = false;
     try {
@@ -684,10 +685,12 @@ function createCudaPack(options) {
         unlock = acquireLock(root);
         if (!unlock) {
           // Another app instance is installing or activating: look again later instead of racing it.
-          log('another instance is installing the pack; waiting');
+          if (!pack.waitingForOther) log('another instance is installing the pack; waiting');
+          pack.waitingForOther = true;
           setState('missing');
           return;
         }
+        pack.waitingForOther = false;
         await runLocked(controller);
       } catch (error) {
         warn('unexpected error:', error.message);

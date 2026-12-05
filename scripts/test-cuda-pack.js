@@ -358,6 +358,7 @@ async function runCudaPackTests() {
       pack.start();
       await wait(() => pack.getStatus().state === 'failed');
       assert.strictEqual(pack.getStatus().reason, 'unsafe', name);
+      assert.deepStrictEqual(server.requests, [], `${name}: nothing is downloaded for an unsafe app folder`);
       assert.strictEqual(pack.isActive(), false, name);
       const surviving = [];
       const walk = (directory) => {
