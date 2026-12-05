@@ -280,7 +280,7 @@
   "openaiLinkText": "Uzyskaj klucz API OpenAI",
   "openaiHelpSuffix": " (płatny)",
   "deeplPlaceholder": "Wprowadź klucz API DeepL",
-  "deeplHelpHtml": "Uzyskaj klucz na <a href=\"https://www.deepl.com/pro-api\" target=\"_blank\">stronie API DeepL</a>.<br>Nowe konta API Developer: łącznie 1 mln znaków. Starsze konta API Free: 500 tys. znaków/miesiąc.",
+  "deeplHelpHtml": "Uzyskaj klucz na <a href=\"https://www.deepl.com/pro-api\" target=\"_blank\">stronie API DeepL</a>.<br>API Developer: łącznie 1 000 000 znaków (bez resetu). Starsze konta API Free zachowują 500 000 znaków/miesiąc.",
   "openaiPlaceholder": "Wprowadź klucz API OpenAI",
   "openaiHelpHtml": "<a href=\"https://platform.openai.com/api-keys\" target=\"_blank\">Uzyskaj klucz API OpenAI</a><br>Płatne API. Cena zależy od wybranego modelu i zużycia.",
   "labelGeminiKey": "Klucz API Gemini (opcjonalny)",

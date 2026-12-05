@@ -280,7 +280,7 @@
   "openaiLinkText": "Get OpenAI API Key",
   "openaiHelpSuffix": " (paid)",
   "deeplPlaceholder": "Enter DeepL API key",
-  "deeplHelpHtml": "Get a key from the <a href=\"https://www.deepl.com/pro-api\" target=\"_blank\">DeepL API page</a>.<br>New API Developer accounts: 1M chars total. Legacy API Free accounts: 500K chars/month.",
+  "deeplHelpHtml": "Get a key from the <a href=\"https://www.deepl.com/pro-api\" target=\"_blank\">DeepL API page</a>.<br>API Developer: 1,000,000 characters total (does not reset). Older API Free accounts keep 500,000/month.",
   "openaiPlaceholder": "Enter OpenAI API key",
   "openaiHelpHtml": "<a href=\"https://platform.openai.com/api-keys\" target=\"_blank\">Get OpenAI API Key</a><br>Paid API. Pricing depends on the selected model and usage.",
   "labelGeminiKey": "Gemini API Key (optional)",

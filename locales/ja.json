@@ -280,7 +280,7 @@
   "openaiLinkText": "OpenAI API キーを取得",
   "openaiHelpSuffix": "（有料）",
   "deeplPlaceholder": "DeepL API キーを入力",
-  "deeplHelpHtml": "<a href=\"https://www.deepl.com/ja/pro-api\" target=\"_blank\">DeepL API ページ</a>でキーを取得できます。<br>新規 API Developer アカウント：合計100万文字。従来の API Free アカウント：月50万文字。",
+  "deeplHelpHtml": "<a href=\"https://www.deepl.com/ja/pro-api\" target=\"_blank\">DeepL API ページ</a>でキーを取得できます。<br>API Developer：合計100万文字（リセットされません）。従来の API Free アカウントは月50万文字のままです。",
   "openaiPlaceholder": "OpenAI API キーを入力",
   "openaiHelpHtml": "<a href=\"https://platform.openai.com/api-keys\" target=\"_blank\">OpenAI API キーを取得</a><br>有料APIです。料金は選択したモデルと使用量によって異なります。",
   "queueEmpty": "ファイルをドラッグして追加",

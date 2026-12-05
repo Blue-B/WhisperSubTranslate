@@ -280,7 +280,7 @@
   "openaiLinkText": "获取 OpenAI API 密钥",
   "openaiHelpSuffix": "（付费）",
   "deeplPlaceholder": "输入 DeepL API 密钥",
-  "deeplHelpHtml": "可在 <a href=\"https://www.deepl.com/zh/pro-api\" target=\"_blank\">DeepL API 页面</a>获取密钥。<br>新 API Developer 账户：共100万字符。原 API Free 账户：每月50万字符。",
+  "deeplHelpHtml": "可在 <a href=\"https://www.deepl.com/zh/pro-api\" target=\"_blank\">DeepL API 页面</a>获取密钥。<br>API Developer：共100万字符（不会重置）。原 API Free 账户仍为每月50万字符。",
   "openaiPlaceholder": "输入 OpenAI API 密钥",
   "openaiHelpHtml": "<a href=\"https://platform.openai.com/api-keys\" target=\"_blank\">获取 OpenAI API 密钥</a><br>付费API，费用取决于所选模型和用量。",
   "queueEmpty": "拖拽文件添加",

@@ -4747,6 +4747,9 @@ async function runProviderModelFiltering() {
             name: 'models/gemini-3.1-pro-preview',
             supportedGenerationMethods: ['generateContent'],
           },
+          { name: 'models/gemini-4-hydrogen', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-4-carbon', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-4-live-audio', supportedGenerationMethods: ['generateContent'] },
           { name: 'models/aqa', supportedGenerationMethods: ['generateContent'] },
           { name: 'models/antigravity-preview-05-2026', supportedGenerationMethods: ['generateContent'] },
           { name: 'models/gemini-robotics-er-1.5-preview', supportedGenerationMethods: ['generateContent'] },
@@ -4762,7 +4765,12 @@ async function runProviderModelFiltering() {
       apiKey: 'test',
       baseUrl: 'https://gemini.test/v1beta',
     });
-    assert.deepStrictEqual(geminiModels, ['gemini-3.1-pro-preview', 'gemini-3.6-flash']);
+    assert.deepStrictEqual(geminiModels, [
+      'gemini-3.1-pro-preview',
+      'gemini-3.6-flash',
+      'gemini-4-carbon',
+      'gemini-4-hydrogen',
+    ]);
 
     axios.get = async () => ({ data: { data: [{ id: 'gpt-test' }] } });
     const openaiModels = await translator.listModels({

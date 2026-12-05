@@ -33,34 +33,55 @@ async function testModels() {
         },
       };
     };
-    for (const [format, baseUrl, model] of [
-      ['openai', 'https://api.openai.com/v1', 'gpt-6-sol'],
-      ['openai', 'https://api.openai.com/v1', 'gpt-6-luna'],
-      ['openai', 'https://api.openai.com/v1', 'gpt-6-astra'],
-      ['gemini', 'https://generativelanguage.googleapis.com/v1beta', 'gemini-3.8-flash'],
-      ['anthropic', 'https://api.anthropic.com/v1', 'claude-opus-5-5'],
-      ['anthropic', 'https://api.anthropic.com/v1', 'claude-fable-5-1'],
-    ]) {
+    // Every preset sends a request its provider accepts (checked against the documented rules, no live call).
+    const presetCases = [
+      ...Translator.PROVIDER_MODEL_PRESETS.openai.map((model) => ['openai', 'https://api.openai.com/v1', model]),
+      ...Translator.PROVIDER_MODEL_PRESETS.gemini.map((model) => [
+        'gemini',
+        'https://generativelanguage.googleapis.com/v1beta',
+        model,
+      ]),
+      ...Translator.PROVIDER_MODEL_PRESETS.claude.map((model) => ['anthropic', 'https://api.anthropic.com/v1', model]),
+    ];
+    for (const [format, baseUrl, model] of presetCases) {
       const response = await translator.callLLM(
         { format, baseUrl, model, apiKey: 'synthetic', label: 'fixture' },
         { system: 'Translate.', user: 'Hello.', maxTokens: 100, temperature: 0.7, timeout: 1000 }
       );
-      assert.strictEqual(response.content, '안녕하세요');
-      assert.ok(!('temperature' in request.body));
+      assert.strictEqual(response.content, '안녕하세요', model);
+      assert.ok(!('temperature' in request.body), `${model}: no sampling parameters`);
       if (format === 'openai') {
-        assert.strictEqual(request.body.reasoning_effort, model === 'gpt-6-astra' ? 'low' : 'none');
-        assert.strictEqual(request.body.max_completion_tokens, model === 'gpt-6-astra' ? 4096 : 100);
         assert.ok(request.url.endsWith('/chat/completions'));
+        assert.ok(!('max_tokens' in request.body), `${model}: official OpenAI takes max_completion_tokens`);
+        if (/^gpt-6\.2-/.test(model) || model === 'gpt-6-astra') {
+          // gpt-6.2-* rejects reasoning effort "none"; leave room for reasoning tokens.
+          assert.strictEqual(request.body.reasoning_effort, 'low', model);
+          assert.strictEqual(request.body.max_completion_tokens, 4096, model);
+        } else if (/^gpt-6(?:\.1)?-(?:sol|luna|terra)$/.test(model)) {
+          assert.strictEqual(request.body.reasoning_effort, 'none', model);
+          assert.strictEqual(request.body.max_completion_tokens, 100, model);
+        } else {
+          assert.ok(!('reasoning_effort' in request.body), `${model}: no reasoning field for older models`);
+          assert.strictEqual(request.body.max_completion_tokens, 100, model);
+        }
       } else if (format === 'gemini') {
-        assert.ok(request.url.endsWith('/models/gemini-3.8-flash:generateContent'));
-        assert.deepStrictEqual(request.body.generationConfig, {
-          maxOutputTokens: 4096,
-          thinkingConfig: { thinkingLevel: 'low' },
-        });
+        assert.ok(request.url.endsWith(`/models/${model}:generateContent`), model);
+        assert.deepStrictEqual(
+          request.body.generationConfig,
+          { maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'low' } },
+          model
+        );
       } else {
         assert.ok(request.url.endsWith('/messages'));
-        assert.strictEqual(request.body.max_tokens, 4096);
-        assert.strictEqual(request.body.output_config.effort, 'low');
+        // Claude 5.5 and Fable cannot turn thinking off: never send thinking:{type:"disabled"}.
+        assert.ok(!('thinking' in request.body), `${model}: no thinking field`);
+        if (/^claude-(?:opus-5-5|sonnet-5-5|haiku-5-5|fable-5)/.test(model)) {
+          assert.strictEqual(request.body.max_tokens, 4096, model);
+          assert.strictEqual(request.body.output_config.effort, 'low', model);
+        } else {
+          assert.strictEqual(request.body.max_tokens, 100, model);
+          assert.ok(!('output_config' in request.body), model);
+        }
       }
     }
     // Do not apply official OpenAI request settings to a compatible custom endpoint.
@@ -79,12 +100,63 @@ async function testModels() {
     assert.strictEqual(translator.resolveProvider('chatgpt').model, 'saved-custom-model');
     assert.strictEqual(translator.resolveProvider('gemini').model, 'saved-gemini');
     assert.strictEqual(translator.resolveProvider('claude').model, 'saved-claude');
-    for (const [provider, first] of [
-      ['openai', 'gpt-6-sol'],
-      ['gemini', 'gemini-3.8-flash'],
-      ['claude', 'claude-opus-5-5'],
+    assert.deepStrictEqual(Translator.PROVIDER_MODEL_PRESETS.openai, [
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-terra',
+      'gpt-6-luna',
+      'gpt-6.1-sol',
+      'gpt-6-sol',
+      'gpt-5.6-sol',
+    ]);
+    assert.deepStrictEqual(Translator.PROVIDER_MODEL_PRESETS.gemini, [
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-pro-preview',
+    ]);
+    assert.deepStrictEqual(Translator.PROVIDER_MODEL_PRESETS.claude, [
+      'claude-fable-5-2',
+      'claude-opus-5-5',
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5',
+      'claude-fable-5-1',
+      'claude-opus-5',
+      'claude-sonnet-5',
+    ]);
+    // A user who never chose a model gets the new defaults.
+    assert.deepStrictEqual(
+      [
+        Translator.PROVIDER_DEFAULTS.openai.model,
+        Translator.PROVIDER_DEFAULTS.gemini.model,
+        Translator.PROVIDER_DEFAULTS.claude.model,
+      ],
+      ['gpt-6.2-sol', 'gemini-4-hydrogen', 'claude-sonnet-5-5']
+    );
+    const fresh = translator.hydrateApiConfig({});
+    assert.strictEqual(fresh.openaiModel, 'gpt-6.2-sol');
+    assert.strictEqual(fresh.geminiModel, 'gemini-4-hydrogen');
+    assert.strictEqual(fresh.claudeModel, 'claude-sonnet-5-5');
+    // Saved retired ids move to their successor; everything else stays as typed.
+    for (const [saved, expected] of [
+      [{ claudeModel: 'claude-opus-4-5' }, { claudeModel: 'claude-opus-5-5' }],
+      [{ claudeModel: 'claude-opus-4-5-20251101' }, { claudeModel: 'claude-opus-5-5' }],
+      [{ claudeModel: 'claude-haiku-4-5' }, { claudeModel: 'claude-haiku-5-5' }],
+      [{ claudeModel: 'claude-haiku-4-5-20251001' }, { claudeModel: 'claude-haiku-5-5' }],
+      [{ geminiModel: 'gemini-3.7-flash' }, { geminiModel: 'gemini-3.8-flash' }],
+      [{ geminiModel: 'gemini-3.5-flash' }, { geminiModel: 'gemini-3.6-flash' }],
+      [{ claudeModel: 'claude-sonnet-5' }, { claudeModel: 'claude-sonnet-5' }],
+      [{ geminiModel: 'gemini-3.5-flash-lite' }, { geminiModel: 'gemini-3.5-flash-lite' }],
+      [{ claudeModel: 'my-own-claude-proxy-model' }, { claudeModel: 'my-own-claude-proxy-model' }],
+      [{ openaiModel: 'gpt-5.5' }, { openaiModel: 'gpt-5.5' }],
+      [{ openaiModel: 'gpt-6-sol' }, { openaiModel: 'gpt-6-sol' }],
     ]) {
-      assert.strictEqual(Translator.PROVIDER_MODEL_PRESETS[provider][0], first);
+      const hydrated = translator.hydrateApiConfig(saved);
+      for (const [key, value] of Object.entries(expected))
+        assert.strictEqual(hydrated[key], value, JSON.stringify(saved));
     }
   } finally {
     axios.post = originalPost;

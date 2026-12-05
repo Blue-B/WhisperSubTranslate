@@ -280,7 +280,7 @@
   "openaiLinkText": "OpenAI API 키 발급 받기",
   "openaiHelpSuffix": " (유료)",
   "deeplPlaceholder": "DeepL API 키를 입력하세요",
-  "deeplHelpHtml": "<a href=\"https://www.deepl.com/ko/pro-api\" target=\"_blank\">DeepL API 페이지</a>에서 키를 발급받을 수 있습니다.<br>신규 API Developer 계정: 총 100만 글자. 기존 API Free 계정: 월 50만 글자.",
+  "deeplHelpHtml": "<a href=\"https://www.deepl.com/ko/pro-api\" target=\"_blank\">DeepL API 페이지</a>에서 키를 발급받을 수 있습니다.<br>API Developer: 총 100만 글자(초기화되지 않음). 기존 API Free 계정은 월 50만 글자를 그대로 씁니다.",
   "openaiPlaceholder": "OpenAI API 키를 입력하세요",
   "openaiHelpHtml": "<a href=\"https://platform.openai.com/api-keys\" target=\"_blank\">OpenAI API 키 발급받기</a><br>유료 API입니다. 요금은 선택한 모델과 사용량에 따라 달라집니다.",
   "labelGeminiKey": "Gemini API 키 (선택사항)",

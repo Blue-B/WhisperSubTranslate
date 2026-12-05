@@ -17,41 +17,66 @@ const { writeFileAtomic } = require('./file-safety');
 const PROVIDER_DEFAULTS = {
   openai: {
     baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-6-sol',
+    model: 'gpt-6.2-sol',
   },
   gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-4-hydrogen',
   },
   claude: {
     baseUrl: 'https://api.anthropic.com/v1',
-    model: 'claude-opus-5-5',
+    model: 'claude-sonnet-5-5',
   },
 };
 
-// 키 없이도 드롭다운에서 고를 수 있는 모델 목록 (공식 문서 확인: 2026-09-27).
+// 키 없이도 드롭다운에서 고를 수 있는 모델 목록 (공식 문서 확인: 2026-12-05).
 // 키가 등록되면 models API로 최신 목록을 받아와 이 목록을 대체한다.
 const PROVIDER_MODEL_PRESETS = {
-  openai: ['gpt-6-sol', 'gpt-6-luna', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5'],
+  openai: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-5.6-sol'],
   gemini: [
+    'gemini-4-carbon',
+    'gemini-4-neon',
+    'gemini-4-hydrogen',
     'gemini-3.8-flash',
-    'gemini-3.7-flash',
     'gemini-3.6-flash',
-    'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
-    'gemini-3.1-pro-preview',
+    'gemini-3.1-pro-preview', // preview
   ],
   claude: [
+    'claude-fable-5-2',
     'claude-opus-5-5',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
     'claude-fable-5-1',
     'claude-opus-5',
     'claude-sonnet-5',
-    'claude-fable-5',
-    'claude-haiku-4-5',
-    'claude-opus-4-8',
-    'claude-opus-4-5',
   ],
 };
+
+// Saved model ids that the provider has retired or that no longer appear in its model list move to their successor
+// when settings load. Any other id, including one typed by hand, stays exactly as the user saved it.
+const MODEL_ID_MIGRATIONS = {
+  claude: { 'claude-opus-4-5': 'claude-opus-5-5', 'claude-haiku-4-5': 'claude-haiku-5-5' },
+  gemini: { 'gemini-3.7-flash': 'gemini-3.8-flash', 'gemini-3.5-flash': 'gemini-3.6-flash' },
+};
+
+function migrateModelId(provider, id) {
+  const table = MODEL_ID_MIGRATIONS[provider] || {};
+  const value = typeof id === 'string' ? id.trim() : '';
+  if (Object.hasOwn(table, value)) return table[value];
+  // Dated snapshots of a retired id (claude-opus-4-5-20251101, claude-haiku-4-5-20251001) follow it too.
+  const dated = /^(claude-(?:opus|haiku)-4-5)-\d{8}$/.exec(value);
+  return dated ? table[dated[1]] : id;
+}
+
+// Per-model request settings that keep every preset valid (no live calls: covered by mocked tests).
+function openAiReasoning(model) {
+  // gpt-6.2 rejects reasoning effort "none": use "low" and leave room for the reasoning tokens.
+  if (/^gpt-6\.2-/.test(model) || /^gpt-6-astra(?:-|$)/.test(model)) return { effort: 'low', minTokens: 4096 };
+  // gpt-6-sol/luna, gpt-6.1-terra and gpt-6.1-sol accept "none".
+  if (/^gpt-6(?:\.1)?-(?:sol|luna|terra)(?:-|$)/.test(model)) return { effort: 'none', minTokens: 0 };
+  return null;
+}
 
 const DEFAULT_SYSTEM_PROMPT = `You are a professional subtitle translator specializing in natural, contextual translation to {{targetLang}}.
 
@@ -254,10 +279,10 @@ class EnhancedSubtitleTranslator {
       openaiModel: config.openaiModel || PROVIDER_DEFAULTS.openai.model,
       openaiBaseUrl: config.openaiBaseUrl || PROVIDER_DEFAULTS.openai.baseUrl,
       gemini: config.gemini || '',
-      geminiModel: config.geminiModel || PROVIDER_DEFAULTS.gemini.model,
+      geminiModel: migrateModelId('gemini', config.geminiModel) || PROVIDER_DEFAULTS.gemini.model,
       geminiBaseUrl: config.geminiBaseUrl || PROVIDER_DEFAULTS.gemini.baseUrl,
       claude: config.claude || '',
-      claudeModel: config.claudeModel || PROVIDER_DEFAULTS.claude.model,
+      claudeModel: migrateModelId('claude', config.claudeModel) || PROVIDER_DEFAULTS.claude.model,
       claudeBaseUrl: config.claudeBaseUrl || PROVIDER_DEFAULTS.claude.baseUrl,
       translationPrompt: config.translationPrompt || '',
       contextPrompt: config.contextPrompt || '',
@@ -737,7 +762,7 @@ class EnhancedSubtitleTranslator {
       const id = modelId(entry).toLowerCase();
       return (
         entry?.supportedGenerationMethods?.includes('generateContent') &&
-        /^gemini-(?:\d[\w.]*-)?(?:flash|pro)(?:-|$)/.test(id) &&
+        /^gemini-(?:\d[\w.]*-)?(?:flash|pro|carbon|neon|hydrogen)(?:-|$)/.test(id) &&
         !/(?:^|-)(?:image|audio|tts|live)(?:-|$)/.test(id)
       );
     });
@@ -755,7 +780,8 @@ class EnhancedSubtitleTranslator {
     if (!provider.baseUrl) throw new Error(`${provider.label} base URL is not configured.`);
 
     if (provider.format === 'anthropic') {
-      const alwaysThinking = /^claude-(?:opus-5-5|fable-5)(?:-|$)/.test(provider.model);
+      // Opus/Sonnet/Haiku 5.5 and Fable think adaptively and cannot switch thinking off: ask for low effort.
+      const alwaysThinking = /^claude-(?:opus-5-5|sonnet-5-5|haiku-5-5|fable-5)(?:-|$)/.test(provider.model);
       const response = await axios.post(
         `${provider.baseUrl}/messages`,
         {
@@ -789,7 +815,7 @@ class EnhancedSubtitleTranslator {
           system_instruction: { parts: [{ text: system }] },
           contents: [{ parts: [{ text: user }] }],
           // Gemini 3.8 removes sampling controls; leave defaults on older models too.
-          generationConfig: /^gemini-3[.-]/.test(provider.model)
+          generationConfig: /^gemini-[34][.-]/.test(provider.model)
             ? { maxOutputTokens: Math.max(4096, maxTokens), thinkingConfig: { thinkingLevel: 'low' } }
             : { maxOutputTokens: maxTokens },
         },
@@ -822,10 +848,10 @@ class EnhancedSubtitleTranslator {
     };
     if (isOfficialOpenAI(provider.baseUrl)) {
       body.max_completion_tokens = maxTokens;
-      if (/^gpt-6-(?:sol|luna)(?:-|$)/.test(provider.model)) body.reasoning_effort = 'none';
-      if (/^gpt-6-astra(?:-|$)/.test(provider.model)) {
-        body.reasoning_effort = 'low';
-        body.max_completion_tokens = Math.max(4096, maxTokens);
+      const reasoning = openAiReasoning(provider.model);
+      if (reasoning) {
+        body.reasoning_effort = reasoning.effort;
+        body.max_completion_tokens = Math.max(reasoning.minTokens, maxTokens);
       }
     } else {
       body.max_tokens = maxTokens;
@@ -2081,4 +2107,6 @@ module.exports.DEFAULT_SYSTEM_PROMPT = DEFAULT_SYSTEM_PROMPT;
 module.exports.DEFAULT_CONTEXT_SYSTEM_PROMPT = DEFAULT_CONTEXT_SYSTEM_PROMPT;
 module.exports.PROVIDER_DEFAULTS = PROVIDER_DEFAULTS;
 module.exports.PROVIDER_MODEL_PRESETS = PROVIDER_MODEL_PRESETS;
+module.exports.migrateModelId = migrateModelId;
+module.exports.openAiReasoning = openAiReasoning;
 module.exports.PROVIDER_FORMATS = PROVIDER_FORMATS;

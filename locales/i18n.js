@@ -310,7 +310,7 @@ const I18N = {
     openaiHelpSuffix: ' (유료)',
     deeplPlaceholder: 'DeepL API 키를 입력하세요',
     deeplHelpHtml:
-      '<a href="https://www.deepl.com/ko/pro-api" target="_blank">DeepL API 페이지</a>에서 키를 발급받을 수 있습니다.<br>신규 API Developer 계정: 총 100만 글자. 기존 API Free 계정: 월 50만 글자.',
+      '<a href="https://www.deepl.com/ko/pro-api" target="_blank">DeepL API 페이지</a>에서 키를 발급받을 수 있습니다.<br>API Developer: 총 100만 글자(초기화되지 않음). 기존 API Free 계정은 월 50만 글자를 그대로 씁니다.',
     openaiPlaceholder: 'OpenAI API 키를 입력하세요',
     openaiHelpHtml:
       '<a href="https://platform.openai.com/api-keys" target="_blank">OpenAI API 키 발급받기</a><br>유료 API입니다. 요금은 선택한 모델과 사용량에 따라 달라집니다.',
@@ -947,7 +947,7 @@ const I18N = {
     openaiHelpSuffix: ' (paid)',
     deeplPlaceholder: 'Enter DeepL API key',
     deeplHelpHtml:
-      'Get a key from the <a href="https://www.deepl.com/pro-api" target="_blank">DeepL API page</a>.<br>New API Developer accounts: 1M chars total. Legacy API Free accounts: 500K chars/month.',
+      'Get a key from the <a href="https://www.deepl.com/pro-api" target="_blank">DeepL API page</a>.<br>API Developer: 1,000,000 characters total (does not reset). Older API Free accounts keep 500,000/month.',
     openaiPlaceholder: 'Enter OpenAI API key',
     openaiHelpHtml:
       '<a href="https://platform.openai.com/api-keys" target="_blank">Get OpenAI API Key</a><br>Paid API. Pricing depends on the selected model and usage.',
@@ -1584,7 +1584,7 @@ const I18N = {
     openaiHelpSuffix: '（有料）',
     deeplPlaceholder: 'DeepL API キーを入力',
     deeplHelpHtml:
-      '<a href="https://www.deepl.com/ja/pro-api" target="_blank">DeepL API ページ</a>でキーを取得できます。<br>新規 API Developer アカウント：合計100万文字。従来の API Free アカウント：月50万文字。',
+      '<a href="https://www.deepl.com/ja/pro-api" target="_blank">DeepL API ページ</a>でキーを取得できます。<br>API Developer：合計100万文字（リセットされません）。従来の API Free アカウントは月50万文字のままです。',
     openaiPlaceholder: 'OpenAI API キーを入力',
     openaiHelpHtml:
       '<a href="https://platform.openai.com/api-keys" target="_blank">OpenAI API キーを取得</a><br>有料APIです。料金は選択したモデルと使用量によって異なります。',
@@ -2206,7 +2206,7 @@ const I18N = {
     openaiHelpSuffix: '（付费）',
     deeplPlaceholder: '输入 DeepL API 密钥',
     deeplHelpHtml:
-      '可在 <a href="https://www.deepl.com/zh/pro-api" target="_blank">DeepL API 页面</a>获取密钥。<br>新 API Developer 账户：共100万字符。原 API Free 账户：每月50万字符。',
+      '可在 <a href="https://www.deepl.com/zh/pro-api" target="_blank">DeepL API 页面</a>获取密钥。<br>API Developer：共100万字符（不会重置）。原 API Free 账户仍为每月50万字符。',
     openaiPlaceholder: '输入 OpenAI API 密钥',
     openaiHelpHtml:
       '<a href="https://platform.openai.com/api-keys" target="_blank">获取 OpenAI API 密钥</a><br>付费API，费用取决于所选模型和用量。',
@@ -2841,7 +2841,7 @@ const I18N = {
     openaiHelpSuffix: ' (płatny)',
     deeplPlaceholder: 'Wprowadź klucz API DeepL',
     deeplHelpHtml:
-      'Uzyskaj klucz na <a href="https://www.deepl.com/pro-api" target="_blank">stronie API DeepL</a>.<br>Nowe konta API Developer: łącznie 1 mln znaków. Starsze konta API Free: 500 tys. znaków/miesiąc.',
+      'Uzyskaj klucz na <a href="https://www.deepl.com/pro-api" target="_blank">stronie API DeepL</a>.<br>API Developer: łącznie 1 000 000 znaków (bez resetu). Starsze konta API Free zachowują 500 000 znaków/miesiąc.',
     openaiPlaceholder: 'Wprowadź klucz API OpenAI',
     openaiHelpHtml:
       '<a href="https://platform.openai.com/api-keys" target="_blank">Uzyskaj klucz API OpenAI</a><br>Płatne API. Cena zależy od wybranego modelu i zużycia.',
