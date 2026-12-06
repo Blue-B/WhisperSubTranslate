@@ -4178,6 +4178,8 @@ button.wiz-row:hover {
   bottom: 6px;
   height: 2px;
   background: var(--separator);
+  /* Its own layer snaps to whole screen pixels: at 125% scaling the rows' bars were otherwise 2 or 3 pixels thick. */
+  will-change: transform;
 }
 .wiz-row-fill {
   display: block;
