@@ -84,7 +84,8 @@ async function initApp() {
   }
   try {
     renderRecent();
-    await maybeShowFirstRun();
+    // No setup this start (the app was used before): offer the tour of the new screens once.
+    if (!(await maybeShowFirstRun())) maybeOfferTour();
   } catch (error) {
     console.error('[Init] Failed to show the first-run sheet:', error.message);
   }

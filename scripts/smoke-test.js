@@ -415,6 +415,7 @@ function readRendererSource() {
     'src/renderer/features/live-doc.js',
     'src/renderer/features/sheets.js',
     'src/renderer/features/shell.js',
+    'src/renderer/features/tour.js',
     'src/renderer/index.js',
   ]);
 }
@@ -516,6 +517,7 @@ function runRefactoredLayout() {
     'features/live-doc.js',
     'features/sheets.js',
     'features/shell.js',
+    'features/tour.js',
     'index.js',
   ];
   assert.deepStrictEqual(

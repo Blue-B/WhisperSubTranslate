@@ -350,6 +350,29 @@
       </defs>
     </svg>
 
+    <div class="tour" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
+      <div class="tour-catch"></div>
+      <div class="tour-hole" id="tourHole"></div>
+      <div class="tour-card" id="tourCard">
+        <div class="tour-card-head">
+          <div class="wispy wispy-xs" id="tourWispy" data-pose="waving" aria-hidden="true"></div>
+          <h2 class="tour-title" id="tourTitle"></h2>
+          <span class="tour-count mono" id="tourCount"></span>
+        </div>
+        <p class="tour-text" id="tourText" aria-live="polite"></p>
+        <div class="tour-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="tourSkip">건너뛰기</button>
+          <span class="tour-actions-end">
+            <button type="button" class="btn btn-secondary btn-sm" id="tourPrev">이전</button>
+            <button type="button" class="btn btn-primary btn-sm" id="tourNext">다음</button>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="log-menu" id="logMenu" role="menu" hidden>
+      <button type="button" role="menuitem" data-log-copy="selection" data-i18n="logCopy">복사</button>
+      <button type="button" role="menuitem" data-log-copy="all" data-i18n="logCopyAll">전체 복사</button>
+    </div>
     <div id="copyToast" class="copy-toast" role="status" data-i18n="copyToastText">복사됨</div>
 
     <div id="updateBanner" class="update-banner" role="status" style="display: none">
@@ -477,6 +500,24 @@
                 </div>
               </header>
 
+              <p class="tour-offer" id="tourOffer" hidden>
+                <span data-i18n="tourOfferText">화면이 새로 바뀌었어요.</span>
+                <button type="button" class="link-btn" id="tourOfferStart" data-i18n="tourOfferBtn">
+                  새 화면 둘러보기
+                </button>
+                <button
+                  type="button"
+                  class="coach-close"
+                  id="tourOfferClose"
+                  data-i18n-title="coachClose"
+                  data-i18n-aria-label="coachClose"
+                  title="닫기"
+                  aria-label="닫기"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                </button>
+              </p>
+
               <div id="mixedFileSlot"></div>
 
               <div id="queueContainer" class="queue-container">
@@ -562,6 +603,27 @@
                       <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
                       <span id="runRetryLabel" data-i18n="runRetry">다시 시도</span>
                     </button>
+                    <!-- A failed file offers Report a problem as its own button; a one-time hint points at it. -->
+                    <span class="coach-anchor" id="runReportWrap" hidden>
+                      <button id="runReportBtn" type="button" class="btn btn-secondary btn-pill" hidden>
+                        <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+                        <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
+                      </button>
+                      <span class="coach-hint" id="reportCoach" role="status" hidden>
+                        <span class="coach-text" data-i18n="reportCoachText">문제가 계속되면 여기서 알려 주세요</span>
+                        <button
+                          type="button"
+                          class="coach-close"
+                          id="reportCoachClose"
+                          data-i18n-title="coachClose"
+                          data-i18n-aria-label="coachClose"
+                          title="닫기"
+                          aria-label="닫기"
+                        >
+                          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                        </button>
+                      </span>
+                    </span>
                     <!-- Less used actions of a failed file sit in a menu, so the title keeps its room. -->
                     <div class="run-more" id="runMore" hidden>
                       <button
@@ -579,10 +641,6 @@
                         <svg class="icon" aria-hidden="true"><use href="#i-ellipsis" /></svg>
                       </button>
                       <div class="run-more-menu" id="runMoreMenu" role="menu" hidden>
-                        <button id="runReportBtn" type="button" role="menuitem" hidden>
-                          <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
-                          <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
-                        </button>
                         <button id="runRemoveBtn" type="button" role="menuitem" hidden>
                           <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
                           <span id="runRemoveLabel" data-i18n="runRemove">목록에서 제거</span>
@@ -611,6 +669,10 @@
                 <summary>
                   <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-right" /></svg>
                   <span id="logTitle" data-i18n="logTitle">작업 기록</span>
+                  <span class="log-copied" id="logCopied" role="status" hidden></span>
+                  <button type="button" class="log-copy-btn" id="logCopyAllBtn" data-i18n="logCopyAll">
+                    전체 복사
+                  </button>
                 </summary>
                 <div id="output" class="log-content" role="log"></div>
               </details>
@@ -859,26 +921,29 @@
                   </button>
                 </div>
               </div>
-              <div class="models-storage" id="modelsStorage">
-                <div class="storage-line">
-                  <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
-                  <span class="storage-label" id="modelsStoreLabel">저장 위치</span>
-                  <span class="storage-path" id="modelsStoragePath"></span>
-                  <button
-                    id="openModelsFolderBtn"
-                    type="button"
-                    class="link-btn"
-                    data-open-models-folder
-                    data-i18n="setOpenFolder"
-                    data-i18n-title="modelsFolderBtnTitle"
-                  >
-                    폴더 열기
-                  </button>
-                </div>
+            </header>
+            <!-- Storage gets its own row under the header, on the same grid as the lists below. -->
+            <div class="models-storage" id="modelsStorage">
+              <div class="storage-line">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+                <span class="storage-label" id="modelsStoreLabel">저장 위치</span>
+                <span class="storage-path" id="modelsStoragePath"></span>
+                <button
+                  id="openModelsFolderBtn"
+                  type="button"
+                  class="link-btn"
+                  data-open-models-folder
+                  data-i18n="setOpenFolder"
+                  data-i18n-title="modelsFolderBtnTitle"
+                >
+                  폴더 열기
+                </button>
+              </div>
+              <div class="storage-usage">
                 <div class="storage-bar" aria-hidden="true"><i id="modelsStorageFill"></i></div>
                 <p class="storage-text" id="modelsStorageText"></p>
               </div>
-            </header>
+            </div>
             <div class="models-grid" id="modelsGrid"></div>
             <footer class="models-foot">
               <div class="pack-line" id="cudaPackStatus" style="display: none">
@@ -995,6 +1060,35 @@
                           ><span data-i18n="appearanceSystem">Windows 설정 따라가기</span>
                         </button>
                       </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="textSizeLabel" data-i18n="setTextSize">글자 크기</span>
+                        <p class="row-help" data-i18n="setTextSizeHelp">모든 화면의 글자 크기를 바꿔요.</p>
+                      </div>
+                      <div class="segmented" id="textSizeSegment" role="radiogroup" aria-labelledby="textSizeLabel">
+                        <button type="button" role="radio" aria-checked="false" data-text-size="small">
+                          <span data-i18n="textSizeSmall">작게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="true" data-text-size="normal">
+                          <span data-i18n="textSizeNormal">보통</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-text-size="large">
+                          <span data-i18n="textSizeLarge">크게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-text-size="xlarge">
+                          <span data-i18n="textSizeXlarge">아주 크게</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="setTourAgain">사용법 다시 보기</span>
+                        <p class="row-help" data-i18n="setTourAgainHelp">화면의 각 부분을 한 단계씩 짚어 줘요.</p>
+                      </div>
+                      <button id="startTourBtn" type="button" class="btn btn-secondary btn-sm">
+                        <span data-i18n="setTourAgainBtn">둘러보기</span>
+                      </button>
                     </div>
                   </div>
                 </section>
@@ -1788,6 +1882,27 @@
                   </div>
                 </section>
                 <section class="set-section">
+                  <h3 class="set-heading" data-i18n="appDataSection">앱 데이터</h3>
+                  <div class="group">
+                    <div class="row row-stack" id="appDataRow">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <span class="row-label" data-i18n="appDataLabel">앱 데이터 위치</span>
+                          <p class="row-help" data-i18n="appDataHelp">
+                            앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 이 폴더도 지우세요.
+                          </p>
+                        </div>
+                        <button id="openAppDataFolder" type="button" class="btn btn-secondary btn-sm">
+                          <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
+                          ><span data-i18n="setOpenFolder">폴더 열기</span>
+                        </button>
+                      </div>
+                      <p class="app-data-path selectable mono" id="appDataPath"></p>
+                      <p class="app-data-meta" id="appDataMeta"></p>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
                   <h3 class="set-heading" id="diagnosticsHeading" data-i18n="diagnosticsTitle">문제 해결</h3>
                   <div class="group">
                     <div class="row">
@@ -1922,6 +2037,7 @@
     <script src="features/live-doc.js?v=v6"></script>
     <script src="features/sheets.js?v=v6"></script>
     <script src="features/shell.js?v=v6"></script>
+    <script src="features/tour.js?v=v6"></script>
     <script src="index.js?v=v6"></script>
   </body>
 </html>

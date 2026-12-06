@@ -276,6 +276,98 @@ async function run() {
     'First run: four-step setup, language preselected, not dismissable, every model selectable with fit text, online translator pick, Back during the disk check starts nothing and keeps the setup unfinished, Back from failed downloads, Skip for now keeps the picks and the other download, a job waits for that download, resume state saved'
   );
 
+  // The guided tour follows the setup: card with n/N, Back / Next / Skip, keys, the character on the first card only,
+  // hidden areas skipped, 'tourDone' saved, and it opens again from Settings > General.
+  await w
+    .waitForFunction(() => isTourOpen(), null, { timeout: 5000 })
+    .catch(() => fail('The tour did not start after the setup'));
+  {
+    const state = () =>
+      w.evaluate(() => ({
+        open: isTourOpen(),
+        count: document.getElementById('tourCount').textContent,
+        step: document.getElementById('tourCard').dataset.step,
+        title: document.getElementById('tourTitle').textContent,
+        text: document.getElementById('tourText').textContent,
+        wispy: !document.getElementById('tourWispy').hidden,
+        prev: !document.getElementById('tourPrev').hidden,
+        inside: (() => {
+          const r = document.getElementById('tourCard').getBoundingClientRect();
+          return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+        })(),
+      }));
+    const first = await state();
+    const total = Number(first.count.split('/')[1]);
+    if (
+      first.count !== `1/${total}` ||
+      first.step !== 'drop' ||
+      !first.title ||
+      !first.text ||
+      !first.wispy ||
+      first.prev
+    )
+      fail(`Tour first card wrong: ${JSON.stringify(first)}`);
+    if (total < 7) fail(`Tour has only ${total} steps`);
+    await w.keyboard.press('ArrowRight');
+    const second = await state();
+    if (second.count !== `2/${total}` || second.wispy || !second.prev || !second.inside)
+      fail(`Tour second card wrong: ${JSON.stringify(second)}`);
+    await w.keyboard.press('ArrowLeft');
+    if ((await state()).count !== `1/${total}`) fail('ArrowLeft did not go back');
+    await w.locator('#tourNext').click();
+    await w.locator('#tourNext').click();
+    await w.locator('#tourPrev').click();
+    if ((await state()).count !== `2/${total}`) fail('Next / Back buttons wrong');
+    // A smaller window repositions the card inside it.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1040, 680));
+    await w.waitForTimeout(400);
+    if (!(await state()).inside) fail('Tour card left the window after a resize');
+    await w.keyboard.press('Escape');
+    const skipped = await w.evaluate(() => ({
+      open: isTourOpen(),
+      done: localStorage.getItem('tourDone'),
+      layer: document.getElementById('tourLayer').hidden,
+    }));
+    if (skipped.open || skipped.done !== '1' || !skipped.layer)
+      fail(`Esc did not skip and save the tour: ${JSON.stringify(skipped)}`);
+    // Settings > General > Show the tour again; a hidden area (the sidebar status) is left out; Next to the end.
+    const again = await w.evaluate(() => {
+      showSettingsView('general');
+      const status = document.getElementById('sbStatus');
+      const wasHidden = status.hidden;
+      status.hidden = true;
+      document.getElementById('startTourBtn').click();
+      const steps = [];
+      for (let i = 0; i < 20 && isTourOpen(); i++) {
+        steps.push(document.getElementById('tourCard').dataset.step);
+        document.getElementById('tourNext').click();
+      }
+      status.hidden = wasHidden;
+      return { steps, view: currentView(), open: isTourOpen(), done: localStorage.getItem('tourDone') };
+    });
+    if (again.steps.includes('gpu') || again.steps[0] !== 'drop' || again.steps.at(-1) !== 'settings')
+      fail(`Tour from Settings wrong: ${JSON.stringify(again)}`);
+    if (again.view !== 'workspace' || again.open || again.done !== '1')
+      fail(`Tour from Settings did not finish: ${JSON.stringify(again)}`);
+    // Users who had the app before see a one-line offer once, not the tour.
+    const offer = await w.evaluate(() => {
+      localStorage.removeItem('tourDone');
+      localStorage.removeItem('tourOffered');
+      maybeOfferTour();
+      const first = !document.getElementById('tourOffer').hidden && !isTourOpen();
+      document.getElementById('tourOfferClose').click();
+      maybeOfferTour();
+      const second = !document.getElementById('tourOffer').hidden;
+      localStorage.setItem('tourDone', '1');
+      return { first, second };
+    });
+    if (!offer.first || offer.second) fail(`Tour offer wrong: ${JSON.stringify(offer)}`);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 800));
+    ok(
+      `Guided tour: starts after the setup, ${total} steps with n/N, arrows / buttons / Esc, resize, skips hidden areas, saved, again from Settings, one-time offer`
+    );
+  }
+
   // The language switch next to Settings changes the interface language.
   await w.locator('#sbLangBtn').click();
   await w.locator('#sbLangMenu [data-lang="ja"]').click();
@@ -1165,6 +1257,17 @@ async function run() {
         (el) => getComputedStyle(el).boxShadow !== 'none'
       ).length;
       out.shadows = shadows;
+      // One Open folder on the page, and the storage block is its own row under the title and the tabs.
+      _modelsTab = 'asr';
+      await renderModels();
+      out.folderActions = [...document.querySelectorAll('#viewModels [data-open-models-folder]')].filter(
+        (el) => el.getClientRects().length
+      ).length;
+      const tabs = document.getElementById('modelsTabs').getBoundingClientRect();
+      const storage = document.getElementById('modelsStorage').getBoundingClientRect();
+      const grid = document.getElementById('modelsGrid').getBoundingClientRect();
+      out.storageRow =
+        storage.top >= tabs.bottom && storage.bottom <= grid.top && Math.abs(storage.left - grid.left) < 2;
       return out;
     });
     if (
@@ -1180,6 +1283,8 @@ async function run() {
     if (!page.storage.path || !/\d/.test(page.storage.text))
       fail(`Storage block empty: ${JSON.stringify(page.storage)}`);
     if (page.shadows) fail('Model rows must not have card shadows');
+    if (page.folderActions !== 1) fail(`The Models page shows ${page.folderActions} Open folder actions`);
+    if (!page.storageRow) fail('The storage block is not its own row on the page grid');
     ok('Models page: tabs, storage block, featured row and grouped single-row lists on both tabs');
   }
 
@@ -1550,7 +1655,8 @@ async function run() {
         stop: vis('stopBtn'),
         retry: vis('runRetryBtn'),
         remove: vis('runMore') && !document.getElementById('runRemoveBtn').hidden,
-        report: vis('runMore') && !document.getElementById('runReportBtn').hidden,
+        report: vis('runReportWrap') && vis('runReportBtn'),
+        reportInMenu: !!document.querySelector('#runMoreMenu #runReportBtn'),
         details: !!document.querySelector('.doc-error-details pre')?.textContent.includes('Audio conversion'),
       };
       selectedRunIndex = 1;
@@ -1574,6 +1680,7 @@ async function run() {
       !view.failedView.retry ||
       !view.failedView.remove ||
       !view.failedView.report ||
+      view.failedView.reportInMenu ||
       !view.failedView.details
     )
       fail(`Failed file view controls wrong: ${JSON.stringify(view.failedView)}`);
@@ -1581,8 +1688,100 @@ async function run() {
     if (!view.activeView.stop || view.activeView.retry)
       fail(`Active file view controls wrong: ${JSON.stringify(view.activeView)}`);
     ok(
-      'Failed file during a batch: Stop still shown, Retry plus a menu with Report/Remove, friendly reason with raw details; active file keeps Stop'
+      'Failed file during a batch: Stop still shown, Retry, a visible Report a problem button and a menu with Remove, friendly reason with raw details; active file keeps Stop'
     );
+  }
+
+  // The one-time hint at Report a problem: not while a job runs, then once per session, dismissible.
+  {
+    const coach = await w.evaluate(() => {
+      _reportCoachShown = false;
+      const shown = () => !document.getElementById('reportCoach').hidden;
+      const pulsing = () => document.getElementById('runReportBtn').classList.contains('is-coached');
+      window.__E2E_HOOK__.setFileQueue([
+        { path: 'C:\\media\\bad.mp4', status: 'error', progress: 0, lastError: 'Audio conversion failed (code: 1)' },
+        { path: 'C:\\media\\next.mp4', status: 'processing', progress: 10 },
+      ]);
+      isProcessing = true;
+      currentProcessingIndex = 1;
+      selectedRunIndex = 0;
+      setWorkspaceMode('progress');
+      setView('workspace');
+      renderRunView();
+      const duringRun = shown();
+      fileQueue[1].status = 'completed';
+      isProcessing = false;
+      currentProcessingIndex = -1;
+      renderRunView();
+      const afterRun = {
+        shown: shown(),
+        pulsing: pulsing(),
+        text: document.getElementById('reportCoach').textContent.trim() === I18N[currentUiLang].reportCoachText,
+      };
+      document.getElementById('reportCoachClose').click();
+      const closed = !shown() && !pulsing();
+      selectedRunIndex = 1;
+      renderRunView();
+      selectedRunIndex = 0;
+      renderRunView();
+      const again = shown();
+      clearQueue();
+      setWorkspaceMode('compose');
+      return { duringRun, afterRun, closed, again };
+    });
+    if (coach.duringRun) fail('The report hint showed while a job was running');
+    if (!coach.afterRun.shown || !coach.afterRun.pulsing || !coach.afterRun.text)
+      fail(`The report hint did not show after the run: ${JSON.stringify(coach.afterRun)}`);
+    if (!coach.closed || coach.again)
+      fail(`The report hint is not dismissible or showed twice: ${JSON.stringify(coach)}`);
+    ok('Report hint: not during a run, once per session with two pulses, closes with its X');
+  }
+
+  // Activity log: Copy all in the header and the right-click menu copy plain lines with their time; folded rows give
+  // back each of their lines.
+  {
+    const copy = await w.evaluate(async () => {
+      const copied = [];
+      const write = navigator.clipboard.writeText;
+      navigator.clipboard.writeText = async (text) => copied.push(text);
+      clearOutput();
+      const panel = document.getElementById('activityPanel');
+      panel.open = true;
+      addOutput('Processing a.mp4');
+      for (let i = 0; i < 6; i++) addOutput(`[00:00:0${i}.000 --> 00:00:0${i + 1}.000]   line ${i}`);
+      addOutput('Done');
+      const rows = document.querySelectorAll('#output .log-line').length;
+      document.getElementById('logCopyAllBtn').click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const all = copied[0] || '';
+      const note = document.getElementById('logCopied');
+      const confirm = { shown: !note.hidden, text: note.textContent, stillOpen: panel.open };
+      const row = document.querySelectorAll('#output .log-line')[0];
+      const r = row.getBoundingClientRect();
+      row.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 4 })
+      );
+      const menu = document.getElementById('logMenu');
+      const menuShown = !menu.hidden;
+      menu.querySelector('[data-log-copy="selection"]').click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const one = copied[1] || '';
+      const menuClosed = menu.hidden;
+      navigator.clipboard.writeText = write;
+      clearOutput();
+      return { rows, all, confirm, menuShown, menuClosed, one, copiedText: I18N[currentUiLang].copyToastText };
+    });
+    const lines = copy.all.split('\n');
+    if (copy.rows !== 5 || lines.length !== 8) fail(`Copy all did not expand the folded rows: ${JSON.stringify(copy)}`);
+    if (!lines.every((line) => /^\d\d:\d\d:\d\d \S/.test(line)) || !lines[7].endsWith('Done'))
+      fail(`Copy all lines are not plain lines with their time: ${JSON.stringify(lines)}`);
+    if (!lines[5].includes('line 4') || !lines[6].includes('line 5'))
+      fail(`Folded lines missing from Copy all: ${JSON.stringify(lines)}`);
+    if (!copy.confirm.shown || copy.confirm.text !== copy.copiedText || !copy.confirm.stillOpen)
+      fail(`Copy all confirmation wrong: ${JSON.stringify(copy.confirm)}`);
+    if (!copy.menuShown || !copy.menuClosed || !/^\d\d:\d\d:\d\d /.test(copy.one) || copy.one.includes('\n'))
+      fail(`Right-click Copy wrong: ${JSON.stringify(copy)}`);
+    ok('Activity log: Copy all (folded rows expanded, time on each line, inline Copied), right-click Copy / Copy all');
   }
 
   // -------------------------------------------------------------------------
@@ -1810,6 +2009,45 @@ async function run() {
     { timeout: 20000 }
   );
   ok('Failed SRT with a late error event → marked failed, next file processed');
+
+  // Text size: Settings > General sets the root scale, saves it and applies it before the first paint after a reload.
+  {
+    const set = await w.evaluate(() => {
+      showSettingsView('general');
+      const base = parseFloat(getComputedStyle(document.body).fontSize);
+      document.querySelector('#textSizeSegment [data-text-size="large"]').click();
+      const large = parseFloat(getComputedStyle(document.body).fontSize);
+      return {
+        base,
+        large,
+        attr: document.documentElement.dataset.textSize,
+        saved: localStorage.getItem('textSize'),
+        checked: document.querySelector('#textSizeSegment [aria-checked="true"]').dataset.textSize,
+      };
+    });
+    if (
+      set.base !== 15 ||
+      Math.abs(set.large - 16.5) > 0.01 ||
+      set.attr !== 'large' ||
+      set.saved !== 'large' ||
+      set.checked !== 'large'
+    )
+      fail(`Text size did not apply: ${JSON.stringify(set)}`);
+    await w.reload();
+    await w.waitForLoadState('domcontentloaded');
+    const after = await w.evaluate(() => ({
+      attr: document.documentElement.dataset.textSize,
+      size: parseFloat(getComputedStyle(document.body).fontSize),
+    }));
+    if (after.attr !== 'large' || Math.abs(after.size - 16.5) > 0.01)
+      fail(`Text size not kept after reload: ${JSON.stringify(after)}`);
+    await w.waitForTimeout(1500);
+    await w.evaluate(() => {
+      localStorage.setItem('textSize', 'normal');
+      applyTextSize('normal');
+    });
+    ok('Text size: body 15px by default, Large scales it, saved and applied before the first paint after a reload');
+  }
 
   await app.close();
 

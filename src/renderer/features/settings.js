@@ -1222,6 +1222,14 @@ function initSettingsView() {
   document.getElementById('openReportSheet')?.addEventListener('click', () => {
     openReportSheet(null, { diagnosticsOnly: true });
   });
+  document.getElementById('openAppDataFolder')?.addEventListener('click', async () => {
+    try {
+      const result = await window.electronAPI.openAppDataFolder();
+      if (!result?.success) showToast(I18N[currentUiLang].errorLogOpenFailed);
+    } catch (_error) {
+      showToast(I18N[currentUiLang].errorLogOpenFailed);
+    }
+  });
   document.getElementById('openErrorLogLocation').addEventListener('click', async () => {
     const d = I18N[currentUiLang];
     try {
@@ -1711,4 +1719,28 @@ function initTranslationPageFeedback() {
   syncLocalProcessingNote();
   renderEngineCard();
   refreshSaveButton();
+}
+
+// Settings > About: the real app data folder (settings, models, history), its size, and where the speech models are
+// when they live outside it.
+async function updateAppDataInfo() {
+  const pathEl = document.getElementById('appDataPath');
+  const metaEl = document.getElementById('appDataMeta');
+  if (!pathEl || !metaEl || !window.electronAPI?.getAppDataInfo) return;
+  let info = null;
+  try {
+    info = await window.electronAPI.getAppDataInfo();
+  } catch (_error) {
+    /* the row keeps its plain line */
+  }
+  if (!info) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  pathEl.textContent = info.dir;
+  const gb = info.bytes / 1024 ** 3;
+  const size = gb >= 0.1 ? `${gb.toFixed(1)} GB` : `${Math.max(1, Math.round(info.bytes / 1024 ** 2))} MB`;
+  const lines = [String(d.appDataSize || '{size}').replace('{size}', size)];
+  if (info.portable && d.appDataPortable) lines.push(d.appDataPortable);
+  if (info.modelsDir && d.appDataModelsElsewhere)
+    lines.push(d.appDataModelsElsewhere.replace('{path}', info.modelsDir));
+  metaEl.textContent = lines.join(' · ');
 }

@@ -715,6 +715,8 @@ async function _finishWizard() {
   if (typeof renderModels === 'function') renderModels();
   // No translation model was downloaded: the next step is choosing an online engine.
   if (online && typeof showEngineSetupHint === 'function') showEngineSetupHint();
+  // The guided tour follows the setup once.
+  if (typeof startFirstTour === 'function') startFirstTour();
 }
 
 // Closes the setup without answering it (test hook only: users cannot skip it).
@@ -777,18 +779,20 @@ async function isFreshInstall(keys) {
   }
 }
 
+// Returns whether this start shows (or skipped for an unreadable config) the first-run setup.
 async function maybeShowFirstRun() {
   let keys = {};
   try {
     keys = (await window.electronAPI.loadApiKeys())?.keys || {};
   } catch (_e) {
-    return;
+    return true; // settings unreadable: no setup and no tour offer this start
   }
-  if (keys.firstRunDone) return;
+  if (keys.firstRunDone) return false;
   // A setup that was closed while downloading returns to the downloads, one left at the picks (after Back) starts
   // again; otherwise only a fresh install sees it.
-  if (!keys.firstRunWizard && !(await isFreshInstall(keys))) return;
+  if (!keys.firstRunWizard && !(await isFreshInstall(keys))) return false;
   await showFirstRunWizard(keys.firstRunWizard?.step === 'download' ? keys.firstRunWizard : null);
+  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

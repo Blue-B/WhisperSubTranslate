@@ -187,9 +187,12 @@ function _appendLogLine(output, line) {
       if (!_lastLog.groupEl || !_lastLog.groupEl.isConnected) {
         const el = document.createElement('div');
         el.className = `log-line log-${cat.id} log-group`;
+        el.foldedLines = [];
         output.appendChild(el);
         _lastLog.groupEl = el;
       }
+      // The folded lines stay on the row, so Copy all gives each of them its own line with its own time.
+      _lastLog.groupEl.foldedLines.push(`${_ts()} ${line}`);
       const extras = _lastLog.count - 2;
       const foldFn = I18N[currentUiLang]?.logGroupMoreItems;
       // The fold text is also the row's stored line, so the problem report reads it as one line.
@@ -256,6 +259,99 @@ function addOutput(text) {
     output.scrollTop = output.scrollHeight;
     _logPinned = true;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Copying the Activity log: plain lines with their time, one per row; a folded row gives back every line it holds.
+// Drag-select + Ctrl+C keeps working as before; the header button and the right-click menu add Copy / Copy all.
+// ---------------------------------------------------------------------------
+function logRowLines(row) {
+  if (Array.isArray(row.foldedLines) && row.foldedLines.length) return row.foldedLines;
+  const time = row.querySelector('.log-ts')?.textContent || '';
+  const text = row.querySelector('.log-tx')?.textContent ?? row.textContent ?? '';
+  return text.trim() ? [`${time} ${text}`.trim()] : [];
+}
+
+function activityLogText(rows) {
+  return rows.flatMap((row) => logRowLines(row)).join('\n');
+}
+
+function _selectedLogText(output) {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return '';
+  const range = selection.getRangeAt(0);
+  if (!output.contains(range.commonAncestorContainer)) return '';
+  // Whole rows touched by the selection, in the same plain form as Copy all.
+  const rows = [...output.children].filter((row) => range.intersectsNode(row));
+  return rows.length > 1 ? activityLogText(rows) : selection.toString();
+}
+
+let _logCopiedTimer = null;
+async function copyActivityLog(mode = 'all', row = null) {
+  const output = document.getElementById('output');
+  if (!output) return false;
+  let text = '';
+  if (mode === 'all') text = activityLogText([...output.children]);
+  else text = _selectedLogText(output) || (row ? activityLogText([row]) : '');
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_e) {
+    return false;
+  }
+  const note = document.getElementById('logCopied');
+  if (note) {
+    note.textContent = I18N[currentUiLang]?.copyToastText || '복사됨';
+    note.hidden = false;
+    clearTimeout(_logCopiedTimer);
+    _logCopiedTimer = setTimeout(() => (note.hidden = true), 1600);
+  }
+  return true;
+}
+
+function closeLogMenu() {
+  const menu = document.getElementById('logMenu');
+  if (menu) menu.hidden = true;
+}
+
+// eslint-disable-next-line no-unused-vars -- shared classic-script API called from shell.js initShell
+function initActivityLogCopy() {
+  const output = document.getElementById('output');
+  const button = document.getElementById('logCopyAllBtn');
+  const menu = document.getElementById('logMenu');
+  if (!output || !button || !menu) return;
+  // The button sits in the <summary>: copying must not open or close the log.
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    copyActivityLog('all');
+  });
+  let menuRow = null;
+  output.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    menuRow = event.target.closest('.log-line');
+    menu.querySelector('[data-log-copy="selection"]').disabled = !_selectedLogText(output) && !menuRow;
+    menu.hidden = false;
+    const x = Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8);
+    const y = Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8);
+    menu.style.left = `${Math.max(8, x)}px`;
+    menu.style.top = `${Math.max(8, y)}px`;
+    menu.querySelector('button:not(:disabled)')?.focus();
+  });
+  menu.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-log-copy]');
+    if (!item) return;
+    closeLogMenu();
+    copyActivityLog(item.dataset.logCopy, menuRow);
+  });
+  document.addEventListener('mousedown', (event) => {
+    if (!menu.hidden && !menu.contains(event.target)) closeLogMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) closeLogMenu();
+  });
+  window.addEventListener('blur', closeLogMenu);
+  output.addEventListener('scroll', closeLogMenu);
 }
 
 // eslint-disable-next-line no-unused-vars -- shared classic-script API used by renderer/index.js E2E hook

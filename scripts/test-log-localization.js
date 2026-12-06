@@ -271,8 +271,29 @@ function runLogLocalizationTests() {
       assert.strictEqual(context.localizeLog(`${row[0]}\n${subtitle}`), `${row[index + 1]}\n${subtitle}`);
     }
   }
+  // Copy all: plain lines with their time, one per row; a folded row gives back each line it holds.
+  const row = (time, text) => ({
+    querySelector: (selector) => ({ '.log-ts': { textContent: time }, '.log-tx': { textContent: text } })[selector],
+  });
+  const folded = {
+    foldedLines: ['10:00:03 [00:00:04.000 --> 00:00:05.000] c', '10:00:04 [00:00:05.000 --> 00:00:06.000] d'],
+  };
+  assert.strictEqual(
+    context.activityLogText([
+      row('10:00:01', 'Processing a.mp4'),
+      folded,
+      row('10:00:05', 'Done'),
+      row('10:00:06', '  '),
+    ]),
+    [
+      '10:00:01 Processing a.mp4',
+      '10:00:03 [00:00:04.000 --> 00:00:05.000] c',
+      '10:00:04 [00:00:05.000 --> 00:00:06.000] d',
+      '10:00:05 Done',
+    ].join('\n')
+  );
   console.log(
-    '[LogLocalization] actual function: mixed chunks, subtitles, filenames, raw reasons and five locales (ok)'
+    '[LogLocalization] actual function: mixed chunks, subtitles, filenames, raw reasons and five locales; Copy all lines (ok)'
   );
 }
 

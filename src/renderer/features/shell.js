@@ -30,6 +30,39 @@ function initAppearance() {
   _darkQuery.addEventListener('change', () => {
     if (getAppearance() === 'system') applyAppearance('system');
   });
+  initTextSize();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Text size: small | normal (default) | large | xlarge. theme-init.js applied the saved value before the first paint;
+// styles.css turns html[data-text-size] into the --text-scale every font size is multiplied by.
+// ---------------------------------------------------------------------------------------------------------------
+const TEXT_SIZES = ['small', 'normal', 'large', 'xlarge'];
+
+function getTextSize() {
+  const saved = localStorage.getItem('textSize');
+  return TEXT_SIZES.includes(saved) ? saved : 'normal';
+}
+
+function applyTextSize(size) {
+  const root = document.documentElement;
+  if (size === 'normal' || !TEXT_SIZES.includes(size)) root.removeAttribute('data-text-size');
+  else root.setAttribute('data-text-size', size);
+  document.querySelectorAll('#textSizeSegment [data-text-size]').forEach((button) => {
+    button.setAttribute('aria-checked', String(button.dataset.textSize === size));
+  });
+  // Layouts measured in JS follow the new text size.
+  window.dispatchEvent(new Event('resize'));
+}
+
+function initTextSize() {
+  applyTextSize(getTextSize());
+  document.querySelectorAll('#textSizeSegment [data-text-size]').forEach((button) => {
+    button.addEventListener('click', () => {
+      localStorage.setItem('textSize', button.dataset.textSize);
+      applyTextSize(button.dataset.textSize);
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -127,9 +160,10 @@ function initNavigation() {
   });
   initRunMoreMenu();
   document.getElementById('runReportBtn')?.addEventListener('click', () => {
-    closeRunMoreMenu();
+    hideReportCoach();
     openReportSheet(fileQueue[selectedRunIndex]);
   });
+  document.getElementById('reportCoachClose')?.addEventListener('click', () => hideReportCoach());
   document.getElementById('runRemoveBtn')?.addEventListener('click', () => {
     closeRunMoreMenu();
     removeFromQueue(selectedRunIndex);
@@ -195,6 +229,7 @@ function selectSettingsCategory(category) {
   }
   const scroll = document.getElementById('settingsScroll');
   if (scroll) scroll.scrollTop = 0;
+  if (category === 'about' && typeof updateAppDataInfo === 'function') updateAppDataInfo();
 }
 
 function openSettingsShell(category) {
@@ -584,9 +619,11 @@ function renderRunView() {
   const report = document.getElementById('runReportBtn');
   const remove = document.getElementById('runRemoveBtn');
   report.hidden = !failed || !file.lastError;
+  document.getElementById('runReportWrap').hidden = report.hidden;
   remove.hidden = !failed || active;
-  document.getElementById('runMore').hidden = report.hidden && remove.hidden;
-  if (report.hidden && remove.hidden) closeRunMoreMenu();
+  document.getElementById('runMore').hidden = remove.hidden;
+  if (remove.hidden) closeRunMoreMenu();
+  updateReportCoach(!report.hidden && !running);
   document.getElementById('runBackBtn').hidden = running;
   if (!active) {
     // A file that is not being worked on shows its own result, not the running job's progress.
@@ -662,6 +699,25 @@ function renderLanguageMenu() {
       return item;
     })
   );
+}
+
+// A failed file's one-time hint at Report a problem: once per app session, never while a job runs or the tour shows.
+let _reportCoachShown = false;
+
+function hideReportCoach() {
+  const hint = document.getElementById('reportCoach');
+  if (hint) hint.hidden = true;
+  document.getElementById('runReportBtn')?.classList.remove('is-coached');
+}
+
+function updateReportCoach(canShow) {
+  const hint = document.getElementById('reportCoach');
+  if (!hint) return;
+  if (!canShow) return hideReportCoach();
+  if (_reportCoachShown || !hint.hidden || (typeof isTourOpen === 'function' && isTourOpen())) return;
+  _reportCoachShown = true;
+  hint.hidden = false;
+  document.getElementById('runReportBtn')?.classList.add('is-coached');
 }
 
 // The "more" menu of a failed file in the processing header (Report a problem, Remove from the list).
@@ -1035,6 +1091,8 @@ function initShell() {
   initSidebarStatus();
   renderRecent();
   initActivityLogFit();
+  initActivityLogCopy();
+  initTour();
   document.getElementById('viewWorkspace').dataset.mode = 'compose';
   // Shortcut hints follow the platform: Ctrl on Windows and Linux, ⌘ on macOS.
   if (/Mac/i.test(navigator.platform)) {

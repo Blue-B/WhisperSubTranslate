@@ -624,9 +624,8 @@ function _modelFeatureHtml(D, m, installed) {
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
   const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
   const status = installed ? D.modelInUse : D.modelInUseNotYet;
-  const action = installed
-    ? `<button type="button" class="link-btn" data-open-models-folder>${_esc(D.setOpenFolder || 'Open folder')}</button>`
-    : `<div class="model-row-actions">${_modelActionsHtml(D, m, false)}</div>`;
+  // The storage row above the lists has the one Open folder of the page.
+  const action = installed ? '' : `<div class="model-row-actions">${_modelActionsHtml(D, m, false)}</div>`;
   return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
       ${wispyMarkup('idle', 'wispy-feature')}
       <div class="model-feature-body">
