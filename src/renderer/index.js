@@ -1,6 +1,5 @@
 /* eslint-disable no-unused-vars -- feature scripts call these bootstrap helpers */
 // Queue-based renderer for multi-file processing (memory-leak safe) (대기열 기반 렌더러 - 다중 파일 처리)
-console.log('[Renderer] renderer modules v1.5.1 loaded');
 
 async function initApp() {
   try {
@@ -30,7 +29,6 @@ async function initApp() {
   }
   try {
     await loadSavedSettings();
-    console.log('[Init] Settings loaded successfully');
   } catch (error) {
     console.error('[Init] Failed to load saved settings:', error.message);
   }
@@ -166,16 +164,12 @@ document.addEventListener('DOMContentLoaded', () => {
   dropZone.ondrop = (e) => {
     // 대기열 아이템 드래그 중이면 무시
     if (draggedItem) {
-      console.log('[DragDrop] Ignoring queue drag on file dropzone');
       return;
     }
     e.preventDefault();
     dropZone.classList.remove('drag-active');
 
-    console.log('Drop event triggered');
-
     const files = Array.from(e.dataTransfer.files);
-    console.log('Dropped files:', files);
 
     if (files.length > 0) {
       const paths = [];
@@ -188,7 +182,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const ext = dot >= 0 ? name.slice(dot).toLowerCase() : '';
         const isDir = file.type === '' && ext === '' && (file.size === 0 || file.size === undefined);
         if (isDir || !(SUPPORTED_EXTENSIONS.includes(ext) || ext === '.srt')) {
-          console.log('[DragDrop] Rejected unsupported drop:', name, '(dir:', isDir + ')');
           rejectedCount++;
           return;
         }
@@ -220,7 +213,6 @@ document.addEventListener('DOMContentLoaded', () => {
         addOutput(`${I18N[currentUiLang].filesAddedToQueue(paths.length)}\n`);
       }
     } else {
-      console.log('No files dropped');
       // 빈 드롭(폴더 등)은 안내 문구를 처리 로그에 남기지 않고 조용히 무시한다.
     }
   };
@@ -379,7 +371,6 @@ function initUpdateListener() {
       showUpdateBanner(updateInfo);
     }
   });
-  console.log('[Update] Update listener initialized');
 }
 
 function renderUpdateBanner() {
@@ -467,7 +458,6 @@ async function initVersionBadge() {
     const badge = document.getElementById('versionBadge');
     if (badge && version) {
       badge.textContent = `v${version}`;
-      console.log('[Version] Badge updated to:', version);
     }
   } catch (error) {
     console.error('[Version] Failed to get current version:', error.message);

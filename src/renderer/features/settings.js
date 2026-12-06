@@ -938,7 +938,6 @@ async function loadSavedSettings() {
     if (!res || !res.success || !res.keys) return;
 
     const keys = res.keys;
-    console.log('[Settings] Loading saved settings:', Object.keys(keys));
 
     // 모델 선택
     if (keys.selectedModel) {
@@ -952,9 +951,6 @@ async function loadSavedSettings() {
           if (typeof updateModelRequirements === 'function') {
             updateModelRequirements(keys.selectedModel);
           }
-          console.log('[Settings] Restored model:', keys.selectedModel);
-        } else {
-          console.log('[Settings] Saved model not available:', keys.selectedModel);
         }
       }
     }
@@ -964,7 +960,6 @@ async function loadSavedSettings() {
       const languageSelect = document.getElementById('languageSelect');
       if (languageSelect) {
         languageSelect.value = keys.selectedLanguage;
-        console.log('[Settings] Restored language:', keys.selectedLanguage);
       }
     }
 
@@ -975,7 +970,6 @@ async function loadSavedSettings() {
       if (deviceSelect && deviceSelect.querySelector(`option[value="${keys.selectedDevice}"]`)) {
         deviceSelect.value = keys.selectedDevice;
         syncLocalDevice();
-        console.log('[Settings] Restored device:', keys.selectedDevice);
       }
     }
 
@@ -988,7 +982,6 @@ async function loadSavedSettings() {
         if (optionExists) {
           translationSelect.value = saved;
         }
-        console.log('[Settings] Restored translation:', translationSelect.value);
         translationSelect.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
@@ -1032,7 +1025,6 @@ async function autoSaveSettings() {
     if (uiLanguageSelect) keys.uiLanguage = uiLanguageSelect.value;
 
     await window.electronAPI.saveApiKeys(keys);
-    console.log('[Settings] Auto-saved settings');
   } catch (error) {
     console.error('[Settings] Auto-save failed:', error.message);
   }
@@ -1046,12 +1038,10 @@ function initSettingsAutoSave() {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('change', () => {
-        console.log(`[Settings] ${id} changed to:`, el.value);
         autoSaveSettings();
       });
     }
   });
-  console.log('[Settings] Auto-save listeners initialized');
 }
 
 // ===== Settings view 초기화 =====
@@ -1544,24 +1534,18 @@ function hideSettingsView() {
 let cachedAudioDataUrl = null;
 
 async function playCompletionSound() {
-  console.log('[Audio] playCompletionSound called, muted:', soundMuted, 'volume:', soundVolume);
-
   // 음소거 상태면 재생 안 함
   if (soundMuted || soundVolume <= 0) {
-    console.log('[Audio] Skipping: muted or volume is 0');
     return;
   }
 
   try {
     // base64 data URL 가져오기 (캐시 사용)
     if (!cachedAudioDataUrl) {
-      console.log('[Audio] Fetching audio data from main process...');
       cachedAudioDataUrl = await window.electronAPI.getAudioData('nya.wav');
-      console.log('[Audio] Got audio data:', cachedAudioDataUrl ? `${cachedAudioDataUrl.length} chars` : 'null');
     }
 
     if (cachedAudioDataUrl) {
-      console.log('[Audio] Playing nya.wav via data URL');
       const audio = new Audio(cachedAudioDataUrl);
       audio.volume = soundVolume;
 
@@ -1584,7 +1568,6 @@ async function playCompletionSound() {
       });
 
       await audio.play();
-      console.log('[Audio] nya.wav played successfully');
       return;
     } else {
       console.warn('[Audio] No audio data available, using fallback');

@@ -337,10 +337,6 @@ if (window?.electronAPI) {
         if (currentProcessingIndex >= 0 && currentProcessingIndex < fileQueue.length) {
           const _f = fileQueue[currentProcessingIndex];
           applyTranslationResult(_f, data);
-          console.log(
-            `[onTranslationProgress] File status changed to ${isErrorStage ? 'error' : 'completed'}, index:`,
-            currentProcessingIndex
-          );
           // 히스토리 저장 (비디오+번역 흐름은 이 경로만 완료되므로 누락되면 기록 안 남음)
           try {
             saveFileToHistory(_f, isErrorStage ? data?.errorMessage : undefined);
@@ -354,11 +350,9 @@ if (window?.electronAPI) {
         setTimeout(async () => {
           // 중지/재시작으로 epoch가 바뀌었으면 stale 콜백이므로 무시한다.
           if (completeEpoch !== _processingEpoch) {
-            console.log('[onTranslationProgress] stale completed callback ignored (epoch mismatch)');
             return;
           }
           try {
-            console.log('[onTranslationProgress] completed setTimeout executing, isProcessing:', isProcessing);
             updateQueueDisplay();
 
             // 대기 중인 파일이 더 있는지 확인
@@ -366,7 +360,6 @@ if (window?.electronAPI) {
               (f) =>
                 f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped' && f.status !== 'translating'
             ).length;
-            console.log('[onTranslationProgress] remainingFiles:', remainingFiles, 'shouldStop:', shouldStop);
 
             if (remainingFiles > 0 && !shouldStop) {
               addOutput(`${I18N[currentUiLang].processingNext(remainingFiles)}\n\n`);

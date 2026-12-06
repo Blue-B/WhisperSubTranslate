@@ -153,8 +153,6 @@ function setupQueueDragAndDrop() {
   if (!queueList) return;
 
   const items = queueList.querySelectorAll('.queue-item.draggable');
-  const dragHandles = queueList.querySelectorAll('.drag-handle');
-  console.log('[DragDrop] Draggable items:', items.length, 'Drag handles:', dragHandles.length);
 
   items.forEach((item) => {
     // 처음에는 드래그 비활성화 (핸들로만 드래그 가능하게)
@@ -164,7 +162,6 @@ function setupQueueDragAndDrop() {
     const handle = item.querySelector('.drag-handle');
     if (handle) {
       handle.addEventListener('mousedown', (e) => {
-        console.log('[DragDrop] Handle mousedown - drag activated');
         item.setAttribute('draggable', 'true');
         e.stopPropagation(); // 이벤트 전파 방지
       });
@@ -189,7 +186,6 @@ function setupQueueDragAndDrop() {
 }
 
 function handleDragStart(e) {
-  console.log('[DragDrop] dragstart event fired, index:', this.dataset.index);
   draggedItem = this;
   draggedIndex = parseInt(this.dataset.index);
   this.classList.add('dragging');
@@ -239,17 +235,14 @@ function handleDragLeave(_e) {
 function handleDrop(e) {
   e.preventDefault();
   e.stopPropagation();
-  console.log('[DragDrop] drop event fired, target:', this.dataset.index, 'dragged:', draggedIndex);
 
   const targetIndex = parseInt(this.dataset.index);
   if (targetIndex === draggedIndex || isNaN(targetIndex) || isNaN(draggedIndex)) {
-    console.log('[DragDrop] Drop cancelled - same position or invalid index');
     return;
   }
   // 처리 중에는 재정렬 금지: currentProcessingIndex가 어긋나 미처리 파일이
   // completed로 마킹되거나 누락될 수 있다. (드래그 시작 후 처리 시작된 경우 방어)
   if (isProcessing) {
-    console.log('[DragDrop] Drop cancelled - processing in progress');
     return;
   }
 

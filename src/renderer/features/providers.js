@@ -710,15 +710,6 @@ async function testApiKeys() {
       tempKeys.claudeBaseUrl = config.claudeBaseUrl;
     }
 
-    console.log('[Frontend] Collected temp keys:', {
-      hasDeepL: !!deeplKey,
-      hasOpenAI: !!openaiKey,
-      hasGemini: !!geminiKey,
-      hasClaude: !!claudeKey,
-      customProviders: customProviders.length,
-      keysToTest: Object.keys(tempKeys),
-    });
-
     // 입력된 키가 없으면 안내 메시지
     if (Object.keys(tempKeys).length === 0) {
       if (status) {

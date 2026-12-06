@@ -127,19 +127,12 @@ function announceBatchEnd() {
 const _localFitAccepted = new Set();
 
 async function continueProcessing() {
-  console.log('[continueProcessing] Called, isProcessing:', isProcessing);
-  console.log(
-    '[continueProcessing] Queue status:',
-    fileQueue.map((f) => ({ path: f.path.split(/[\\/]/).pop(), status: f.status }))
-  );
-
   const model = document.getElementById('modelSelect').value;
   const language = document.getElementById('languageSelect').value;
   const device = document.getElementById('deviceSelect').value;
 
   // 중지 요청이 들어왔으면 즉시 종료 (shouldStop 무조건 리셋 금지)
   if (shouldStop) {
-    console.log('[continueProcessing] shouldStop=true, exiting');
     return;
   }
 
@@ -147,11 +140,8 @@ async function continueProcessing() {
   let fileToProcess = null;
   let fileIndex = -1;
 
-  console.log('[continueProcessing] Searching for files, queue length:', fileQueue.length);
-
   for (let i = 0; i < fileQueue.length; i++) {
     const file = fileQueue[i];
-    console.log(`[continueProcessing] File ${i}: status=${file.status}, path=${file.path.split(/[\\/]/).pop()}`);
 
     if (
       file.status !== 'completed' &&
@@ -163,12 +153,9 @@ async function continueProcessing() {
     ) {
       fileToProcess = file;
       fileIndex = i;
-      console.log(`[continueProcessing] Found file to process at index ${i}`);
       break;
     }
   }
-
-  console.log('[continueProcessing] Search complete, file found:', fileToProcess ? 'yes' : 'no');
 
   // 처리할 파일이 없으면 완료
   if (!fileToProcess) {
@@ -249,7 +236,6 @@ async function continueProcessing() {
       return;
     }
 
-    console.log('[continueProcessing] SRT file direct translation start, index:', i, 'fileName:', fileName);
     currentProcessingIndex = i;
     file.status = 'translating';
     file._startedAt = Date.now(); // the job's duration for the usage counts (also for a retried translation)
@@ -293,7 +279,6 @@ async function continueProcessing() {
 
       // 중지 후 재시작된 세션이면 이 결과를 반영하지 않는다 (stale 콜백 방지).
       if (srtEpoch !== _processingEpoch) {
-        console.log('[continueProcessing] Stale SRT translation result ignored (epoch changed)');
         return;
       }
 
@@ -384,7 +369,6 @@ async function continueProcessing() {
     }
   }
 
-  console.log('[continueProcessing] Processing file, index:', i, 'fileName:', file.path.split(/[\\/]/).pop());
   currentProcessingIndex = i;
   file.status = 'processing';
   file._startedAt = Date.now();
@@ -494,7 +478,6 @@ async function continueProcessing() {
     _extractionWarmupProgress = Math.min(10, Math.round(extractionMaxProgress * 0.15));
     startIndeterminate(_extractionWarmupProgress, 'extract');
 
-    console.log('[continueProcessing] extractSubtitles call started');
     const myEpoch = _processingEpoch; // 세션 epoch 캠처 (중지/재시작 후 이 콜백이 실행되면 무시)
     const result = await window.electronAPI.extractSubtitles({
       filePath: file.path,
@@ -513,7 +496,6 @@ async function continueProcessing() {
 
     // 중지 후 재시작된 세션의 콜백은 상태를 덮어쓰지 않도록 여기서 중단한다.
     if (myEpoch !== _processingEpoch) {
-      console.log('[continueProcessing] Stale extract result ignored (epoch changed)');
       return;
     }
 
@@ -578,7 +560,6 @@ async function continueProcessing() {
 
       // 번역 처리
       const translationMethod = methodAtStart;
-      console.log('[continueProcessing] Translation method:', translationMethod);
       let translationDelegated = false;
       if (translationMethod && translationMethod !== 'none') {
         // 번역이 있는 경우 상태를 'translating'으로 설정 (completed 아님!)
@@ -616,7 +597,6 @@ async function continueProcessing() {
 
           // 중지 후 재시작된 세션이면 이 결과를 반영하지 않는다 (stale 콜백 방지).
           if (myEpoch !== _processingEpoch) {
-            console.log('[continueProcessing] Stale video translation result ignored (epoch changed)');
             return;
           }
 
@@ -678,7 +658,6 @@ async function continueProcessing() {
         }
       } else {
         // 번역이 없는 경우만 여기서 completed 처리
-        console.log('[continueProcessing] No translation, marking as completed');
         file.status = 'completed';
         file.progress = 100;
         file.outputPath = result.srtFile || result.results?.[0]?.srtPath;
@@ -728,12 +707,6 @@ async function continueProcessing() {
   const remainingFiles = fileQueue.filter(
     (f) => f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped'
   ).length;
-
-  console.log('[continueProcessing] Auto-process check:', {
-    remainingFiles,
-    shouldStop,
-    fileQueue: fileQueue.map((f) => ({ path: f.path.split(/[\\/]/).pop(), status: f.status })),
-  });
 
   if (remainingFiles > 0 && !shouldStop) {
     // 다음 파일이 있으면 자동으로 계속 처리
