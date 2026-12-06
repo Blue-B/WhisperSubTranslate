@@ -5366,7 +5366,7 @@ button.wiz-row:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 32px 12px;
+  margin: 16px 32px 0;
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
 }
@@ -5385,7 +5385,7 @@ button.wiz-row:hover {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15.5px; /* the app name stays one size: it is a logo, not text to read */
+  font-size: 14.5px; /* the app name stays one size: it is a logo, not text to read */
 }
 .nav-item > span {
   min-width: 0;
