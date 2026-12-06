@@ -160,18 +160,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // 안전한 파일 경로 추출 (개선된 버전)
   getFilePathFromFile: (file) => {
-    console.log('getFilePathFromFile called with:', {
-      name: file.name,
-      path: file.path,
-      type: file.type,
-      size: file.size,
-    });
-
     // 방법 1: webUtils 사용 (최신 Electron 권장)
     try {
       if (webUtils && webUtils.getPathForFile) {
         const filePath = webUtils.getPathForFile(file);
-        console.log('[OK] webUtils.getPathForFile success:', filePath);
         return filePath;
       }
     } catch (error) {
@@ -180,12 +172,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // 방법 2: 직접 file.path 접근 (폴백)
     if (file.path && typeof file.path === 'string' && file.path.trim()) {
-      console.log('[OK] Using file.path fallback:', file.path);
       return file.path;
     }
 
     // 방법 3: 실패 시 파일명만이라도 반환
-    console.error('[ERROR] Cannot extract file path, using name only:', file.name);
+    console.error('[ERROR] Cannot extract file path, using name only');
     return file.name; // 최소한 파일명은 반환
   },
 

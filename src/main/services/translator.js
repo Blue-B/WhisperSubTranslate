@@ -613,15 +613,11 @@ class EnhancedSubtitleTranslator {
     // 캐시 확인
     const cached = this.getCachedTranslation(text, 'deepl', targetLang, sourceLang, context || false);
     if (cached) {
-      console.log('[DeepL Cache Hit]', {
-        text: text.substring(0, 30) + '...',
-        cached: true,
-      });
+      console.log('[DeepL Cache Hit]');
       return cached;
     }
 
     console.log('[DeepL Translation]', {
-      text: text.substring(0, 50) + '...',
       targetLang,
       textLength: text.length,
     });
@@ -648,8 +644,6 @@ class EnhancedSubtitleTranslator {
       const duration = Date.now() - startTime;
 
       console.log('[DeepL Success]', {
-        original: text.substring(0, 30) + '...',
-        translated: translation.substring(0, 30) + '...',
         duration: `${duration}ms`,
         chars: text.length,
       });
@@ -659,7 +653,6 @@ class EnhancedSubtitleTranslator {
       return translation;
     } catch (error) {
       console.error('[DeepL Translation Failed]', {
-        text: text.substring(0, 50) + '...',
         error: error.message,
       });
       this.logError('DeepL translation failed', error);
@@ -893,11 +886,11 @@ class EnhancedSubtitleTranslator {
 
     const cached = this.getCachedTranslation(text, provider.cacheKey, targetLang, sourceLang);
     if (cached) {
-      console.log(`[${provider.label} Cache Hit]`, { text: text.substring(0, 30) + '...', cached: true });
+      console.log(`[${provider.label} Cache Hit]`);
       return cached;
     }
 
-    console.log(`[${provider.label}] "${text.substring(0, 40)}..." → ${targetLang}`);
+    console.log(`[${provider.label}] → ${targetLang}`);
     // MED-4: 공급자 포맷(openai/anthropic/gemini)별 스로틀 간격을 쓴다.
     await this.throttleRequest(provider.format);
 
@@ -941,8 +934,6 @@ class EnhancedSubtitleTranslator {
       const translation = this.sanitizeTranslationText(content);
 
       console.log(`[${provider.label} OK]`, {
-        original: text.substring(0, 30) + '...',
-        translated: translation.substring(0, 30) + '...',
         time: `${Date.now() - startTime}ms`,
       });
 
@@ -1061,7 +1052,7 @@ class EnhancedSubtitleTranslator {
         }
       } catch (err) {
         this.throwIfAborted();
-        console.error(`[${m.name} Translation Failed] "${text.substring(0, 40)}..." - ${err.message}`);
+        console.error(`[${m.name} Translation Failed] ${err.message}`);
 
         // 429/쿼터 초과면 즉시 중단하지 않고 다음 서비스로 넘어간다 (F2).
         const is429Error = isQuotaError(err.message);
@@ -1084,7 +1075,7 @@ class EnhancedSubtitleTranslator {
     // 모든 서비스가 실패했을 때 최후의 수단 - 기본 번역 서비스로 재시도
     // (쿼터 초과는 아래에서 삼키지 않고 전파한다 — 할당량이면 나머지 줄도 전부
     //  실패하므로 명확한 에러가 맞다. 일시 장애만 원문 유지 passthrough.)
-    console.warn(`[Final Attempt] All services failed, trying MyMemory as last resort: "${text.substring(0, 40)}..."`);
+    console.warn('[Final Attempt] All services failed, trying MyMemory as last resort');
     try {
       return await this.translateWithMyMemory(
         text,
@@ -1093,7 +1084,7 @@ class EnhancedSubtitleTranslator {
       );
     } catch (finalErr) {
       this.throwIfAborted();
-      console.error(`[Final Attempt Failed] "${text.substring(0, 40)}..." - ${finalErr.message}`);
+      console.error(`[Final Attempt Failed] ${finalErr.message}`);
       // 쿼터 초과는 폴백이 끝난 뒤에도 삼키지 않는다: 할당량이면 다른 줄도
       // 전부 실패할 것이므로 원문 반환 대신 명확한 에러로 전파한다.
       // (일시 장애/네트워크 오류만 원문 유지 passthrough)
@@ -1395,7 +1386,7 @@ ${lines}`;
         for (let i = 0; i < texts.length; i++) {
           if (this._aborted) throw new Error('ABORTED: Translation stopped by user');
           try {
-            console.log(`[Batch Translation] ${i + 1}/${texts.length}: ${texts[i].substring(0, 40)}...`);
+            console.log(`[Batch Translation] ${i + 1}/${texts.length}`);
 
             const localResult = localResults ? await localResults.next() : null;
             if (localResults && (localResult.done || localResult.value.index !== i)) {
@@ -1408,7 +1399,7 @@ ${lines}`;
             results.push(result);
             if (preferredMethod === 'local') localProcessed++;
 
-            console.log(`[Batch Success] ${i + 1}/${texts.length}: ${result.substring(0, 40)}...`);
+            console.log(`[Batch Success] ${i + 1}/${texts.length}`);
 
             // 진행률 업데이트
             if (progressCallback) {
@@ -1503,7 +1494,7 @@ ${lines}`;
                       );
                     }, texts[i]);
                   }
-                  console.log(`[Retry Success] ${i + 1}/${texts.length}: ${retryResult.substring(0, 40)}...`);
+                  console.log(`[Retry Success] ${i + 1}/${texts.length}`);
                   break; // 성공하면 재시도 중단
                 } catch (retryError) {
                   console.error(`[Retry Failed] ${i + 1}/${texts.length}: ${retryError.message}`);
@@ -1583,7 +1574,7 @@ ${lines}`;
           const currentIndex = textIndex + 1;
 
           try {
-            console.log(`[Parallel Translation] ${currentIndex}/${texts.length}: ${text.substring(0, 40)}...`);
+            console.log(`[Parallel Translation] ${currentIndex}/${texts.length}`);
 
             const result = await this.translateAuto(
               text,
@@ -1594,7 +1585,7 @@ ${lines}`;
             );
             batchResults.push(result);
 
-            console.log(`[Parallel Success] ${currentIndex}/${texts.length}: ${result.substring(0, 40)}...`);
+            console.log(`[Parallel Success] ${currentIndex}/${texts.length}`);
 
             // 진행률 콜백 호출
             if (progressCallback) {
@@ -1606,9 +1597,7 @@ ${lines}`;
               });
             }
           } catch (error) {
-            console.error(
-              `[Parallel Failed] ${currentIndex}/${texts.length}: "${text.substring(0, 40)}..." - ${error.message}`
-            );
+            console.error(`[Parallel Failed] ${currentIndex}/${texts.length}: ${error.message}`);
 
             // 429 에러 (할당량 초과) 체크 - 심각한 에러이므로 즉시 중지
             // (isQuotaError로 통일: daily limit/rate limit/api_quota_exceeded/resource_exhausted 포함)
@@ -1660,9 +1649,7 @@ ${lines}`;
                     );
                   }, text);
                 }
-                console.log(
-                  `[Parallel Retry Success] ${currentIndex}/${texts.length}: ${retryResult.substring(0, 40)}...`
-                );
+                console.log(`[Parallel Retry Success] ${currentIndex}/${texts.length}`);
                 break; // 성공하면 재시도 중단
               } catch (retryError) {
                 console.error(
@@ -1845,7 +1832,7 @@ ${lines}`;
       // 숫자만 있는 자막과 비대사 부분은 기존처럼 번역하지 않고 유지한다.
       if (/^[\d\s]+$/.test(speaker.text) || this.isNonDialogue(speaker.text)) {
         translatedLines.push(subtitleText);
-        console.log('[Non-Dialogue] Skipping translation:', subtitleText.substring(0, 30) + '...');
+        console.log('[Non-Dialogue] Skipping translation');
       } else {
         if (speaker.dash) speakerStarts.add(textsToTranslate.length);
         // 번역 대상에 추가. 화면 줄바꿈(한 큐 안 여러 줄)은 하나의 발화이므로
