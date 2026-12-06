@@ -25,8 +25,6 @@ module.exports = {
     processingInfo: (model, lang, device) => `모델: ${model} | 언어: ${lang} | 장치: ${device}`,
     translationStarting2: (info) => `번역 시작 (${info})...`,
     translationDone: (names) => `번역 완료: ${names}`,
-    offlineModelFailed: (msg) => `오프라인 모델 준비 실패: ${msg}`,
-    offlineModelError: (msg) => `오프라인 모델 준비 오류: ${msg}`,
     autoProcessError: (msg) => `자동 처리 중 오류: ${msg}`,
     modelStatusText: (count) => `${count}개 모델 사용 가능 | 부족한 모델은 자동 다운로드됩니다`,
     gpuIncompatibleHtml: (name, cc) =>
@@ -35,10 +33,7 @@ module.exports = {
       backend === 'cpu'
         ? '<strong>현재 장치: GPU 가속을 쓸 수 없어 CPU로 실행</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적'
         : `<strong>현재 장치: ${name} · ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 가속</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적`,
-    fileCompleteRemaining: (n) => `파일 완료! 대기 중인 파일 ${n}개가 있습니다. 처리 시작 버튼을 눌러주세요.`,
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
-    autoRetryingFailed: (n) => `실패한 ${n}개 파일을 자동으로 재시도합니다...`,
-    runBtnCount: (n) => `${n}개 파일 처리 시작`,
     engineCardSends: (provider) => `자막 글자가 ${provider}(으)로 전송돼요. 영상과 소리는 보내지 않아요.`,
     chipNoAccel: (backend) => `NVIDIA 가속 없음 · ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
     chipAccelPreparing: (backend) => `NVIDIA 가속 준비 중 · ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
@@ -67,7 +62,6 @@ module.exports = {
     filesCount: (n) => `파일 ${n}개`,
     frFree: (gb) => `${gb} GB 여유`,
     frTotal: (size) => `총 ${size} · 다음 단계에서 한 번에 내려받아요`,
-    gpuSbDownloading: (percent) => `내려받는 중 ${percent}%`,
     gpuSbNoSpace: (gb) => `${gb}GB 공간 필요`,
     updateMessage: (version) => `v${version} 업데이트가 있습니다`,
     updateDownloading: (version, percent) => `v${version} 업데이트 내려받는 중… ${percent}%`,
@@ -120,8 +114,6 @@ module.exports = {
     processingInfo: (model, lang, device) => `Model: ${model} | Language: ${lang} | Device: ${device}`,
     translationStarting2: (info) => `Starting translation (${info})...`,
     translationDone: (names) => `Translation complete: ${names}`,
-    offlineModelFailed: (msg) => `Offline model preparation failed: ${msg}`,
-    offlineModelError: (msg) => `Offline model error: ${msg}`,
     autoProcessError: (msg) => `Auto-process error: ${msg}`,
     modelStatusText: (count) => `${count} models available | Missing models will be downloaded automatically`,
     gpuIncompatibleHtml: (name, cc) =>
@@ -130,10 +122,7 @@ module.exports = {
       backend === 'cpu'
         ? '<strong>Detected: no usable GPU acceleration, running on CPU</strong><br>CPU: stable when there is no GPU or memory is limited'
         : `<strong>Detected: ${name} · ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} acceleration</strong><br>CPU: stable when there is no GPU or memory is limited`,
-    fileCompleteRemaining: (n) => `File completed! ${n} file(s) remaining in queue. Please click Start button.`,
     processingNext: (n) => `Processing next file... (${n} remaining)`,
-    autoRetryingFailed: (n) => `Auto-retrying ${n} failed file(s)...`,
-    runBtnCount: (n) => `Start processing ${n} files`,
     engineCardSends: (provider) => `Subtitle text is sent to ${provider}. The video and audio are not sent.`,
     chipNoAccel: (backend) => `No NVIDIA acceleration · running on ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) =>
@@ -166,7 +155,6 @@ module.exports = {
     filesCount: (n) => (n === 1 ? '1 file' : `${n} files`),
     frFree: (gb) => `${gb} GB free`,
     frTotal: (size) => `Total ${size} · Downloaded together in the next step`,
-    gpuSbDownloading: (percent) => `downloading ${percent}%`,
     gpuSbNoSpace: (gb) => `needs ${gb} GB`,
     updateMessage: (version) => `v${version} is available`,
     updateDownloading: (version, percent) => `Downloading v${version}… ${percent}%`,
@@ -219,8 +207,6 @@ module.exports = {
     processingInfo: (model, lang, device) => `モデル: ${model} | 言語: ${lang} | デバイス: ${device}`,
     translationStarting2: (info) => `翻訳開始 (${info})...`,
     translationDone: (names) => `翻訳完了: ${names}`,
-    offlineModelFailed: (msg) => `オフラインモデル準備失敗: ${msg}`,
-    offlineModelError: (msg) => `オフラインモデルエラー: ${msg}`,
     autoProcessError: (msg) => `自動処理中のエラー: ${msg}`,
     modelStatusText: (count) => `${count}件のモデルが利用可能 | 不足分は自動でダウンロードされます`,
     gpuIncompatibleHtml: (name, cc) =>
@@ -229,10 +215,7 @@ module.exports = {
       backend === 'cpu'
         ? '<strong>現在のデバイス: GPU 高速化が使えないため CPU で実行</strong><br>CPU: GPU がない場合やメモリ不足時に安定'
         : `<strong>現在のデバイス: ${name} · ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 高速化</strong><br>CPU: GPU がない場合やメモリ不足時に安定`,
-    fileCompleteRemaining: (n) => `ファイル完了！待機中のファイル${n}件があります。処理開始ボタンを押してください。`,
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
-    autoRetryingFailed: (n) => `失敗した${n}件のファイルを自動再試行します...`,
-    runBtnCount: (n) => `${n}件のファイルを処理開始`,
     engineCardSends: (provider) => `字幕のテキストが ${provider} に送信されます。映像と音声は送信しません。`,
     chipNoAccel: (backend) => `NVIDIA高速化なし · ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
     chipAccelPreparing: (backend) => `NVIDIA高速化を準備中 · ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
@@ -261,7 +244,6 @@ module.exports = {
     filesCount: (n) => `${n}件のファイル`,
     frFree: (gb) => `空き ${gb} GB`,
     frTotal: (size) => `合計 ${size} · 次のステップでまとめてダウンロードします`,
-    gpuSbDownloading: (percent) => `ダウンロード中 ${percent}%`,
     gpuSbNoSpace: (gb) => `${gb}GB 必要`,
     updateMessage: (version) => `v${version} が利用可能です`,
     updateDownloading: (version, percent) => `v${version} をダウンロード中… ${percent}%`,
@@ -314,8 +296,6 @@ module.exports = {
     processingInfo: (model, lang, device) => `模型: ${model} | 语言: ${lang} | 设备: ${device}`,
     translationStarting2: (info) => `开始翻译 (${info})...`,
     translationDone: (names) => `翻译完成: ${names}`,
-    offlineModelFailed: (msg) => `离线模型准备失败: ${msg}`,
-    offlineModelError: (msg) => `离线模型错误: ${msg}`,
     autoProcessError: (msg) => `自动处理错误: ${msg}`,
     modelStatusText: (count) => `可用模型 ${count} 个 | 缺失模型将自动下载`,
     gpuIncompatibleHtml: (name, cc) =>
@@ -324,10 +304,7 @@ module.exports = {
       backend === 'cpu'
         ? '<strong>当前设备: 无可用 GPU 加速，使用 CPU 运行</strong><br>CPU: 没有 GPU 或显存不足时更稳定'
         : `<strong>当前设备: ${name} · ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 加速</strong><br>CPU: 没有 GPU 或显存不足时更稳定`,
-    fileCompleteRemaining: (n) => `文件完成！队列中还有 ${n} 个文件。请点击开始按钮。`,
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
-    autoRetryingFailed: (n) => `正在自动重试 ${n} 个失败的文件...`,
-    runBtnCount: (n) => `开始处理 ${n} 个文件`,
     engineCardSends: (provider) => `字幕文字会发送到 ${provider}，视频和音频不会发送。`,
     chipNoAccel: (backend) => `无 NVIDIA 加速 · 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) => `NVIDIA 加速准备中 · 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
@@ -359,7 +336,6 @@ module.exports = {
     filesCount: (n) => `${n} 个文件`,
     frFree: (gb) => `可用 ${gb} GB`,
     frTotal: (size) => `共 ${size} · 将在下一步一起下载`,
-    gpuSbDownloading: (percent) => `下载中 ${percent}%`,
     gpuSbNoSpace: (gb) => `需要 ${gb}GB`,
     updateMessage: (version) => `v${version} 已发布`,
     updateDownloading: (version, percent) => `正在下载 v${version}… ${percent}%`,
@@ -411,8 +387,6 @@ module.exports = {
     processingInfo: (model, lang, device) => `Model: ${model} | Język: ${lang} | Urządzenie: ${device}`,
     translationStarting2: (info) => `Rozpoczynanie tłumaczenia (${info})...`,
     translationDone: (names) => `Tłumaczenie zakończone: ${names}`,
-    offlineModelFailed: (msg) => `Przygotowanie modelu offline nie powiodło się: ${msg}`,
-    offlineModelError: (msg) => `Błąd modelu offline: ${msg}`,
     autoProcessError: (msg) => `Błąd automatycznego przetwarzania: ${msg}`,
     modelStatusText: (count) => `${count} modeli dostępnych | Brakujące modele zostaną pobrane automatycznie`,
     gpuIncompatibleHtml: (name, cc) =>
@@ -421,10 +395,7 @@ module.exports = {
       backend === 'cpu'
         ? '<strong>Wykryto: brak dostępnej akceleracji GPU, praca na CPU</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci'
         : `<strong>Wykryto: ${name} · ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} akceleracja</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci`,
-    fileCompleteRemaining: (n) => `Plik zakończony! ${n} plików pozostało w kolejce. Kliknij przycisk Start.`,
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
-    autoRetryingFailed: (n) => `Automatyczne ponawianie ${n} nieudanych plików...`,
-    runBtnCount: (n) => `Rozpocznij przetwarzanie ${n} plików`,
     engineCardSends: (provider) => `Tekst napisów jest wysyłany do ${provider}. Wideo i dźwięk nie są wysyłane.`,
     chipNoAccel: (backend) => `Brak przyspieszenia NVIDIA · działa na ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
     chipAccelPreparing: (backend) =>
@@ -457,7 +428,6 @@ module.exports = {
     filesCount: (n) => (n === 1 ? '1 plik' : `${n} plików`),
     frFree: (gb) => `${gb} GB wolne`,
     frTotal: (size) => `Razem ${size} · Wszystko pobierze się w następnym kroku`,
-    gpuSbDownloading: (percent) => `pobieranie ${percent}%`,
     gpuSbNoSpace: (gb) => `potrzeba ${gb} GB`,
     updateMessage: (version) => `v${version} jest dostępna`,
     updateDownloading: (version, percent) => `Pobieranie v${version}… ${percent}%`,
