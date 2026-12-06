@@ -553,36 +553,6 @@ async function _runWizardDownloads(run) {
   if (alive()) _wizardReadyStep();
 }
 
-// Back from the downloads: stop this setup's model downloads, then return to the picks. Nothing is kept as
-// half-chosen, but the setup is still unfinished: a restart starts it from the beginning again, even when a model
-// finished before Back (which would no longer count as a fresh install).
-async function _wizardBackFromDownloads() {
-  const items = _wiz.items || [];
-  _wiz.run += 1; // the running download loop stops at its next check
-  clearInterval(_wiz.timer);
-  document.getElementById('wizBack').disabled = true;
-  const busy = items.filter((item) => item.model && !item.done);
-  try {
-    if (busy.some((item) => item.model.category === 'translation')) {
-      for (const item of busy) if (item.model.hyId) await window.electronAPI.localModelCancel?.(item.model.hyId);
-    }
-    if (busy.some((item) => item.model.category !== 'translation')) await window.electronAPI.whisperModelCancel?.();
-  } catch (_e) {
-    /* a download that already ended has nothing to cancel */
-  }
-  // Wait for the cancelled downloads to let go, so Start can begin them again at once.
-  const ids = busy.map((item) => item.model.id);
-  for (let waited = 0; waited < 10000 && ids.some((id) => _downloadingModels.has(id)); waited += 100)
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  try {
-    await window.electronAPI.saveApiKeys({ firstRunWizard: { step: 'pick' } });
-  } catch (_e) {
-    /* the setup stays open; only a restart could miss it */
-  }
-  document.getElementById('wizBack').disabled = false;
-  if (_wiz) _wizardPcStep();
-}
-
 async function _wizardDownloadStep() {
   const d = I18N[currentUiLang] || I18N.ko;
   _wiz.step = 3;
@@ -601,7 +571,6 @@ async function _wizardDownloadStep() {
     title: d.wizDownloadTitle,
     sub: d.wizDownloadSub,
     pose: 'downloading',
-    back: _wizardBackFromDownloads,
   });
   const list = _el('div', 'wiz-list');
   list.id = 'wizProgress';

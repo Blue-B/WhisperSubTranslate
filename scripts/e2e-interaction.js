@@ -144,43 +144,10 @@ async function run() {
   }));
   if (online.pick !== 'online' || online.downloads.includes('translation') || !online.row)
     fail(`Online translator pick wrong: ${JSON.stringify(online)}`);
-  // Back while the setup still checks the disk: no download starts after it (sheets.js runModel).
   await w.evaluate(() => {
     _wiz.hw.nvidia = false; // no acceleration pack download in this test
     window.__downloadCatalogModel = downloadCatalogModel;
-    window.__isCatalogInstalled = _isCatalogInstalled;
-    window.__downloadCalls = 0;
-    downloadCatalogModel = async () => {
-      window.__downloadCalls += 1;
-      return { success: false, error: 'getaddrinfo ENOTFOUND huggingface.co' };
-    };
-    _isCatalogInstalled = () => new Promise((resolve) => (window.__finishDiskCheck = () => resolve(false)));
   });
-  await w.locator('#wizNext').click();
-  await w.waitForFunction(() => typeof window.__finishDiskCheck === 'function');
-  await w.locator('#wizBack').click();
-  await w.waitForSelector('#wizPicks .wiz-row[data-item="speech"]');
-  const raced = await w.evaluate(async () => {
-    window.__finishDiskCheck();
-    _isCatalogInstalled = window.__isCatalogInstalled;
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return { calls: window.__downloadCalls, wizard: (await window.electronAPI.loadApiKeys()).keys.firstRunWizard };
-  });
-  if (raced.calls !== 0) fail(`A download started after Back: ${JSON.stringify(raced)}`);
-  // Back keeps the setup unfinished, so a restart shows it again even when a model is already on disk.
-  if (raced.wizard?.step !== 'pick') fail(`Back did not keep the setup unfinished: ${JSON.stringify(raced)}`);
-  // Downloads that fail (offline): Back cancels them and returns to the picks; "Skip for now" finishes the setup.
-  await w.locator('#wizNext').click();
-  await w.waitForSelector('#wizProgress .wiz-row[data-item="speech"][data-state="failed"]');
-  const failedStep = await w.evaluate(() => ({
-    rows: [...document.querySelectorAll('#wizProgress .wiz-row')].map((row) => row.dataset.item),
-    skip: !document.querySelector('#wizProgress .wiz-row[data-item="speech"] .wiz-skip').hidden,
-    back: !document.getElementById('wizBack').hidden,
-  }));
-  if (failedStep.rows.join() !== 'speech' || !failedStep.skip || !failedStep.back)
-    fail(`Failed download step wrong: ${JSON.stringify(failedStep)}`);
-  await w.locator('#wizBack').click();
-  await w.waitForSelector('#wizPicks .wiz-row[data-item="translation"]');
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
   await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-1.8b"]').click();
@@ -202,6 +169,14 @@ async function run() {
   });
   await w.locator('#wizNext').click();
   await w.waitForSelector('#wizProgress .wiz-row[data-item="translation"][data-state="failed"]');
+  // Once downloads start there is no Back; a failed row offers retry and "Skip for now" instead.
+  const failedStep = await w.evaluate(() => ({
+    back: !document.getElementById('wizBack').hidden,
+    retry: !document.querySelector('#wizProgress .wiz-row[data-item="translation"] .wiz-retry').hidden,
+    skip: !document.querySelector('#wizProgress .wiz-row[data-item="translation"] .wiz-skip').hidden,
+  }));
+  if (failedStep.back || !failedStep.retry || !failedStep.skip)
+    fail(`Failed download step wrong: ${JSON.stringify(failedStep)}`);
   await w.locator('#wizProgress .wiz-row[data-item="translation"] .wiz-skip').click();
   await w.waitForSelector('#sheetLayer', { state: 'hidden' });
   // "Skip for now" gives up only that row: the speech download goes on and stays in the sidebar status.
