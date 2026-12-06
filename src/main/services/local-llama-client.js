@@ -8,7 +8,8 @@ const path = require('path');
 
 function forkLlamaHost() {
   const { app, utilityProcess } = require('electron');
-  // The current environment, so a GPU picked in the settings (CUDA_VISIBLE_DEVICES) applies as it did in main.
+  // The current environment, so the GPU picked in the settings (CUDA_VISIBLE_DEVICES) applies; start() restarts the
+  // host when that choice changes.
   const child = utilityProcess.fork(path.join(__dirname, 'local-llama-host.js'), [], {
     serviceName: 'WhisperSubTranslate local translation',
     env: { ...process.env, WST_USER_DATA: app.getPath('userData') },
@@ -28,6 +29,9 @@ function forkLlamaHost() {
 // node-llama-cpp tests a GPU binary in a child process before loading it. A utility process cannot start one, so the
 // host asks main to (local-llama-host.js), the way node-llama-cpp itself does when it runs in main.
 function forkBindingTest(modulePath, env) {
+  const resolved = path.resolve(modulePath);
+  if (path.basename(resolved) !== 'testBindingBinary.js' || !resolved.includes(`${path.sep}node-llama-cpp${path.sep}`))
+    throw new Error(`Refused to start ${modulePath} for the local translation process`);
   return require('electron').utilityProcess.fork(modulePath, [], { env });
 }
 
@@ -42,13 +46,33 @@ function reviveError(data) {
 
 // One host process at a time, started on first use. When it dies, its open requests fail with LOCAL_MODEL_LOAD
 // (shown as "the model could not be loaded") and the next request starts a new one.
-function createLlamaHostClient({ fork = forkLlamaHost, forkTest = forkBindingTest, onNotify, packActive }) {
+function createLlamaHostClient({
+  fork = forkLlamaHost,
+  forkTest = forkBindingTest,
+  onNotify,
+  packActive,
+  verifiedFiles = () => [],
+}) {
   let host = null;
   let nextId = 0;
+  const gpuEnv = () => `${process.env.CUDA_VISIBLE_DEVICES}|${process.env.CUDA_DEVICE_ORDER}`;
 
   function start() {
+    // The host keeps the environment it started with: after a different GPU is picked, the next request gets a new
+    // host, once nothing runs in the old one.
+    if (host && host.gpuEnv !== gpuEnv() && !host.pending.size && !host.openBatches) {
+      host.process.kill();
+      host = null;
+    }
     if (host) return host;
-    const current = { process: fork(), pending: new Map(), exitError: null, bindingTests: new Map() };
+    const current = {
+      process: fork(),
+      pending: new Map(),
+      exitError: null,
+      bindingTests: new Map(),
+      gpuEnv: gpuEnv(),
+      openBatches: 0,
+    };
     current.process.on('message', (message) => {
       if (message.type === 'notify') return onNotify(message.message);
       if (message.type === 'binding-test') return relayBindingTest(current, message);
@@ -90,31 +114,32 @@ function createLlamaHostClient({ fork = forkLlamaHost, forkTest = forkBindingTes
     const id = ++nextId;
     return new Promise((resolve, reject) => {
       target.pending.set(id, { resolve, reject });
-      // The CUDA pack state lives in main; the host reads it from every request.
-      target.process.postMessage({ id, op, packActive: packActive(), ...fields });
+      // The CUDA pack state and the model files main already hashed (downloads) live in main; every request carries them.
+      target.process.postMessage({ id, op, packActive: packActive(), verified: verifiedFiles(), ...fields });
     });
   }
 
   // Pull-based like the in-process generator: the host translates the next window only when asked, so an early
   // return() leaves no work running and releases the translate lock before the next job or unload.
-  async function* translateLocalBatch(...args) {
+  async function* translateLocalBatch(args, signal = null) {
     const target = start();
-    const batch = await send(target, 'batch', { args });
+    target.openBatches++;
+    let batch = null;
     let done = false;
     try {
+      batch = await send(target, 'batch', { args });
       for (;;) {
+        // The host only stops a batch that is running, so a cancel before the next pull is checked here.
+        signal?.throwIfAborted();
+        done = true; // When next fails or ends, the host has already dropped the batch.
         const result = await send(target, 'next', { batch });
-        if (result.done) {
-          done = true;
-          return;
-        }
+        if (result.done) return;
+        done = false;
         yield result.item.error ? { ...result.item, error: reviveError(result.item.error) } : result.item;
       }
-    } catch (error) {
-      done = true; // The host dropped the batch when it threw.
-      throw error;
     } finally {
-      if (!done) await send(target, 'return', { batch }).catch(() => {});
+      target.openBatches--;
+      if (!done && batch !== null) await send(target, 'return', { batch }).catch(() => {});
     }
   }
 
@@ -127,4 +152,4 @@ function createLlamaHostClient({ fork = forkLlamaHost, forkTest = forkBindingTes
   };
 }
 
-module.exports = { createLlamaHostClient, serializeError, reviveError };
+module.exports = { createLlamaHostClient, forkBindingTest, serializeError, reviveError };

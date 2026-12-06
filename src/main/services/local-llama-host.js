@@ -45,8 +45,9 @@ const CALLS = {
 };
 const batches = new Map();
 
-async function handle({ id, op, packActive: active, ...fields }) {
+async function handle({ id, op, packActive: active, verified, ...fields }) {
   packActive = active;
+  localTranslator.trustVerifiedModelFiles(verified);
   if (op === 'abort') return localTranslator.abortTranslation();
   if (op === 'call') return await CALLS[fields.name](...fields.args);
   if (op === 'batch') {

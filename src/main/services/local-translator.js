@@ -45,6 +45,7 @@ const llamaHost =
     ? require('./local-llama-client').createLlamaHostClient({
         onNotify: notifyUser,
         packActive: () => cudaPack.isActive(),
+        verifiedFiles: () => [..._validatedModelFiles],
       })
     : null;
 
@@ -823,6 +824,12 @@ async function ensureModelIntegrity(modelId, signal = null) {
   _validatedModelFiles.set(modelPath, cacheKey);
 }
 
+// Files main already hashed (a finished download), passed to the utility process so it does not hash them again; the
+// size:mtime key still has to match the file there.
+function trustVerifiedModelFiles(entries = []) {
+  for (const [modelPath, cacheKey] of entries) _validatedModelFiles.set(modelPath, cacheKey);
+}
+
 async function _downloadModelImpl(signal, modelId) {
   const m = MODELS[modelId];
   if (!m) throw new Error(`Unknown model id: ${modelId}`);
@@ -1213,7 +1220,7 @@ async function* translateInLlamaHost(texts, ...args) {
   try {
     if (texts.some((text) => text?.trim())) await downloadMissingModel(modelId, controller.signal);
     controller.signal.throwIfAborted();
-    yield* llamaHost.translateLocalBatch(texts, ...args);
+    yield* llamaHost.translateLocalBatch([texts, ...args], controller.signal);
   } finally {
     _activeAbortControllers.delete(controller);
   }
@@ -1800,4 +1807,5 @@ module.exports = {
   unloadModel,
   setDownloadProgressHandler,
   ensureModelIntegrity,
+  trustVerifiedModelFiles,
 };

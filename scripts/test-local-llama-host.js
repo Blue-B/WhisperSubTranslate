@@ -25,8 +25,10 @@ async function runLocalLlamaHostTests() {
 
   const calls = [];
   let abortWaiting = null;
+  let trusted = null;
   const fakeTranslator = {
     abortTranslation: () => abortWaiting?.(new Error('ABORTED: Translation stopped by user')),
+    trustVerifiedModelFiles: (entries) => (trusted = entries),
     loadModel: async () => {},
     unloadModel: async () => calls.push('unload'),
     readGpuMemory: async () => ({ vramGB: 8, unifiedMemory: false }),
@@ -48,6 +50,7 @@ async function runLocalLlamaHostTests() {
   const forks = [];
   function fork() {
     const child = new EventEmitter();
+    child.kill = () => setImmediate(() => child.emit('exit', 0));
     const port = new EventEmitter();
     port.postMessage = (message) => setImmediate(() => child.emit('message', structuredClone(message)));
     child.postMessage = (message) => setImmediate(() => port.emit('message', { data: structuredClone(message) }));
@@ -79,19 +82,21 @@ async function runLocalLlamaHostTests() {
       forkTest,
       onNotify: (m) => notices.push(m),
       packActive: () => true,
+      verifiedFiles: () => [['/models/a.gguf', '5:7']],
     });
     assert.strictEqual(await client.unloadModel(), undefined);
     assert.strictEqual(forks.length, 0, 'unload never starts a host');
 
     // Results, per-cue errors with their own fields, and the main-side CUDA pack state reach the host.
     const results = [];
-    for await (const item of client.translateLocalBatch(['a', 'bad', 'c'], 'ko')) results.push(item);
+    for await (const item of client.translateLocalBatch([['a', 'bad', 'c'], 'ko'])) results.push(item);
     assert.deepStrictEqual(results.slice(0, 1), [{ index: 0, translation: 'ko:a' }]);
     assert.ok(results[1].error instanceof Error && results[1].error.cueTimeout === true);
     assert.match(results[1].error.message, /LOCAL_UNTRANSLATED/);
     assert.deepStrictEqual(results[2], { index: 2, translation: 'ko:c' });
     assert.deepStrictEqual(calls.splice(0), [['batch', 'ko', true], 'released']);
     assert.deepStrictEqual(await client.call('readGpuMemory'), { vramGB: 8, unifiedMemory: false });
+    assert.deepStrictEqual(trusted, [['/models/a.gguf', '5:7']], 'model files main already hashed reach the host');
 
     // Notices from the host go to the main process window.
     process.parentPort.postMessage({ type: 'notify', message: 'hello' });
@@ -99,7 +104,9 @@ async function runLocalLlamaHostTests() {
     assert.deepStrictEqual(notices, ['hello']);
 
     // node-llama-cpp's GPU binary test: the host's child_process.fork stand-in has main fork it and relays messages.
-    const standIn = childProcess.fork('/llama/testBindingBinary.js', [], { env: { TEST_BINDING_CP: 'true' } });
+    const standIn = childProcess.fork('/node_modules/node-llama-cpp/dist/bindings/utils/testBindingBinary.js', [], {
+      env: { TEST_BINDING_CP: 'true' },
+    });
     const standInMessages = [];
     standIn.on('message', (m) => standInMessages.push(m));
     const standInExit = new Promise((resolve) => standIn.on('exit', resolve));
@@ -107,7 +114,7 @@ async function runLocalLlamaHostTests() {
     await tick();
     assert.deepStrictEqual(
       bindingTests.map(({ modulePath, env }) => [modulePath, env]),
-      [['/llama/testBindingBinary.js', { TEST_BINDING_CP: 'true' }]]
+      [['/node_modules/node-llama-cpp/dist/bindings/utils/testBindingBinary.js', { TEST_BINDING_CP: 'true' }]]
     );
     const { test } = bindingTests[0];
     test.emit('message', { type: 'ready' });
@@ -123,13 +130,13 @@ async function runLocalLlamaHostTests() {
     assert.strictEqual(standIn.exitCode, 0);
 
     // An early return() releases the host's batch (and its translate lock).
-    const early = client.translateLocalBatch(['a', 'b'], 'en');
+    const early = client.translateLocalBatch([['a', 'b'], 'en']);
     assert.strictEqual((await early.next()).value.translation, 'en:a');
     await early.return();
     assert.deepStrictEqual(calls.splice(0), [['batch', 'en', true], 'released']);
 
     // Cancel mid-translate: the waiting cue rejects with the user-stop error.
-    const cancelled = client.translateLocalBatch(['hang'], 'ko');
+    const cancelled = client.translateLocalBatch([['hang'], 'ko']);
     const pending = cancelled.next();
     await tick();
     await tick();
@@ -137,8 +144,18 @@ async function runLocalLlamaHostTests() {
     await assert.rejects(pending, /ABORTED: Translation stopped by user/);
     assert.deepStrictEqual(calls.splice(0), [['batch', 'ko', true], 'released']);
 
+    // Cancel after the host created the batch but before the first pull: nothing starts and the batch is released.
+    const stop = new AbortController();
+    const gap = client.translateLocalBatch([['a'], 'ko'], stop.signal);
+    const gapNext = gap.next();
+    stop.abort(new Error('ABORTED: Translation stopped by user'));
+    await assert.rejects(gapNext, /ABORTED/);
+    await tick();
+    await tick();
+    assert.deepStrictEqual(calls.splice(0), [], 'the cancelled batch never ran');
+
     // Host crash mid-translate: the job fails on the existing model-load error path, the next job gets a new host.
-    const crashed = client.translateLocalBatch(['hang'], 'ko');
+    const crashed = client.translateLocalBatch([['hang'], 'ko']);
     const crashPending = crashed.next();
     await tick();
     await tick();
@@ -146,9 +163,22 @@ async function runLocalLlamaHostTests() {
     await assert.rejects(crashPending, /LOCAL_MODEL_LOAD: .*exit code 3221225477/);
     assert.strictEqual(forks.length, 1);
     const after = [];
-    for await (const item of client.translateLocalBatch(['x'], 'ja')) after.push(item);
+    for await (const item of client.translateLocalBatch([['x'], 'ja'])) after.push(item);
     assert.deepStrictEqual(after, [{ index: 0, translation: 'ja:x' }]);
     assert.strictEqual(forks.length, 2, 'a fresh host after the crash');
+    // A different GPU picked in the settings: the idle host is replaced so the new CUDA_VISIBLE_DEVICES applies.
+    const savedDevices = process.env.CUDA_VISIBLE_DEVICES;
+    process.env.CUDA_VISIBLE_DEVICES = '1';
+    try {
+      for await (const _item of client.translateLocalBatch([['y'], 'ja'])) break;
+      assert.strictEqual(forks.length, 3, 'a new host for the new GPU');
+      for await (const _item of client.translateLocalBatch([['z'], 'ja'])) break;
+      assert.strictEqual(forks.length, 3, 'the same GPU keeps the host');
+    } finally {
+      if (savedDevices === undefined) delete process.env.CUDA_VISIBLE_DEVICES;
+      else process.env.CUDA_VISIBLE_DEVICES = savedDevices;
+    }
+    calls.splice(0);
     await client.unloadModel();
     assert.ok(calls.includes('unload'));
   } finally {
@@ -161,9 +191,22 @@ async function runLocalLlamaHostTests() {
     require('module').syncBuiltinESMExports();
   }
   await runMainProcessRouting();
+  checkBindingTestWorkaround();
   console.log(
     '[LocalLlamaHost] results, errors, cancel, return, crash and respawn over the host port; main never loads node-llama-cpp (ok)'
   );
+}
+
+// The host's fork stand-in matches node-llama-cpp's GPU binary test by file name, and node-llama-cpp must still start
+// it with child_process.fork; if an update changes either, the workaround would silently stop working.
+function checkBindingTestWorkaround() {
+  const file = path.join(__dirname, '../node_modules/node-llama-cpp/dist/bindings/utils/testBindingBinary.js');
+  assert.ok(fs.existsSync(file), 'node-llama-cpp still has dist/bindings/utils/testBindingBinary.js');
+  assert.match(fs.readFileSync(file, 'utf8'), /import \{ fork \} from "node:child_process"/);
+  // Main starts only that test file, never a path the host makes up.
+  const { forkBindingTest } = require(path.join(SERVICES, 'local-llama-client'));
+  assert.throws(() => forkBindingTest('/tmp/evil.js', {}), /Refused/);
+  assert.throws(() => forkBindingTest('/tmp/testBindingBinary.js', {}), /Refused/);
 }
 
 // local-translator.js in the Electron main process: every llama call goes to the host and node-llama-cpp is never
@@ -176,8 +219,8 @@ async function runMainProcessRouting() {
   const realRequire = createRequire(filename);
   const routed = [];
   const host = {
-    async *translateLocalBatch(texts, ...args) {
-      routed.push(['batch', texts, ...args]);
+    async *translateLocalBatch(args, signal) {
+      routed.push(['batch', ...args, signal instanceof AbortSignal]);
       yield { index: 0, translation: '안녕' };
     },
     call: async (name, ...args) => (routed.push([name, ...args]), name === 'readGpuMemory' ? null : undefined),
@@ -209,7 +252,7 @@ async function runMainProcessRouting() {
   await api.unloadModel();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(routed)), [
     ['readGpuMemory'],
-    ['batch', ['Hello.'], 'ko', 'auto', 'mt3-1.8b', 1, 4],
+    ['batch', ['Hello.'], 'ko', 'auto', 'mt3-1.8b', 1, 4, true],
     ['loadModel', 'cpu', 'mt3-1.8b'],
     ['abort'],
     ['unload'],
