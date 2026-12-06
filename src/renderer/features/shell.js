@@ -301,13 +301,6 @@ function _selectedText(id) {
   return select?.selectedOptions?.[0]?.textContent?.trim() || '';
 }
 
-function _shortModelName(value) {
-  return String(value || '')
-    .replace(/\s*\(.*$/, '')
-    .replace(/\s*[-–·].*$/, '')
-    .trim();
-}
-
 function _speechSummary() {
   const value = document.getElementById('modelSelect')?.value || '';
   // The friendly catalogue name ("Large v3 Turbo"), not the raw key.

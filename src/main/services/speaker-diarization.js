@@ -290,7 +290,6 @@ function splitSpeakerDash(text) {
 
 module.exports = {
   SPEAKER_DIARIZATION_ASSETS,
-  SPEAKER_DIARIZATION_DOWNLOAD_BYTES,
   assignCueSpeakers,
   installSpeakerDiarization,
   isSpeakerDiarizationInstalled,

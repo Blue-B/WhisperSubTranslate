@@ -854,6 +854,5 @@ module.exports = {
   getStatus: () =>
     current ? current.getStatus() : { enabled: false, state: 'inactive', reason: null, percent: 0, needGB: 0 },
   listFiles,
-  removeTree,
   verifyTree,
 };
