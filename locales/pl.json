@@ -667,7 +667,7 @@
   "tourDropTitle": "Dodaj pliki",
   "tourDropText": "Przeciągnij tutaj pliki wideo, audio lub napisów albo wybierz je przyciskiem „Wybierz pliki”.",
   "tourSpokenTitle": "Język w nagraniu",
-  "tourSpokenText": "Język, którym mówi się w nagraniu. Jeśli nie wiesz, zostaw automatyczne wykrywanie.",
+  "tourSpokenText": "Język, którym mówi się w nagraniu. Jeśli nie wiesz, zostaw opcję „Wykryj automatycznie”.",
   "tourTargetsTitle": "Tłumacz na",
   "tourTargetsText": "Wybierz języki napisów. Bez tłumaczenia powstaną tylko napisy w oryginale.",
   "tourEngineTitle": "Silnik",

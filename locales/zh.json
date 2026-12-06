@@ -667,7 +667,7 @@
   "tourDropTitle": "添加文件",
   "tourDropText": "把视频、音频或字幕文件拖到这里，或点击“选择文件”。",
   "tourSpokenTitle": "视频语言",
-  "tourSpokenText": "视频中说话所用的语言。不确定时保持自动检测即可。",
+  "tourSpokenText": "视频中说话所用的语言。不确定时保持“自动识别”即可。",
   "tourTargetsTitle": "翻译成",
   "tourTargetsText": "选择字幕要翻译成的语言。不翻译时只生成原文字幕。",
   "tourEngineTitle": "引擎",

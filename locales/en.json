@@ -667,7 +667,7 @@
   "tourDropTitle": "Add files",
   "tourDropText": "Drag video, audio or subtitle files here, or pick them with “Choose files”.",
   "tourSpokenTitle": "Spoken language",
-  "tourSpokenText": "The language people speak in the video. If you are not sure, leave it on auto-detect.",
+  "tourSpokenText": "The language people speak in the video. If you are not sure, leave it on \"Detect automatically\".",
   "tourTargetsTitle": "Translate into",
   "tourTargetsText": "Pick the languages for your subtitles. Without translation you get the original subtitles only.",
   "tourEngineTitle": "Engine",

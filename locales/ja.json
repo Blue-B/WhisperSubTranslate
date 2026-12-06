@@ -667,7 +667,7 @@
   "tourDropTitle": "ファイルを入れる",
   "tourDropText": "動画や音声、字幕ファイルをここにドラッグするか、「ファイルを選ぶ」で選びます。",
   "tourSpokenTitle": "映像の言語",
-  "tourSpokenText": "動画で話されている言語です。わからなければ自動検出のままにしてください。",
+  "tourSpokenText": "動画で話されている言語です。わからなければ「自動で判別」のままにしてください。",
   "tourTargetsTitle": "翻訳先の言語",
   "tourTargetsText": "字幕をどの言語に訳すか選びます。翻訳しない場合は元の字幕だけを作ります。",
   "tourEngineTitle": "エンジン",

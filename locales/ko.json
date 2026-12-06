@@ -667,7 +667,7 @@
   "tourDropTitle": "파일 넣기",
   "tourDropText": "영상이나 소리, 자막 파일을 여기에 끌어 놓거나 ‘파일 고르기’로 골라요.",
   "tourSpokenTitle": "영상 속 언어",
-  "tourSpokenText": "영상에서 말하는 언어예요. 모르면 자동 감지로 두세요.",
+  "tourSpokenText": "영상에서 말하는 언어예요. 모르면 \"자동으로 알아내기\"로 두세요.",
   "tourTargetsTitle": "번역할 언어",
   "tourTargetsText": "자막을 어떤 언어로 옮길지 골라요. 번역하지 않으면 원문 자막만 만들어요.",
   "tourEngineTitle": "엔진",
