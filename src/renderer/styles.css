@@ -4949,19 +4949,62 @@ button.wiz-row:hover {
   flex: none;
   margin-left: 12px;
 }
+/* The models drive as one bar: this app, other files, free room; a key with the sizes underneath. */
 .storage-usage {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
+  margin-top: 12px;
   padding-left: 24px;
 }
 #viewModels .storage-usage .storage-bar {
-  flex: 0 0 180px;
+  display: flex;
+  height: 10px;
   margin-top: 0;
+  border-radius: 5px;
+}
+#viewModels .storage-bar i {
+  flex: none;
+  width: 0;
+  border-radius: 0;
+}
+#viewModels .storage-bar .seg-app {
+  background: var(--accent);
+}
+#viewModels .storage-bar .seg-other {
+  background: color-mix(in srgb, var(--text-3) 55%, var(--bg-sunken));
 }
 #viewModels .storage-usage .storage-text {
-  margin-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-top: 10px;
+}
+.storage-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.storage-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.storage-key.seg-app i {
+  background: var(--accent);
+}
+.storage-key.seg-other i {
+  background: color-mix(in srgb, var(--text-3) 55%, var(--bg-sunken));
+}
+.storage-key.seg-free i {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 50%, transparent);
+}
+.storage-key b {
+  font-weight: 600;
+  color: var(--text);
+}
+.storage-drive {
+  margin-left: auto;
+  color: var(--text-3);
 }
 
 /* Settings > About: app data folder */

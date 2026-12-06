@@ -476,6 +476,8 @@
   "modelsTabSpeech": "音声認識",
   "modelsTabTranslation": "翻訳",
   "modelsStoreLabel": "モデルの保存場所",
+  "modelsStoreOther": "その他のファイル",
+  "modelsStoreFree": "空き容量",
   "modelInUse": "使用中",
   "modelInUseNotYet": "選択中、初回使用時に取得します",
   "modelGroupLight": "軽量",

@@ -476,6 +476,8 @@
   "modelsTabSpeech": "Rozpoznawanie mowy",
   "modelsTabTranslation": "Tłumaczenie",
   "modelsStoreLabel": "Lokalizacja modeli",
+  "modelsStoreOther": "Inne pliki",
+  "modelsStoreFree": "Wolne",
   "modelInUse": "W użyciu",
   "modelInUseNotYet": "Wybrany, pobierze się przy pierwszym użyciu",
   "modelGroupLight": "Lekkie",

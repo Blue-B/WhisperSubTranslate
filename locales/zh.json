@@ -476,6 +476,8 @@
   "modelsTabSpeech": "语音识别",
   "modelsTabTranslation": "翻译",
   "modelsStoreLabel": "模型存储位置",
+  "modelsStoreOther": "其他文件",
+  "modelsStoreFree": "剩余空间",
   "modelInUse": "使用中",
   "modelInUseNotYet": "已选择，首次使用时下载",
   "modelGroupLight": "轻量",

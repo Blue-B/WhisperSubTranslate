@@ -523,6 +523,8 @@ function _modelSizeGb(m) {
 
 function _fmtStorageGb(bytes) {
   const gb = bytes / 1024 ** 3;
+  if (gb >= 1000) return `${(gb / 1024).toFixed(1)} TB`;
+  if (gb >= 100) return `${Math.round(gb)} GB`;
   if (gb >= 0.1) return `${gb.toFixed(1)} GB`;
   return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
@@ -656,16 +658,33 @@ async function updateModelsStorage() {
   pathEl.textContent = info.dir;
   pathEl.title = info.dir;
   const used = info.usedBytes || 0;
-  const freeBytes = info.freeGB != null ? info.freeGB * 1024 ** 3 : null;
-  // The bar shows how much of the drive the models take; nothing is drawn while they take next to nothing.
-  const share = freeBytes != null ? used / (used + freeBytes) : 0;
-  document.getElementById('modelsStorageFill').style.width =
-    share >= 0.005 ? `${Math.min(100, Math.round(share * 100))}%` : '0';
+  const text = document.getElementById('modelsStorageText');
+  const appFill = document.getElementById('modelsStorageFill');
+  const otherFill = document.getElementById('modelsStorageOther');
+  const total = info.totalBytes || 0;
+  if (!total) {
+    appFill.style.width = otherFill.style.width = '0';
+    text.textContent = `WhisperSubTranslate ${_fmtStorageGb(used)}`;
+    return;
+  }
+  // The whole drive: this app, everything else, then the free room. The app keeps a visible sliver even when it
+  // takes a tiny share of a large drive.
+  const other = Math.max(0, total - info.freeBytes - used);
+  const pct = (bytes) => `${((bytes / total) * 100).toFixed(2)}%`;
+  appFill.style.width = used ? `max(4px, ${pct(used)})` : '0';
+  otherFill.style.width = pct(other);
   const drive = /^[A-Za-z]:/.test(info.dir) ? info.dir.slice(0, 2) : info.dir.split(/[\\/]/).filter(Boolean)[0] || '/';
-  document.getElementById('modelsStorageText').textContent =
-    freeBytes != null && typeof D.modelsStoreUsage === 'function'
-      ? D.modelsStoreUsage(_fmtStorageGb(used), `${info.freeGB} GB`, drive)
-      : _fmtStorageGb(used);
+  const key = (cls, label, bytes) => {
+    const span = _el('span', `storage-key ${cls}`);
+    span.append(_el('i'), _el('span', '', label), _el('b', '', _fmtStorageGb(bytes)));
+    return span;
+  };
+  text.replaceChildren(
+    key('seg-app', 'WhisperSubTranslate', used),
+    key('seg-other', D.modelsStoreOther, other),
+    key('seg-free', D.modelsStoreFree, info.freeBytes),
+    _el('span', 'storage-drive', D.modelsStoreDrive(drive, _fmtStorageGb(total)))
+  );
 }
 
 async function _installedModelIds(models) {

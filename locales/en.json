@@ -476,6 +476,8 @@
   "modelsTabSpeech": "Speech",
   "modelsTabTranslation": "Translation",
   "modelsStoreLabel": "Model location",
+  "modelsStoreOther": "Other files",
+  "modelsStoreFree": "Free",
   "modelInUse": "In use",
   "modelInUseNotYet": "Selected, downloads on first use",
   "modelGroupLight": "Light",

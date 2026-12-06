@@ -3991,16 +3991,21 @@ function getGpuStatus() {
 }
 
 // Free space on the drive that holds the models, for the first-run hardware line. null when it cannot be read.
-function freeDiskGB() {
+// The drive that holds the models: { freeBytes, totalBytes }, or null when it cannot be read.
+function modelsDrive() {
   try {
-    const dir = getGgmlModelsDir();
-    let probe = dir;
+    let probe = getGgmlModelsDir();
     while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-    const { bavail, bsize } = fs.statfsSync(probe);
-    return Math.floor((bavail * bsize) / 1024 ** 3);
+    const { bavail, blocks, bsize } = fs.statfsSync(probe);
+    return { freeBytes: bavail * bsize, totalBytes: blocks * bsize };
   } catch (_error) {
     return null;
   }
+}
+
+function freeDiskGB() {
+  const drive = modelsDrive();
+  return drive ? Math.floor(drive.freeBytes / 1024 ** 3) : null;
 }
 
 // Where the models live and how much room they take: the Models page storage block. Sums the Whisper (ggml),
@@ -4021,9 +4026,11 @@ function dirBytes(dir) {
 
 function getModelsStorage() {
   const dir = getGgmlModelsDir();
-  const folders = [dir, path.join(app.getPath('userData'), 'hy-mt-models'), getFasterWhisperModelsDir()];
+  const userData = app.getPath('userData');
+  // The NVIDIA pack (_cuda) counts too: the page shows all the room the app takes on the drive.
+  const folders = [dir, path.join(userData, 'hy-mt-models'), getFasterWhisperModelsDir(), path.join(userData, '_cuda')];
   const usedBytes = [...new Set(folders)].reduce((sum, folder) => sum + dirBytes(folder), 0);
-  return { dir, usedBytes, freeGB: freeDiskGB() };
+  return { dir, usedBytes, ...modelsDrive() };
 }
 
 module.exports = {
