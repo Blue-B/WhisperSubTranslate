@@ -692,8 +692,8 @@ function windowsSystemBinary(name) {
   return fs.existsSync(candidate) ? candidate : name;
 }
 
-// nvidia-smi --query-gpu=name,compute_cap --format=csv,noheader -> what the app knows about the NVIDIA cards, in
-// nvidia-smi (PCI bus) order. Only NVIDIA cards are listed: AMD and Intel GPUs are reached through Vulkan.
+// nvidia-smi --query-gpu=name,compute_cap,memory.total --format=csv,noheader -> what the app knows about the NVIDIA
+// cards, in nvidia-smi (PCI bus) order. Only NVIDIA cards are listed: AMD and Intel GPUs are reached through Vulkan.
 function parseNvidiaSmiGpus(raw) {
   const lines = String(raw || '')
     .trim()
@@ -713,9 +713,27 @@ function parseNvidiaSmiGpus(raw) {
     cudaCompatible: computeCap >= CUDA12_MIN_COMPUTE,
     gpus: lines.map((line) => line.split(',')[0].trim()),
     computeCaps,
+    // Each card's own memory in MiB ("6144 MiB"); 0 when nvidia-smi did not report it.
+    memoryMiB: lines.map((line) => parseFloat(line.split(',')[2]) || 0),
     syncUnsupported,
     syncCpuOnly: syncUnsupported.some(Boolean),
   };
+}
+
+// The NVIDIA cards' own memory in GB, summed over the cards CUDA_VISIBLE_DEVICES leaves visible (all when it is
+// unset), which is what llama.cpp's CUDA backend reports. It comes from the nvidia-smi call above: loading a GPU
+// backend into the main process only to read this number made the next child process start block the whole app
+// for about 5 s shortly after launch. null when it is unknown (no NVIDIA card, no memory column, or a selection
+// that is not plain card numbers); the caller then asks llama.cpp.
+function nvidiaVramGB(info = getGpuInfo(), selection = process.env.CUDA_VISIBLE_DEVICES) {
+  const memoryMiB = info.memoryMiB || [];
+  if (!info.available || !memoryMiB.length || memoryMiB.some((mib) => !(mib > 0))) return null;
+  const visible =
+    selection === undefined ? memoryMiB.map((_mib, index) => String(index)) : selection.split(',').map((s) => s.trim());
+  if (!visible.length || visible.some((index) => !/^\d+$/.test(index) || Number(index) >= memoryMiB.length)) {
+    return null;
+  }
+  return [...new Set(visible)].reduce((sum, index) => sum + memoryMiB[Number(index)], 0) / 1024;
 }
 
 function getGpuInfo() {
@@ -723,7 +741,7 @@ function getGpuInfo() {
   try {
     const raw = execFileSync(
       windowsSystemBinary('nvidia-smi'),
-      ['--query-gpu=name,compute_cap', '--format=csv,noheader'],
+      ['--query-gpu=name,compute_cap,memory.total', '--format=csv,noheader'],
       {
         encoding: 'utf8',
         windowsHide: true,
@@ -3964,6 +3982,7 @@ function getGpuStatus() {
   const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
   return {
     ...getGpuInfo(),
+    nvidiaVramGB: nvidiaVramGB(),
     vulkanAvailable: isVulkanAvailable(basePath),
     cudaReady: isCudaRuntimeReady(),
     cudaPack: cudaPack.getStatus(),
@@ -4026,6 +4045,7 @@ module.exports = {
   getDetectedLanguage: () => detectedLanguage,
   getGpuStatus,
   hasNvidiaGpu,
+  nvidiaVramGB,
   getSpeakerDiarizationStatus,
   detectedLanguageFromJson,
   applyTokenTightTiming,

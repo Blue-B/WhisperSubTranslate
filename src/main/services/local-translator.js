@@ -694,10 +694,19 @@ async function readGpuMemory() {
   }
 }
 
-async function checkHardwareFit(modelId) {
+// knownVramGB: the graphics memory when the caller already knows it (NVIDIA cards, from nvidia-smi); otherwise
+// llama.cpp is asked. Either way node-llama-cpp is loaded here (without a GPU backend in the first case), so its
+// half-second module load still happens at this early check and not when the first translation starts.
+async function checkHardwareFit(modelId, knownVramGB = null) {
   const m = MODELS[modelId];
   if (!m) throw new Error(`Unknown model id: ${modelId}`);
-  const gpu = await readGpuMemory();
+  let gpu;
+  if (knownVramGB > 0) {
+    await import('node-llama-cpp').catch(() => {});
+    gpu = { vramGB: knownVramGB, unifiedMemory: false };
+  } else {
+    gpu = await readGpuMemory();
+  }
   return judgeHardwareFit(m.requirements, {
     vramGB: gpu ? gpu.vramGB : null,
     ramGB: require('os').totalmem() / 1024 ** 3,

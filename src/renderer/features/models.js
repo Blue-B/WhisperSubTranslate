@@ -750,9 +750,13 @@ async function renderModels() {
   _paintModels(data);
 }
 
-// Warm the cache before the Models page is first opened, so its first paint is instant too.
-function prefetchModelsData() {
+// Warm the cache before the Models page is first opened, so its first paint is instant too. Only when nvidia-smi
+// knows the video memory: otherwise reading it loads a GPU backend into the main process, which soon after launch
+// made the first job's start freeze the app for about 5 s, so the Models page reads it when it opens.
+async function prefetchModelsData() {
   if (_modelsData) return;
+  const info = await window.electronAPI.getGpuInfo().catch(() => null);
+  if (!(info?.nvidiaVramGB > 0) || _modelsData) return;
   _loadModelsData()
     .then((data) => {
       _modelsData = _modelsData || data;

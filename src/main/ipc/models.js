@@ -52,7 +52,7 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
     };
   });
   ipcMain.handle(C.LOCAL_MODEL_FIT, (_event, modelId) =>
-    localTranslator.checkHardwareFit(modelId || localTranslator.DEFAULT_MODEL_ID)
+    localTranslator.checkHardwareFit(modelId || localTranslator.DEFAULT_MODEL_ID, transcription.nvidiaVramGB())
   );
   ipcMain.handle(C.LOCAL_MODEL_DOWNLOAD, async (event, modelId) => {
     const id = modelId || localTranslator.DEFAULT_MODEL_ID;
