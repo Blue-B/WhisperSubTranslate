@@ -91,6 +91,7 @@ function runBundledCudaDetectionPath() {
 async function runGpuContextFallback() {
   await require('./test-local-fallback')();
   await require('./test-local-batch')();
+  await require('./test-local-llama-host')();
 }
 
 function runCpuFallbackIsVisible() {

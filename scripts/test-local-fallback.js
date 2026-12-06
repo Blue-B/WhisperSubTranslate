@@ -10,8 +10,9 @@ async function runLocalFallbackTests() {
   const filename = path.join(__dirname, '../src/main/services/local-translator.js');
   const original = fs.readFileSync(filename, 'utf8');
   // Substitute only the ESM native dependency boundary, leaving model/fallback logic intact.
-  assert.strictEqual(original.split("await import('node-llama-cpp')").length - 1, 3); // load, parallel setup, pre-download GPU check
   const source = original.replaceAll("await import('node-llama-cpp')", "require('node-llama-cpp')");
+  // Every native import must go through the stub below; main-process routing is covered by test-local-llama-host.js.
+  assert.ok(source !== original && !/import\(\s*['"]node-llama-cpp/.test(source));
   const realRequire = createRequire(filename);
   for (const failure of [
     'load',

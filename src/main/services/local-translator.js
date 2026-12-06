@@ -1,7 +1,8 @@
 /**
  * local-translator.js
  * Hy-MT3 GGUF local translation engine
- * Runs in Electron main process via dynamic import (ESM)
+ * node-llama-cpp runs in a utility process (local-llama-host.js); in the Electron main process the
+ * llama calls below are forwarded there and downloads stay here.
  */
 
 'use strict';
@@ -22,6 +23,7 @@ function setMainWindow(window) {
 }
 
 function notifyUser(message) {
+  if (process.parentPort) return process.parentPort.postMessage({ type: 'notify', message });
   try {
     if (uiWindow && !uiWindow.isDestroyed()) uiWindow.webContents.send('output-update', `${message}\n`);
   } catch (_e) {
@@ -37,6 +39,14 @@ function reportParallelFallback(error, modelId, stage, attemptedWorkers = _sessi
   require('./error-logger').logError('local:parallel-fallback', `${message} (${details})`, error);
   notifyUser(message);
 }
+
+const llamaHost =
+  process.type === 'browser'
+    ? require('./local-llama-client').createLlamaHostClient({
+        onNotify: notifyUser,
+        packActive: () => cudaPack.isActive(),
+      })
+    : null;
 
 // Tencent's card for 30B-A3B recommends top_p 1.0, top_k -1 (off) and repetition_penalty 1.0 instead of the 1.8B/7B values.
 const HY_MT3_30B_SAMPLING = { topK: 0, topP: 1, repeatPenalty: false };
@@ -509,6 +519,7 @@ async function withTimeout(run, timeoutMs = LOCAL_OPERATION_TIMEOUT_MS, parentSi
 }
 
 function abortTranslation() {
+  llamaHost?.abortTranslation();
   // 여러 호출이 큐에 쌓여 있어도 각자 컨트롤러를 갖고 있으므로 전부 중단한다.
   for (const controller of _activeAbortControllers) {
     if (!controller.signal.aborted) {
@@ -556,6 +567,8 @@ async function acquireTranslateLock(signal = null) {
 }
 
 function getModelsDir() {
+  // The utility process has no app object; main passes its userData folder (local-llama-client.js).
+  if (process.type === 'utility') return path.join(process.env.WST_USER_DATA, 'hy-mt-models');
   const { app } = require('electron');
   return path.join(app.getPath('userData'), 'hy-mt-models');
 }
@@ -677,6 +690,7 @@ function gpuMemoryFromVramState({ total, unifiedSize }) {
 
 // This PC's graphics memory as node-llama-cpp sees it (CUDA, Vulkan or Metal), or null when it cannot tell.
 async function readGpuMemory() {
+  if (llamaHost) return llamaHost.call('readGpuMemory').catch(() => null);
   let llama = _llama;
   try {
     if (!llama) {
@@ -695,14 +709,14 @@ async function readGpuMemory() {
 }
 
 // knownVramGB: the graphics memory when the caller already knows it (NVIDIA cards, from nvidia-smi); otherwise
-// llama.cpp is asked. Either way node-llama-cpp is loaded here (without a GPU backend in the first case), so its
-// half-second module load still happens at this early check and not when the first translation starts.
+// llama.cpp is asked (in the utility process when called from main). Outside main node-llama-cpp is loaded here
+// either way, so its half-second module load happens at this early check and not when the first translation starts.
 async function checkHardwareFit(modelId, knownVramGB = null) {
   const m = MODELS[modelId];
   if (!m) throw new Error(`Unknown model id: ${modelId}`);
   let gpu;
   if (knownVramGB > 0) {
-    await import('node-llama-cpp').catch(() => {});
+    if (!llamaHost) await import('node-llama-cpp').catch(() => {});
     gpu = { vramGB: knownVramGB, unifiedMemory: false };
   } else {
     gpu = await readGpuMemory();
@@ -1035,6 +1049,7 @@ function isGpuRelatedError(error) {
 }
 
 async function loadModel(device = 'auto', modelId = DEFAULT_MODEL_ID, signal = null) {
+  if (llamaHost) return llamaHost.call('loadModel', device, modelId);
   const release = await acquireTranslateLock();
   try {
     return await loadModelUnlocked(device, modelId, signal);
@@ -1074,6 +1089,10 @@ async function* translateLocalBatch(
   requestedGroupSize = CUE_GROUP_SIZE
 ) {
   if (!texts.length) return;
+  if (llamaHost) {
+    yield* translateInLlamaHost(texts, targetLang, device, modelId, concurrency, requestedGroupSize);
+    return;
+  }
   const groupSize = SINGLE_CUE_TARGETS.has(targetLang) ? 1 : requestedGroupSize;
   const controller = new AbortController();
   const { signal } = controller;
@@ -1181,6 +1200,21 @@ async function* translateLocalBatch(
     throw error;
   } finally {
     release?.();
+    _activeAbortControllers.delete(controller);
+  }
+}
+
+// Main side of translateLocalBatch: a missing model is downloaded here (shared with the Models page download and its
+// progress), then the host translates. abortTranslation reaches both steps.
+async function* translateInLlamaHost(texts, ...args) {
+  const [, , modelId] = args;
+  const controller = new AbortController();
+  _activeAbortControllers.add(controller);
+  try {
+    if (texts.some((text) => text?.trim())) await downloadMissingModel(modelId, controller.signal);
+    controller.signal.throwIfAborted();
+    yield* llamaHost.translateLocalBatch(texts, ...args);
+  } finally {
     _activeAbortControllers.delete(controller);
   }
 }
@@ -1376,20 +1410,23 @@ async function getLocalConcurrencyLimit(requested, modelId) {
   }
 }
 
+async function downloadMissingModel(modelId, signal) {
+  if (isModelInstalled(modelId)) return;
+  console.log(`[Local] 모델 미설치 감지 (${modelId}) → 자동 다운로드 시작...`);
+  await downloadModel(
+    (p) => {
+      console.log(
+        `[Local] 다운로드 ${p.percent}% (${Math.round(p.downloaded / 1024 / 1024)}MB / ${Math.round(p.total / 1024 / 1024)}MB)`
+      );
+    },
+    signal,
+    modelId
+  );
+}
+
 async function prepareLocal(device, modelId, signal, concurrency) {
   _maybeCleanupLegacy();
-  if (!isModelInstalled(modelId)) {
-    console.log(`[Local] 모델 미설치 감지 (${modelId}) → 자동 다운로드 시작...`);
-    await downloadModel(
-      (p) => {
-        console.log(
-          `[Local] 다운로드 ${p.percent}% (${Math.round(p.downloaded / 1024 / 1024)}MB / ${Math.round(p.total / 1024 / 1024)}MB)`
-        );
-      },
-      signal,
-      modelId
-    );
-  }
+  await downloadMissingModel(modelId, signal);
 
   try {
     await withTimeout(
@@ -1714,6 +1751,7 @@ async function disposeModel() {
 }
 
 async function unloadModel() {
+  if (llamaHost) return llamaHost.unloadModel();
   const release = await acquireTranslateLock();
   try {
     // 사용자가 명시적으로 해제했으면 다음 실행에서 GPU를 다시 시도한다.
@@ -1737,6 +1775,7 @@ module.exports = {
   judgeHardwareFit,
   gpuMemoryFromVramState,
   capVramToMeasuredFree,
+  readGpuMemory,
   checkHardwareFit,
   isModelInstalled,
   getModelPath,
