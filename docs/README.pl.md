@@ -176,6 +176,10 @@ Klucze API korzystają z bezpiecznego magazynu systemu, gdy jest dostępny (zoba
 
 Domyślnie modele, pamięć podręczna i ustawienia znajdują się w `%APPDATA%` (dysk systemowy). Aby trzymać wszystko na dysku USB / zewnętrznym, utwórz folder `portable-data/` obok pliku wykonywalnego (lub ustaw zmienną środowiskową `WHISPER_PORTABLE_DATA` na ścieżkę folderu). Aplikacja przekieruje tam swój `userData`.
 
+### Odinstalowanie i porządki
+
+WhisperSubTranslate nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\whispersubtranslate`, a jeśli obok `WhisperSubTranslate.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
+
 ## Współtworzenie
 
 Przed wysłaniem wkładu przeczytaj [warunki dla współtwórców](../CONTRIBUTING.md#contributor-terms).

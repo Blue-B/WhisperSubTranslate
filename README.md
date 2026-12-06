@@ -189,6 +189,10 @@ API keys use OS-level safe storage where available (see the Linux keyring warnin
 
 By default models, caches, and settings live under `%APPDATA%` (system SSD). To keep everything on a USB stick / external drive, create a `portable-data/` folder next to the executable (or set the `WHISPER_PORTABLE_DATA` environment variable to a folder path) — the app then redirects its `userData` there.
 
+### Uninstall and cleanup
+
+WhisperSubTranslate has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\whispersubtranslate` by default, or the `portable-data` folder next to `WhisperSubTranslate.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
+
 ## Contributing
 
 Read the [contributor terms](CONTRIBUTING.md#contributor-terms) before submitting a contribution.

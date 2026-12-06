@@ -176,6 +176,10 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 默认情况下，模型、缓存和设置位于 `%APPDATA%`(系统 SSD)。若想全部放在 U 盘/外置驱动器上，请在可执行文件旁创建 `portable-data/` 文件夹(或设置 `WHISPER_PORTABLE_DATA` 环境变量为文件夹路径)，应用就会把 `userData` 重定向到那里。
 
+### 卸载与清理
+
+WhisperSubTranslate 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\whispersubtranslate`；如果 `WhisperSubTranslate.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
+
 ## 贡献
 
 提交贡献前请阅读[贡献者条款](../CONTRIBUTING.md#contributor-terms)。

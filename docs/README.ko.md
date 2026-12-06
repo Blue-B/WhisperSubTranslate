@@ -189,6 +189,10 @@ API 키는 사용 가능한 경우 OS 보안 저장소를 이용합니다 (위 L
 
 기본적으로 모델, 캐시와 설정은 `%APPDATA%`(시스템 SSD)에 저장됩니다. USB나 외장 드라이브에 모두 두고 싶다면 실행 파일 옆에 `portable-data/` 폴더를 만들거나(또는 `WHISPER_PORTABLE_DATA` 환경 변수를 폴더 경로로 설정) 앱이 `userData`를 그곳으로 리다이렉션합니다.
 
+### 삭제와 정리
+
+WhisperSubTranslate는 설치 프로그램이 없습니다. 앱을 지우려면 압축을 푼 폴더를 지우세요. 모델, 설정, 기록, 로그는 그 폴더가 아니라 앱 데이터 폴더에 있습니다. 기본은 `%APPDATA%\whispersubtranslate`이고, `WhisperSubTranslate.exe` 옆에 `portable-data` 폴더가 있으면 그 폴더입니다. **설정 → 정보 → 앱 데이터 위치**에서 실제 경로, 차지하는 용량, **폴더 열기** 버튼을 볼 수 있습니다. 앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 앱 데이터 폴더도 지우세요. 이름에 ASCII가 아닌 글자가 있는 Windows 계정에서는 음성 인식 모델이 따로 있는 폴더에 있을 수 있으며(위 표 참고), 같은 줄에 그 위치도 표시합니다.
+
 ## 기여
 
 기여 전에 [기여자 약관](../CONTRIBUTING.md#contributor-terms)을 읽어 주세요.
