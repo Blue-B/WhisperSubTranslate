@@ -133,6 +133,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   recordJobResult: (result) => ipcRenderer.invoke('record-job-result', result),
   sendErrorReport: () => ipcRenderer.invoke('send-error-report'),
   openErrorLogLocation: () => ipcRenderer.invoke('open-error-log-location'),
+  // Settings > About: the app data folder (settings and models), its size, and opening it
+  getAppDataInfo: () => ipcRenderer.invoke('get-app-data-info'),
+  openAppDataFolder: () => ipcRenderer.invoke('open-app-data-folder'),
 
   // 내려받아 둔 업데이트로 다시 시작
   installUpdate: () => ipcRenderer.invoke('install-update'),

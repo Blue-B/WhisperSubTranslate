@@ -6,7 +6,8 @@ const C = require('../../shared/ipc-channels');
 const EnhancedSubtitleTranslator = require('../services/translator');
 const appUpdater = require('../services/app-updater');
 const { writeFileAtomic } = require('../services/file-safety');
-const { isAllowedExternalUrl } = require('./files');
+const { isAllowedExternalUrl, openPathSafely } = require('./files');
+const appData = require('../services/app-data');
 const errorReport = require('../services/error-report');
 const usageStats = require('../services/usage-stats');
 
@@ -197,6 +198,24 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
       if (exists) shell.showItemInFolder(logPath);
       else if (await shell.openPath(path.dirname(logPath))) return { success: false };
       return { success: true, exists };
+    } catch (_error) {
+      return { success: false };
+    }
+  });
+  // The folder is always the app's own userData: the renderer passes no path.
+  ipcMain.handle(C.GET_APP_DATA_INFO, async () => {
+    try {
+      return await appData.getAppDataInfo({
+        userDataDir: app.getPath('userData'),
+        speechModelsDir: transcription.getGgmlModelsDir?.(),
+      });
+    } catch (_error) {
+      return null;
+    }
+  });
+  ipcMain.handle(C.OPEN_APP_DATA_FOLDER, async () => {
+    try {
+      return { success: await openPathSafely(app.getPath('userData')) };
     } catch (_error) {
       return { success: false };
     }

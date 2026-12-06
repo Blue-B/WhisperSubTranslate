@@ -36,6 +36,8 @@ module.exports = Object.freeze({
   RECORD_JOB_RESULT: 'record-job-result',
   SEND_ERROR_REPORT: 'send-error-report',
   OPEN_ERROR_LOG_LOCATION: 'open-error-log-location',
+  GET_APP_DATA_INFO: 'get-app-data-info',
+  OPEN_APP_DATA_FOLDER: 'open-app-data-folder',
   GET_GPU_INFO: 'get-gpu-info',
   CUDA_PACK_RETRY: 'cuda-pack-retry',
   CUDA_PACK_STATUS: 'cuda-pack-status',

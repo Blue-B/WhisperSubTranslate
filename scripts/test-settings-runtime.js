@@ -361,6 +361,36 @@ async function testErrorLogLocation() {
   }
 }
 
+// Settings > About: the app data folder, its size and the speech models outside it (a separate ASCII folder).
+async function testAppDataInfo() {
+  const { getAppDataInfo } = require('../src/main/services/app-data');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-app-data-'));
+  try {
+    const userData = path.join(root, 'whispersubtranslate');
+    fs.mkdirSync(path.join(userData, '_models'), { recursive: true });
+    fs.writeFileSync(path.join(userData, '_models', 'ggml-tiny.bin'), Buffer.alloc(3000));
+    fs.writeFileSync(path.join(userData, 'translation-config-safe.json'), Buffer.alloc(200));
+    const inside = await getAppDataInfo({ userDataDir: userData, speechModelsDir: path.join(userData, '_models') });
+    assert.deepStrictEqual(inside, { dir: userData, portable: false, modelsDir: null, bytes: 3200 });
+    const elsewhere = path.join(root, 'ascii', '_models');
+    fs.mkdirSync(elsewhere, { recursive: true });
+    fs.writeFileSync(path.join(elsewhere, 'ggml-base.bin'), Buffer.alloc(1000));
+    const outside = await getAppDataInfo({ userDataDir: userData, speechModelsDir: elsewhere });
+    assert.strictEqual(outside.modelsDir, elsewhere);
+    assert.strictEqual(outside.bytes, 4200);
+    const portable = path.join(root, 'portable-data');
+    fs.mkdirSync(portable);
+    const portableInfo = await getAppDataInfo({
+      userDataDir: portable,
+      speechModelsDir: path.join(portable, '_models'),
+    });
+    assert.deepStrictEqual(portableInfo, { dir: portable, portable: true, modelsDir: null, bytes: 0 });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true }); // Only this test's mkdtemp fixture.
+  }
+  console.log('[AppData] folder, size, portable-data and models outside it (ok)');
+}
+
 async function testAutosaveOwnership() {
   const source = fs.readFileSync(path.join(__dirname, '../src/renderer/features/settings.js'), 'utf8');
   const start = source.indexOf('async function autoSaveSettings()');
@@ -711,6 +741,7 @@ async function run() {
   await testModels();
   await testCleanup();
   await testErrorLogLocation();
+  await testAppDataInfo();
   await testUpdateCheckUsageCount();
   await testSendErrorReportUsesBuiltPayload();
   testTemporaryKeysKeepSavedKeysHome();
