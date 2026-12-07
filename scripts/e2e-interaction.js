@@ -119,15 +119,13 @@ async function run() {
     ),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     req: !!document.querySelector('#wizChoose .model-family .model-row-fit')?.title,
-    glyphs: document.querySelectorAll('#wizChoose .quant-stop .quant-fit').length,
   }));
   if (
     speechList.stops !== 6 ||
     !speechList.sync.includes('whisper-large-v2-sync') ||
     !speechList.fits ||
-    speechList.meters !== 2 ||
-    !speechList.req ||
-    speechList.glyphs !== 6
+    speechList.meters !== 4 ||
+    !speechList.req
   )
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
   // Selecting only marks the card; the footer button confirms.
@@ -152,7 +150,7 @@ async function run() {
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     online: !!document.querySelector('#wizChoose .wiz-row[data-model="online"]'),
   }));
-  if (!dial.fits || dial.meters !== 6 || !dial.online)
+  if (!dial.fits || dial.meters !== 12 || !dial.online)
     fail(`Translation chooser cards incomplete: ${JSON.stringify(dial)}`);
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="0"]').click();
   await w.locator('#wizNext').click();

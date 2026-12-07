@@ -3566,20 +3566,6 @@ select.form-input {
   color: var(--text-2);
   font-size: calc(14px * var(--text-scale));
 }
-.dial-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-3);
-  font-size: calc(13px * var(--text-scale));
-  white-space: nowrap;
-}
-.dial-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-2);
-}
 .quant-fit {
   display: inline-block;
   flex: none;
@@ -3590,9 +3576,6 @@ select.form-input {
   background: var(--text-3);
   mask: var(--glyph-check) center / contain no-repeat;
   -webkit-mask: var(--glyph-check) center / contain no-repeat;
-}
-.dial-legend .quant-fit {
-  margin-left: 0;
 }
 .quant-fit[data-verdict='slow'],
 .quant-fit[data-verdict='tight'],
@@ -3886,17 +3869,18 @@ select.form-input {
   border-radius: 3px;
   background: var(--text-2);
 }
+.quant-meter[data-over] .quant-meter-bar i {
+  background: var(--accent);
+}
+.quant-meter[data-over] .quant-meter-words {
+  color: var(--accent-text);
+}
 .quant-meter-words {
   min-width: 3em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text);
-}
-.quant-why {
-  font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
-}
-.quant-why[data-tone='warn'] {
-  color: var(--accent-text);
 }
 /* First-run chooser: name and fit on one line; a card is selected by clicking it or moving its dial, shown by an
    accent outline, and the footer button confirms. */

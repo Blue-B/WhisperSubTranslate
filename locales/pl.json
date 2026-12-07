@@ -466,9 +466,12 @@
   },
   "wizChooseSpeechSub": "Im dalej w prawo, tym dokładniej, ale wolniej",
   "wizChooseTrSub": "Większe modele i dalej w prawo tłumaczą dokładniej",
-  "legendTitle": "Na tym komputerze",
-  "legendGood": "Płynnie",
-  "legendWarn": "Obciąża",
+  "fitOnPc": {
+    "good": "Płynnie na tym komputerze",
+    "slow": "Wolno na tym komputerze",
+    "tight": "Ciężko dla tego komputera",
+    "short": "Za dużo dla tego komputera"
+  },
   "resGpu": "Karta graficzna",
   "resRam": "RAM",
   "resDisk": "Dysk",

@@ -376,10 +376,6 @@ async function _wizardChooseStep(part) {
     back: _wizardPcStep,
     next: { label: d.wizPickThis, run: confirm },
   });
-  // The glyph key sits on the subtitle line, so the cards start right under the header.
-  const legend = document.createElement('span');
-  setSafeHtml(legend, dialLegendMarkup(d));
-  document.getElementById('wizSub').append(...legend.childNodes);
   const body = document.getElementById('wizBody');
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';

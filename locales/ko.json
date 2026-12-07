@@ -466,9 +466,12 @@
   },
   "wizChooseSpeechSub": "오른쪽으로 갈수록 정확하지만 느려요",
   "wizChooseTrSub": "모델이 클수록, 오른쪽으로 갈수록 번역이 정확해요",
-  "legendTitle": "이 PC에서",
-  "legendGood": "원활",
-  "legendWarn": "부담",
+  "fitOnPc": {
+    "good": "이 PC에서 원활",
+    "slow": "이 PC에서 느림",
+    "tight": "이 PC에 버거움",
+    "short": "이 PC에서 어려움"
+  },
   "resGpu": "그래픽카드",
   "resRam": "RAM",
   "resDisk": "디스크",

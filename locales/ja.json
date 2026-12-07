@@ -466,9 +466,12 @@
   },
   "wizChooseSpeechSub": "右に行くほど正確ですが遅くなります",
   "wizChooseTrSub": "大きいモデルほど、右に行くほど翻訳が正確です",
-  "legendTitle": "このPCで",
-  "legendGood": "快適",
-  "legendWarn": "負担あり",
+  "fitOnPc": {
+    "good": "このPCで快適",
+    "slow": "このPCでは遅い",
+    "tight": "このPCには重い",
+    "short": "このPCでは困難"
+  },
   "resGpu": "グラフィックカード",
   "resRam": "RAM",
   "resDisk": "ディスク",

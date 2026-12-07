@@ -595,7 +595,10 @@ async function modelFit(m, hw) {
     needVramGB,
     needRamGB,
     ramGB: hw.ramGB,
-    // What does not fit in the graphics memory runs from RAM (the file plus about 1 GB of working memory).
+    vramGB: hw.vramGB,
+    // The model plus about 1 GB of working memory: what fits goes into the usable graphics memory, the rest runs
+    // from RAM (a speech model on a graphics card keeps only about 1 GB in RAM).
+    vramUseGB: Math.min(usable, sizeGB + 1),
     ramUseGB: Math.max(1, sizeGB + 1 - usable),
   };
   return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
@@ -763,19 +766,41 @@ function modelFamilies(category) {
   return { families: [{ group: 'speech', rows }], extra: models.filter((m) => !SPEECH_DIAL[m.id]) };
 }
 
-// The key to the glyph under each dial level, as a key ("On this PC: ✓ smooth  ! heavy"), not two sentences.
-function dialLegendMarkup(D) {
-  return `<span class="dial-legend"><span>${_esc(D.legendTitle)}</span><span class="dial-key"><i class="quant-fit" data-verdict="good"></i>${_esc(D.legendGood)}</span><span class="dial-key"><i class="quant-fit" data-verdict="slow"></i>${_esc(D.legendWarn)}</span></span>`;
+// One short line over the dial cards: how the dial reads.
+function dialGuideHtml(text) {
+  return `<p class="models-guide">${_esc(text)}</p>`;
 }
 
-// One short line over the dial cards: how the dial reads, then the key.
-function dialLegendHtml(D, text = '') {
-  return `<div class="models-guide">${text ? `<span>${_esc(text)}</span>` : ''}${dialLegendMarkup(D)}</div>`;
-}
-
-function _meterHtml(label, share, words, title = '') {
+function _meterHtml(label, share, words, title = '', over = false) {
   const width = Math.round(Math.max(0.04, Math.min(1, share)) * 100);
-  return `<div class="quant-meter"${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
+  return `<div class="quant-meter"${over ? ' data-over' : ''}${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
+}
+
+// What the level shown will take on this PC, as two bars: VRAM (filled and coloured when the model does not fit in
+// it) and RAM. The sentence behind the verdict is in the tooltip.
+function _usageMeters(D, fit) {
+  const w = fit?.why;
+  if (!w || !(w.ramGB > 0)) return '';
+  const r = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
+  const tip = fitWhy(D, fit);
+  const vram =
+    w.vramGB > 0
+      ? _meterHtml(
+          'VRAM',
+          w.vramUseGB / w.vramGB,
+          D.resOf(r(w.vramUseGB), r(w.vramGB)),
+          tip,
+          w.verdict !== 'good' // slow, heavy or short: the graphics memory is what runs out first
+        )
+      : _meterHtml('VRAM', 0, D.resNoGpu, tip);
+  const ram = _meterHtml(
+    'RAM',
+    w.ramUseGB / w.ramGB,
+    D.resOf(r(w.ramUseGB), r(w.ramGB)),
+    tip,
+    w.verdict === 'tight' || w.verdict === 'short'
+  );
+  return vram + ram;
 }
 
 const SPEED_SHARE = { extreme: 1, fast: 0.9, medium: 0.5, slow: 0.25 };
@@ -856,7 +881,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
             : '';
       const vFit = fits.get(v.id);
       return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
-          <b>${_esc(stopLabel(v))}<i class="quant-fit" data-verdict="${vFit?.why?.verdict || 'good'}" title="${_esc(D[vFit?.key] || '')}"></i></b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+          <b>${_esc(stopLabel(v))}${vFit && vFit.tone !== 'good' ? `<i class="quant-fit" data-verdict="${vFit.why?.verdict || 'slow'}" title="${_esc(D[vFit.key] || '')}"></i>` : ''}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
@@ -868,7 +893,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
       <div class="model-row-info">
         <h3 class="model-row-name">${_esc(title)}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
       </div>
-      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc(_requirementText(D, m))}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}"><span class="fit-dot"></span><span>${_esc((D.fitOnPc && D.fitOnPc[fit.why?.verdict]) || D[fit.key] || '')}</span></div>
       ${actions}
       <div class="quant-dial">
         <span class="quant-end">${_esc(ends[0])}</span>
@@ -880,8 +905,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
         <span class="quant-end">${_esc(ends[1])}</span>
       </div>
       <div class="quant-facts">
-        <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}</div>
-        ${why ? `<p class="quant-why" data-tone="${fit.tone}">${_esc(why)}</p>` : ''}
+        <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}${_usageMeters(D, fit)}</div>
       </div>
       ${opts.selectable ? '' : _modelProgressLine(m)}
     </div>`;
@@ -1069,7 +1093,7 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
   const { families, extra } = modelFamilies(tab);
-  html += dialLegendHtml(D, tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
+  html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {
     const heading = MODEL_GROUP_KEYS[group]
       ? `<h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]])}</h2>`

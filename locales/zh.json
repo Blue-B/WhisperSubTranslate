@@ -466,9 +466,12 @@
   },
   "wizChooseSpeechSub": "越往右越准确，但越慢",
   "wizChooseTrSub": "模型越大、越往右，翻译越准确",
-  "legendTitle": "在这台电脑上",
-  "legendGood": "流畅",
-  "legendWarn": "吃力",
+  "fitOnPc": {
+    "good": "这台电脑流畅",
+    "slow": "这台电脑较慢",
+    "tight": "这台电脑吃力",
+    "short": "这台电脑难以运行"
+  },
   "resGpu": "显卡",
   "resRam": "内存",
   "resDisk": "磁盘",

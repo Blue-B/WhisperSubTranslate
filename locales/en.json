@@ -466,9 +466,12 @@
   },
   "wizChooseSpeechSub": "Further right is more accurate but slower",
   "wizChooseTrSub": "Larger models, and further right, translate more accurately",
-  "legendTitle": "On this PC",
-  "legendGood": "Smooth",
-  "legendWarn": "Heavy",
+  "fitOnPc": {
+    "good": "Smooth on this PC",
+    "slow": "Slow on this PC",
+    "tight": "Heavy for this PC",
+    "short": "Too much for this PC"
+  },
   "resGpu": "Graphics card",
   "resRam": "RAM",
   "resDisk": "Disk",
