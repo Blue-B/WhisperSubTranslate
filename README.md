@@ -64,6 +64,7 @@ Approximate decimal download sizes from the pinned model manifests. The ZIP size
 | Hy-MT3 7B Q8               |          8.73 GB |
 | Hy-MT3 30B-A3B IQ2         |         13.08 GB |
 | Hy-MT3 30B-A3B Q4          |         19.50 GB |
+| Hy-MT3 30B-A3B Q8          |         32.79 GB |
 
 Sync downloads are listed under [Speech recognition models](#speech-recognition-models). Models use the user data folder; see [Portable data layout](#portable-data-layout).
 
@@ -115,6 +116,7 @@ Notes list recommended VRAM / RAM. Download size is not runtime memory use.
 | Hy-MT3 7B Q8 (local)               |   Yes   |   No    | Free            | ~8.73GB, VRAM 12GB / RAM 16GB, for 12 GB+ graphics cards                                     |
 | Hy-MT3 30B-A3B IQ2 (local)         |   Yes   |   No    | Free            | ~13.1GB, VRAM 16GB / RAM 16GB, largest model                                                 |
 | Hy-MT3 30B-A3B Q4 (local)          |   Yes   |   No    | Free            | ~19.5GB, VRAM 24GB / RAM 32GB (Mac: 32GB memory)                                             |
+| Hy-MT3 30B-A3B Q8 (local)          |   Yes   |   No    | Free            | ~32.8GB, VRAM 36GB / RAM 48GB, practically the original quality                              |
 | MyMemory                           |   No    |   No    | Free            | Daily limits apply                                                                           |
 | DeepL                              |   No    |   Yes   | Varies by plan  | Check your account's current API limits                                                      |
 | OpenAI (configurable model)        |   No    |   Yes   | Paid            | Select or enter a model in Settings                                                          |

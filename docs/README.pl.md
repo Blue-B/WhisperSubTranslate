@@ -51,6 +51,7 @@ Przybliżone rozmiary dziesiętne z przypiętych manifestów modeli. Rozmiary ZI
 | Hy-MT3 7B Q8                |          8.73 GB |
 | Hy-MT3 30B-A3B IQ2          |         13.08 GB |
 | Hy-MT3 30B-A3B Q4           |         19.50 GB |
+| Hy-MT3 30B-A3B Q8 | 32.79 GB |
 
 Dodatkowe pliki Sync: [Modele rozpoznawania mowy](#modele-rozpoznawania-mowy). Miejsce zapisu: [Przenośny układ danych](#przenośny-układ-danych).
 
@@ -102,6 +103,7 @@ VRAM / RAM w uwagach to wartości zalecane. Rozmiar pobierania nie oznacza zuży
 | Hy-MT3 7B Q8 (lokalny)                  |   Tak   |    Nie    | Darmowy           | ~8,73GB, VRAM 12GB / RAM 16GB, dla kart graficznych 12 GB+                                            |
 | Hy-MT3 30B-A3B IQ2 (lokalny)            |   Tak   |    Nie    | Darmowy           | ~13,1GB, VRAM 16GB / RAM 16GB, największy model                                                       |
 | Hy-MT3 30B-A3B Q4 (lokalny)             |   Tak   |    Nie    | Darmowy           | ~19,5GB, VRAM 24GB / RAM 32GB (Mac: 32GB pamięci)                                                     |
+| Hy-MT3 30B-A3B Q8 (lokalny) | Tak | Nie | Darmowy | ~32,8GB, VRAM 36GB / RAM 48GB, jakość praktycznie jak oryginał |
 | MyMemory                                |   Nie   |    Nie    | Darmowy           | Obowiązują limity dzienne                                                                             |
 | DeepL                                   |   Nie   |    Tak    | Zależny od planu  | Sprawdź aktualne limity API swojego konta                                                             |
 | OpenAI (wybór modelu)                   |   Nie   |    Tak    | Płatny            | Wybierz lub wpisz model w Ustawieniach                                                                |
