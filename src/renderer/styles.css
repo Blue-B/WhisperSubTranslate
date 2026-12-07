@@ -3696,6 +3696,109 @@ select.form-input {
   mask: var(--glyph-alert) center / contain no-repeat;
   -webkit-mask: var(--glyph-alert) center / contain no-repeat;
 }
+/* Translation tab: one card per model size with a dial over its compression levels (lightest left, most precise right). */
+.model-row.model-family {
+  grid-template-columns: minmax(0, 1fr) 220px 180px;
+  row-gap: 12px;
+  padding-bottom: 16px;
+}
+.quant-dial {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+}
+.quant-end {
+  padding-top: 1px;
+  font-size: calc(13px * var(--text-scale));
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.quant-track {
+  min-width: 0;
+}
+.quant-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.quant-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--pos, 0%), var(--separator) var(--pos, 0%));
+}
+.quant-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--bg-window);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  cursor: grab;
+}
+.quant-range:focus-visible {
+  outline: none;
+}
+.quant-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.quant-stops {
+  display: grid;
+  grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
+  margin-top: 6px;
+}
+.quant-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: calc(13px * var(--text-scale));
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.quant-stop:first-child {
+  align-items: flex-start;
+}
+.quant-stop:last-child {
+  align-items: flex-end;
+}
+.quant-stop b {
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 600;
+  color: var(--text-2);
+}
+.quant-stop[aria-pressed='true'] b,
+.quant-stop[aria-pressed='true'] span {
+  color: var(--text);
+}
+.quant-stop .quant-mark {
+  min-height: 1.2em;
+  color: var(--accent-text);
+}
+.quant-score {
+  grid-column: 1 / -1;
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.quant-score b {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .model-row-actions {
   display: flex;
   justify-content: flex-end;

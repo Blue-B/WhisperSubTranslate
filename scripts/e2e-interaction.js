@@ -916,7 +916,8 @@ async function run() {
           // List rows keep their size, fit and button columns on the same vertical lines.
           for (const list of document.querySelectorAll('.model-list')) {
             const rows = [...list.querySelectorAll('.model-row')];
-            if (rows.length > 1) rowsWithTwoOrMore++;
+            if (rows.length < 2) continue; // alignment needs two rows; a translation size is one card with a dial
+            rowsWithTwoOrMore++;
             for (const part of ['[data-meta="size"]', '[data-meta="fit"]', '.model-row-actions']) {
               const lefts = rows.map((row) => Math.round(row.querySelector(part).getBoundingClientRect().right));
               if (Math.max(...lefts) - Math.min(...lefts) > 1) uneven.push(`${tab} ${part}: ${lefts.join(',')}`);
@@ -1253,7 +1254,7 @@ async function run() {
       !page.asr.fits
     )
       fail(`Speech tab layout wrong: ${JSON.stringify(page.asr)}`);
-    if (page.mt.selected !== 'true' || page.mt.groups.length !== 3 || page.mt.featured !== 1 || page.mt.rows !== 7)
+    if (page.mt.selected !== 'true' || page.mt.groups.length !== 3 || page.mt.featured !== 1 || page.mt.rows !== 3)
       fail(`Translation tab layout wrong: ${JSON.stringify(page.mt)}`);
     if (!page.storage.path || !/\d/.test(page.storage.text))
       fail(`Storage block empty: ${JSON.stringify(page.storage)}`);

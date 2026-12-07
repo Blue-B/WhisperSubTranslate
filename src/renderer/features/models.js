@@ -685,6 +685,83 @@ function _modelRowHtml(D, m, installed, fit, maxGb, inUse = false) {
     </div>`;
 }
 
+// Translation scores from Tencent's Hy-MT3 report (arXiv 2611.27673v2, Table 8): the mean of its seven columns for the
+// quantized file, and for the same model uncompressed (BF16). 'estimate' marks files the report did not test: the 7B
+// Q4 and Q6 in this app are Xylolabs files, and Xylolabs' KL measurements put them between Tencent's Q4 and Q8.
+const QUANT_SCORES = {
+  'hy-mt-mt3-1.8b': { score: 74.0, full: 75.6 },
+  'hy-mt-mt3-1.8b-q8': { score: 75.2, full: 75.6 },
+  'hy-mt-mt3-7b-q4': { score: 85.7, full: 85.9, estimate: true },
+  'hy-mt-mt3-7b-q6': { score: 85.7, full: 85.9, estimate: true },
+  'hy-mt-mt3-7b-q8': { score: 85.7, full: 85.9 },
+  'hy-mt-mt3-30b-iq2': { score: 87.2, full: 88.7 },
+  'hy-mt-mt3-30b-q4': { score: 88.6, full: 88.7 },
+  'hy-mt-mt3-30b-q8': { score: 88.7, full: 88.7 },
+};
+
+const _familyPick = new Map(); // group -> index of the compression level the dial shows
+
+function _quantLabel(m) {
+  return String(m.name).split(' ').pop();
+}
+
+// One card per model size on the translation tab: a dial from the lightest file to the most precise, and the size,
+// score, fit and Get / Delete of the level it points at. The level in use or installed is where it starts.
+function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
+  if (!_familyPick.has(group)) {
+    const start = [rows.indexOf(inUse), ...rows.map((m, i) => (installedSet.has(m.id) ? i : -1)).reverse()].find(
+      (i) => i >= 0
+    );
+    _familyPick.set(
+      group,
+      start ??
+        Math.max(
+          0,
+          rows.findIndex((m) => /Q4/.test(_quantLabel(m)))
+        )
+    );
+  }
+  const index = Math.min(_familyPick.get(group), rows.length - 1);
+  const m = rows[index];
+  const fit = fits.get(m.id) || { tone: 'good', key: '' };
+  const family = _modelDisplayName(D, m).replace(/\s+\S+$/, '');
+  const q = QUANT_SCORES[m.id];
+  const score = q
+    ? `<p class="quant-score">${_esc(D.quantScoreLabel)} <b>${q.score.toFixed(1)}</b> <span>${_esc(
+        (q.estimate ? D.quantScoreEstimate : D.quantScoreMeasured)(
+          q.full.toFixed(1),
+          Math.round((q.score / q.full) * 1000) / 10
+        )
+      )}</span></p>`
+    : '';
+  const stops = rows
+    .map((v, i) => {
+      const mark = v === inUse ? D.modelInUse : installedSet.has(v.id) ? D.modelInstalled : '';
+      return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
+          <b>${_esc(_quantLabel(v))}</b><span>${_esc(v.size)}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+    })
+    .join('');
+  return `<div class="model-row model-family" data-card-id="${m.id}" data-cat="mt">
+      <div class="model-row-info">
+        <h3 class="model-row-name">${_esc(family)}${m === inUse ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
+        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
+      </div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
+      <div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>
+      <div class="quant-dial">
+        <span class="quant-end">${_esc(D.quantLighter)}</span>
+        <div class="quant-track" style="--stops:${rows.length}">
+          <input type="range" class="quant-range" data-family="${group}" min="0" max="${rows.length - 1}" step="1" value="${index}" style="--pos:${(index / (rows.length - 1)) * 100}%"
+            aria-label="${_esc(family)}" aria-valuetext="${_esc(`${_quantLabel(m)} ${m.size}`)}" />
+          <div class="quant-stops">${stops}</div>
+        </div>
+        <span class="quant-end">${_esc(D.quantMorePrecise)}</span>
+      </div>
+      ${score}
+      ${_modelProgressLine(m)}
+    </div>`;
+}
+
 function _modelFeatureHtml(D, m, installed) {
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
   const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
@@ -872,7 +949,11 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
     if (!rows.length) continue;
     html += `<section class="model-group">
       <h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]] || group)}</h2>
-      <div class="model-list">${rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')}</div>
+      <div class="model-list">${
+        tab === 'mt'
+          ? _modelFamilyHtml(D, group, rows, installedSet, fits, inUse)
+          : rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')
+      }</div>
     </section>`;
   }
 
@@ -888,6 +969,19 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   _downloadingModels.forEach((cardId) => {
     const last = _lastModelProgress.get(cardId);
     if (last) _updateModelCardProgress(cardId, last.percent, last.stage, true);
+  });
+
+  // The compression dial: dragging or clicking a level shows that file in the same card.
+  const pickLevel = (group, index) => {
+    _familyPick.set(group, Number(index));
+    _paintModels({ installedSet, hw, fits, hyMt2Sizes });
+    grid.querySelector(`.quant-range[data-family="${group}"]`)?.focus();
+  };
+  grid.querySelectorAll('.quant-range').forEach((range) => {
+    range.addEventListener('input', () => pickLevel(range.dataset.family, range.value));
+  });
+  grid.querySelectorAll('.quant-stop').forEach((stop) => {
+    stop.addEventListener('click', () => pickLevel(stop.dataset.family, stop.dataset.index));
   });
 
   grid.querySelectorAll('[data-model-action="download"]').forEach((btn) => {
