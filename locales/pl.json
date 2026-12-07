@@ -288,7 +288,6 @@
     "whisper-large-v2-sync": "Whisper · Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 Sync Lite"
   },
-  "modelSizeShared": "Wspólny",
   "trClaude": "Claude (Wymagany klucz API)",
   "translationClaudeHtml": "<strong>Claude:</strong> Wymagany klucz API użytkownika<br>Mocna strona: <strong>kontekst</strong>",
   "labelClaudeKey": "Klucz API Claude (opcjonalny)",
@@ -454,17 +453,16 @@
   "meterRough": "Przybliżone porównanie modeli",
   "dialFaster": "Szybciej",
   "dialMoreAccurate": "Dokładniej",
-  "familySpeechName": "Rozpoznawanie mowy (Whisper)",
-  "modelGroupSync": "Osobny silnik do naprawy synchronizacji",
+  "familySpeechName": "Standard · Whisper",
   "modelsGuideTranslation": "Większe modele i dalej w prawo tłumaczą dokładniej",
-  "modelsGuideSpeech": "Im dalej w prawo, tym dokładniej, ale wolniej",
+  "modelsGuideSpeech": "Zwykle Standard; naprawa synchronizacji tylko dla filmów z przesuniętym czasem",
   "familyDesc": {
     "light": "Najszybszy i najlżejszy, domyślny model działający na każdym komputerze",
     "balanced": "Tłumaczy naturalniej niż 1.8B, ale wolniej",
     "high": "Najdokładniejszy, dla komputerów z dużą ilością pamięci",
     "speech": "Zamienia mowę na tekst"
   },
-  "wizChooseSpeechSub": "Im dalej w prawo, tym dokładniej, ale wolniej",
+  "wizChooseSpeechSub": "Zwykle Standard; naprawa synchronizacji tylko dla filmów z przesuniętym czasem",
   "wizChooseTrSub": "Większe modele i dalej w prawo tłumaczą dokładniej",
   "fitOnPc": {
     "good": "Płynnie na tym komputerze",
@@ -472,6 +470,10 @@
     "tight": "Ciężko dla tego komputera",
     "short": "Za dużo dla tego komputera"
   },
+  "familySyncName": "Naprawa synchronizacji · Faster-Whisper",
+  "familySyncNote": "Tylko gdy czas napisów rozjeżdża się z filmem",
+  "syncStopLite": "Lekki",
+  "syncStopFull": "Dokładny",
   "resGpu": "Karta graficzna",
   "resRam": "RAM",
   "resDisk": "Dysk",
@@ -504,7 +506,6 @@
   "langHelpShort": "Język słyszany w nagraniu. To nie język aplikacji.",
   "outLabelOriginal": "Oryginał",
   "outLabelSubtitles": "napisy",
-  "modelSizeSharedTip": "Współdzielone z Large v2 Sync",
   "allProcessedHint": "Wszystko przetworzone",
   "errorAudioConvert": "Nie udało się przekonwertować dźwięku. Plik może być uszkodzony lub w nieobsługiwanym formacie.",
   "errorFileMissing": "Nie znaleziono pliku. Sprawdź, czy nie został przeniesiony lub usunięty.",

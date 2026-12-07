@@ -288,7 +288,6 @@
     "whisper-large-v2-sync": "Whisper · Large v2 同步",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 同步 轻量"
   },
-  "modelSizeShared": "共享",
   "trClaude": "Claude（需API密钥）",
   "translationClaudeHtml": "<strong>Claude:</strong> 需用户API密钥<br>擅长<strong>上下文</strong>理解",
   "labelClaudeKey": "Claude API 密钥（可选）",
@@ -454,17 +453,16 @@
   "meterRough": "模型之间的大致比较",
   "dialFaster": "更快",
   "dialMoreAccurate": "更准确",
-  "familySpeechName": "语音识别 (Whisper)",
-  "modelGroupSync": "修复同步的独立引擎",
+  "familySpeechName": "标准转写 · Whisper",
   "modelsGuideTranslation": "模型越大、越往右，翻译越准确",
-  "modelsGuideSpeech": "越往右越准确，但越慢",
+  "modelsGuideSpeech": "通常用标准转写，字幕时间不同步的视频才用同步修正",
   "familyDesc": {
     "light": "最快最轻，任何电脑都能流畅运行的默认模型",
     "balanced": "翻译比1.8B更自然，但更慢",
     "high": "最准确，适合内存充足的电脑",
     "speech": "把语音转成文字的模型"
   },
-  "wizChooseSpeechSub": "越往右越准确，但越慢",
+  "wizChooseSpeechSub": "通常用标准转写，字幕时间不同步的视频才用同步修正",
   "wizChooseTrSub": "模型越大、越往右，翻译越准确",
   "fitOnPc": {
     "good": "这台电脑流畅",
@@ -472,6 +470,10 @@
     "tight": "这台电脑吃力",
     "short": "这台电脑难以运行"
   },
+  "familySyncName": "同步修正 · Faster-Whisper",
+  "familySyncNote": "仅在字幕时间与视频不同步时使用",
+  "syncStopLite": "轻量",
+  "syncStopFull": "精确",
   "resGpu": "显卡",
   "resRam": "内存",
   "resDisk": "磁盘",
@@ -504,7 +506,6 @@
   "langHelpShort": "视频里听到的语言，与界面语言无关。",
   "outLabelOriginal": "原文",
   "outLabelSubtitles": "字幕",
-  "modelSizeSharedTip": "与 Large v2 同步共享",
   "allProcessedHint": "全部处理完毕",
   "errorAudioConvert": "无法转换音频。文件可能已损坏，或格式不受支持。",
   "errorFileMissing": "找不到文件。请检查它是否被移动或删除。",

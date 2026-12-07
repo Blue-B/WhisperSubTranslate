@@ -288,7 +288,6 @@
     "whisper-large-v2-sync": "Whisper · Large v2 同期",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 同期 ライト"
   },
-  "modelSizeShared": "共有",
   "trClaude": "Claude（APIキー必要）",
   "translationClaudeHtml": "<strong>Claude:</strong> ユーザーAPIキー必要<br><strong>文脈</strong>理解が得意",
   "labelClaudeKey": "Claude API キー（任意）",
@@ -454,17 +453,16 @@
   "meterRough": "モデル同士のおおまかな比較です",
   "dialFaster": "速く",
   "dialMoreAccurate": "正確に",
-  "familySpeechName": "音声認識 (Whisper)",
-  "modelGroupSync": "同期補正用の別エンジン",
+  "familySpeechName": "標準の書き起こし · Whisper",
   "modelsGuideTranslation": "大きいモデルほど、右に行くほど翻訳が正確です",
-  "modelsGuideSpeech": "右に行くほど正確ですが遅くなります",
+  "modelsGuideSpeech": "普段は標準、字幕の時間がずれる動画だけ同期補正",
   "familyDesc": {
     "light": "最も速く軽い、どのPCでも動く標準モデル",
     "balanced": "1.8Bより翻訳が自然ですが遅め",
     "high": "最も正確、メモリに余裕のあるPC向け",
     "speech": "話し声を文字に書き起こすモデル"
   },
-  "wizChooseSpeechSub": "右に行くほど正確ですが遅くなります",
+  "wizChooseSpeechSub": "普段は標準、字幕の時間がずれる動画だけ同期補正",
   "wizChooseTrSub": "大きいモデルほど、右に行くほど翻訳が正確です",
   "fitOnPc": {
     "good": "このPCで快適",
@@ -472,6 +470,10 @@
     "tight": "このPCには重い",
     "short": "このPCでは困難"
   },
+  "familySyncName": "同期補正 · Faster-Whisper",
+  "familySyncNote": "字幕の時間が映像とずれるときだけ使います",
+  "syncStopLite": "ライト",
+  "syncStopFull": "精密",
   "resGpu": "グラフィックカード",
   "resRam": "RAM",
   "resDisk": "ディスク",
@@ -504,7 +506,6 @@
   "langHelpShort": "映像から聞こえる言語です。画面の言語とは別です。",
   "outLabelOriginal": "原文",
   "outLabelSubtitles": "字幕",
-  "modelSizeSharedTip": "Large v2 同期と共有",
   "allProcessedHint": "すべて処理しました",
   "errorAudioConvert": "音声を変換できませんでした。ファイルが壊れているか、対応していない形式の可能性があります。",
   "errorFileMissing": "ファイルが見つかりません。移動または削除していないか確認してください。",

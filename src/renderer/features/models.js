@@ -345,7 +345,6 @@ const MODEL_CATALOG = [
     syncEngine: true,
     name: 'Whisper · Large v2 Sync Lite',
     desc: 'Same file as precise, int8, lower VRAM.',
-    sizeKey: 'shared',
     size: '~4.4 GB',
     vram: '~3 GB',
     speedKey: 'slow',
@@ -598,7 +597,7 @@ async function modelFit(m, hw) {
     vramGB: hw.vramGB,
     // The model plus about 1 GB of working memory: what fits goes into the usable graphics memory, the rest runs
     // from RAM (a speech model on a graphics card keeps only about 1 GB in RAM).
-    vramUseGB: Math.min(usable, sizeGB + 1),
+    vramUseGB: Math.min(usable, m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1),
     ramUseGB: Math.max(1, sizeGB + 1 - usable),
   };
   return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
@@ -683,7 +682,7 @@ function _modelActionsHtml(D, m, installed) {
     return `<span class="model-dl-text"></span>
       <button type="button" class="model-quiet" data-model-action="cancel-download" data-model-id="${m.id}">${_esc(D.btnCancel || 'Cancel')}</button>`;
   }
-  const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
+  const size = m.size.replace('~', '');
   return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(D.modelGetBtn || 'Get')} · ${_esc(size)}</span></button>`;
 }
 
@@ -691,30 +690,6 @@ function _modelProgressLine(m) {
   return _downloadingModels.has(m.id)
     ? '<div class="model-row-progress"><i class="model-row-progress-fill"></i></div>'
     : '';
-}
-
-function _modelRowHtml(D, m, installed, fit, maxGb, inUse = false) {
-  const gb = _modelSizeGb(m);
-  const width = Math.max(4, Math.round(Math.sqrt(gb / maxGb) * 100));
-  const sizeText = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
-  const sizeTip = m.sizeKey === 'shared' ? ` title="${_esc(D.modelSizeSharedTip || '')}"` : '';
-  const recommended =
-    m.id === 'whisper-large-v3-turbo' || m.id === 'hy-mt-mt3-1.8b'
-      ? `<span class="model-rec">${_esc(D.chipRecommended || 'Recommended')}</span>`
-      : '';
-  return `<div class="model-row" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
-      <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(_modelDisplayName(D, m))}${recommended}${inUse ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
-        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
-      </div>
-      <div class="model-row-size" data-meta="size"${sizeTip}>
-        <span class="size-bar"><i style="width:${width}%"></i></span>
-        <span class="size-text">${_esc(sizeText)}</span>
-      </div>
-      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc(fitWhy(D, fit))}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
-      <div class="model-row-actions">${_modelActionsHtml(D, m, installed)}</div>
-      ${_modelProgressLine(m)}
-    </div>`;
 }
 
 // Translation scores from Tencent's Hy-MT3 report (arXiv 2611.27673v2, Table 8): the mean of its seven columns for the
@@ -747,10 +722,13 @@ const SPEECH_DIAL = {
   'whisper-medium': { stop: 'Medium', accuracy: 7, speed: 4 },
   'whisper-large-v3-turbo': { stop: 'Turbo', accuracy: 8.5, speed: 8 },
   'whisper-large-v3': { stop: 'Large v3', accuracy: 9, speed: 2 },
+  // The Sync engine (Faster-Whisper large-v2) is its own card: the light int8 file, then the precise one.
+  'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 8, speed: 5, family: 'sync' },
+  'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 8.5, speed: 3.5, family: 'sync' },
 };
 
-// The dial cards of one tab: translation per size (light, balanced, high), speech as one card; models that are not on
-// a dial (the Sync engine) come back in 'extra' and are listed as rows.
+// The dial cards of one tab: translation per size (light, balanced, high); speech as the standard Whisper card and
+// the Sync engine card.
 function modelFamilies(category) {
   const models = MODEL_CATALOG.filter((m) =>
     category === 'asr' ? m.category === 'asr' : m.category === 'translation'
@@ -759,11 +737,18 @@ function modelFamilies(category) {
     const families = MODEL_GROUP_ORDER.mt
       .map((group) => ({ group, rows: models.filter((m) => MODEL_GROUPS[m.id] === group) }))
       .filter((f) => f.rows.length);
-    return { families, extra: [] };
+    return families;
   }
   const order = Object.keys(SPEECH_DIAL);
-  const rows = models.filter((m) => SPEECH_DIAL[m.id]).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return { families: [{ group: 'speech', rows }], extra: models.filter((m) => !SPEECH_DIAL[m.id]) };
+  const family = (name) =>
+    models
+      .filter((m) => SPEECH_DIAL[m.id] && (SPEECH_DIAL[m.id].family || 'speech') === name)
+      .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const families = [
+    { group: 'speech', rows: family('speech') },
+    { group: 'sync', rows: family('sync') },
+  ].filter((f) => f.rows.length);
+  return families;
 }
 
 // One short line over the dial cards: how the dial reads.
@@ -864,8 +849,16 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const m = rows[index];
   const fit = fits.get(m.id) || { tone: 'good', key: '' };
   const why = fitWhy(D, fit);
-  const title = speech ? D.familySpeechName : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
-  const stopLabel = (v) => (speech ? SPEECH_DIAL[v.id].stop : _quantLabel(v));
+  const title = speech
+    ? group === 'sync'
+      ? D.familySyncName
+      : D.familySpeechName
+    : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
+  const note = speech && group === 'sync' ? D.familySyncNote : '';
+  const level = (v) => SPEECH_DIAL[v.id] || {};
+  const stopLabel = (v) => (speech ? (level(v).stopKey ? D[level(v).stopKey] : level(v).stop) : _quantLabel(v));
+  // Only a level that strains this PC says so; a model that runs well shows no verdict at all, its bars say enough.
+  const verdict = fit.tone === 'good' ? '' : (D.fitOnPc && D.fitOnPc[fit.why?.verdict]) || D[fit.key] || '';
   // Under each level: its name, size and whether it fits this PC (check or alert glyph), so the dial alone shows
   // which levels this PC can run. In the chooser the selected card is outlined instead of a "chosen" word.
   const stops = rows
@@ -892,8 +885,9 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
         <h3 class="model-row-name">${_esc(title)}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
+        ${note ? `<p class="model-row-note">${_esc(note)}</p>` : ''}
       </div>
-      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}"><span class="fit-dot"></span><span>${_esc((D.fitOnPc && D.fitOnPc[fit.why?.verdict]) || D[fit.key] || '')}</span></div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
       ${actions}
       <div class="quant-dial">
         <span class="quant-end">${_esc(ends[0])}</span>
@@ -913,7 +907,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
 
 function _modelFeatureHtml(D, m, installed) {
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
-  const size = m.sizeKey === 'shared' ? D.modelSizeShared || 'Shared' : m.size.replace('~', '');
+  const size = m.size.replace('~', '');
   const status = installed ? D.modelInUse : D.modelInUseNotYet;
   // The storage row above the lists has the one Open folder of the page.
   const action = installed ? '' : `<div class="model-row-actions">${_modelActionsHtml(D, m, false)}</div>`;
@@ -1080,8 +1074,6 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   if (!grid) return;
   const tab = _modelsTab;
   const models = MODEL_CATALOG;
-  const inTab = models.filter((m) => (tab === 'asr' ? m.category === 'asr' : m.category === 'translation'));
-  const maxGb = Math.max(...inTab.map(_modelSizeGb));
   const inUse = _modelInUse(tab, models);
   const strip = document.getElementById('modelsResources');
   if (strip && hw) {
@@ -1092,7 +1084,7 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   let html = '';
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
-  const { families, extra } = modelFamilies(tab);
+  const families = modelFamilies(tab);
   html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {
     const heading = MODEL_GROUP_KEYS[group]
@@ -1103,11 +1095,6 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse)}</div>
     </section>`;
   }
-  if (extra.length)
-    html += `<section class="model-group">
-      <h2 class="model-group-title">${_esc(D.modelGroupSync)}</h2>
-      <div class="model-list">${extra.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')}</div>
-    </section>`;
 
   // Hy-MT2 files left by an earlier version: a quiet row at the end of the translation tab, never deleted automatically.
   if (tab === 'mt' && hyMt2Sizes.length) {

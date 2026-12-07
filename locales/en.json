@@ -288,7 +288,6 @@
     "whisper-large-v2-sync": "Whisper · Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper · Large v2 Sync Lite"
   },
-  "modelSizeShared": "Shared",
   "trClaude": "Claude (Requires API key)",
   "translationClaudeHtml": "<strong>Claude:</strong> User API key required<br>Strong at <strong>context</strong> understanding",
   "labelClaudeKey": "Claude API Key (optional)",
@@ -454,17 +453,16 @@
   "meterRough": "A rough comparison between the models",
   "dialFaster": "Faster",
   "dialMoreAccurate": "More accurate",
-  "familySpeechName": "Speech recognition (Whisper)",
-  "modelGroupSync": "Separate engine for fixing sync",
+  "familySpeechName": "Standard · Whisper",
   "modelsGuideTranslation": "Larger models, and further right, translate more accurately",
-  "modelsGuideSpeech": "Further right is more accurate but slower",
+  "modelsGuideSpeech": "Use Standard; Sync fix only for videos whose timing drifts",
   "familyDesc": {
     "light": "Fastest and lightest, the default that runs well on any PC",
     "balanced": "Translates more naturally than 1.8B, but slower",
     "high": "The most accurate, for PCs with plenty of memory",
     "speech": "Turns speech into text"
   },
-  "wizChooseSpeechSub": "Further right is more accurate but slower",
+  "wizChooseSpeechSub": "Use Standard; Sync fix only for videos whose timing drifts",
   "wizChooseTrSub": "Larger models, and further right, translate more accurately",
   "fitOnPc": {
     "good": "Smooth on this PC",
@@ -472,6 +470,10 @@
     "tight": "Heavy for this PC",
     "short": "Too much for this PC"
   },
+  "familySyncName": "Sync fix · Faster-Whisper",
+  "familySyncNote": "Only for videos whose subtitle timing drifts",
+  "syncStopLite": "Lite",
+  "syncStopFull": "Precise",
   "resGpu": "Graphics card",
   "resRam": "RAM",
   "resDisk": "Disk",
@@ -504,7 +506,6 @@
   "langHelpShort": "The language heard in the video. It's not the app language.",
   "outLabelOriginal": "Original",
   "outLabelSubtitles": "subtitles",
-  "modelSizeSharedTip": "Shared with Large v2 Sync",
   "allProcessedHint": "All files processed",
   "errorAudioConvert": "The audio couldn't be converted. The file may be damaged or in an unsupported format.",
   "errorFileMissing": "The file couldn't be found. Check whether it was moved or deleted.",

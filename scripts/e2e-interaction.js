@@ -107,24 +107,24 @@ async function run() {
     !step2.total
   )
     fail(`First-run step 2 wrong: ${JSON.stringify(step2)}`);
-  // Every row opens the full list as dial cards: speech is one card over six models with the Sync engine as rows
-  // below, translation one card per size; each with a fit text, meters and what it needs.
+  // Every row opens the full list as dial cards: speech is the standard Whisper card (six levels) and the Sync engine
+  // card (two), translation one card per size; each with meters and the verdict and needs in its tooltip.
   await w.locator('#wizPicks .wiz-row[data-item="speech"]').click();
   await w.waitForSelector('#wizChoose .model-family[data-cat="asr"]', { timeout: 30000 });
   const speechList = await w.evaluate(() => ({
     stops: document.querySelectorAll('#wizChoose .quant-stop').length,
-    sync: [...document.querySelectorAll('#wizChoose .wiz-row')].map((row) => row.dataset.model),
-    fits: [...document.querySelectorAll('#wizChoose .model-row-fit, #wizChoose .wiz-row-fit')].every((el) =>
-      el.textContent.trim()
-    ),
+    cards: document.querySelectorAll('#wizChoose .model-family').length,
+    sync: !!document.querySelector('#wizChoose .quant-stop[data-family="sync"]'),
+    fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) => el.title),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     req: !!document.querySelector('#wizChoose .model-family .model-row-fit')?.title,
   }));
   if (
-    speechList.stops !== 6 ||
-    !speechList.sync.includes('whisper-large-v2-sync') ||
+    speechList.stops !== 8 ||
+    speechList.cards !== 2 ||
+    !speechList.sync ||
     !speechList.fits ||
-    speechList.meters !== 4 ||
+    speechList.meters !== 8 ||
     !speechList.req
   )
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
@@ -144,9 +144,7 @@ async function run() {
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="1"]').click();
   await w.waitForSelector('#wizChoose .model-family[data-card-id="hy-mt-mt3-7b-q6"][aria-checked="true"]');
   const dial = await w.evaluate(() => ({
-    fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) =>
-      el.textContent.trim()
-    ),
+    fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) => el.title),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     online: !!document.querySelector('#wizChoose .wiz-row[data-model="online"]'),
   }));
@@ -933,36 +931,21 @@ async function run() {
         uiLanguage.dispatchEvent(new Event('change', { bubbles: true }));
         setView('models');
         const clipped = [];
-        const uneven = [];
-        let rowsWithTwoOrMore = 0;
         for (const tab of ['asr', 'mt']) {
           _modelsTab = tab;
           await renderModels();
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           clipped.push(
-            ...[...document.querySelectorAll('.model-row-desc, .size-text, .model-row-fit span:last-child')]
+            ...[...document.querySelectorAll('.model-row-desc, .quant-meter-words, .model-row-fit span:last-child')]
               .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
               .map((el) => el.textContent)
           );
-          // List rows keep their size, fit and button columns on the same vertical lines.
-          for (const list of document.querySelectorAll('.model-list')) {
-            const rows = [...list.querySelectorAll('.model-row')];
-            if (rows.length < 2) continue; // alignment needs two rows; a translation size is one card with a dial
-            rowsWithTwoOrMore++;
-            for (const part of ['[data-meta="size"]', '[data-meta="fit"]', '.model-row-actions']) {
-              const lefts = rows.map((row) => Math.round(row.querySelector(part).getBoundingClientRect().right));
-              if (Math.max(...lefts) - Math.min(...lefts) > 1) uneven.push(`${tab} ${part}: ${lefts.join(',')}`);
-            }
-          }
         }
         _modelsTab = 'asr';
         await renderModels();
-        return { clipped, uneven, rowsWithTwoOrMore };
+        return { clipped };
       }, lang);
       if (cards.clipped.length) fail(`Model cards clip text (${lang}/${size}): ${cards.clipped.join(' | ')}`);
-      if (cards.uneven.length) fail(`Model list columns uneven (${lang}/${size}): ${cards.uneven.join(' ; ')}`);
-      if (!cards.rowsWithTwoOrMore)
-        fail(`Model cards (${lang}/${size}) have no list with two rows, alignment untested`);
       if (process.env.E2E_SCREENSHOT_DIR) {
         fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
         // Viewport shots down the scrolling models pane; a section can be taller than the window.
@@ -1250,7 +1233,7 @@ async function run() {
           rows: document.querySelectorAll('.model-row').length,
           featured: document.querySelectorAll('.model-feature').length,
           wispy: document.querySelectorAll('.model-feature .wispy').length,
-          fits: [...document.querySelectorAll('.model-row-fit')].every((el) => el.textContent.trim().length > 0),
+          fits: [...document.querySelectorAll('.model-row-fit')].every((el) => el.title.trim().length > 0),
         };
       }
       document.getElementById('translationSelect').value = 'none';
@@ -1279,8 +1262,8 @@ async function run() {
     });
     if (
       page.asr.selected !== 'true' ||
-      page.asr.groups.length !== 1 ||
-      page.asr.rows !== 3 ||
+      page.asr.groups.length !== 0 ||
+      page.asr.rows !== 2 ||
       page.asr.featured !== 1 ||
       !page.asr.wispy ||
       !page.asr.fits

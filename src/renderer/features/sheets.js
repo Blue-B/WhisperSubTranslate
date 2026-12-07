@@ -380,12 +380,10 @@ async function _wizardChooseStep(part) {
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';
   body.replaceChildren(list);
-  const { families, extra } = modelFamilies(part === 'speech' ? 'asr' : 'translation');
+  const families = modelFamilies(part === 'speech' ? 'asr' : 'translation');
   const hw = await readModelsHardware();
   const fits = new Map();
-  await Promise.all(
-    [...families.flatMap((f) => f.rows), ...extra].map(async (m) => fits.set(m.id, await modelFit(m, hw)))
-  );
+  await Promise.all(families.flatMap((f) => f.rows).map(async (m) => fits.set(m.id, await modelFit(m, hw))));
   const paint = (focusGroup = null) => {
     let html = '';
     for (const { group, rows } of families) {
@@ -399,7 +397,6 @@ async function _wizardChooseStep(part) {
       });
     }
     setSafeHtml(list, html);
-    for (const m of extra) list.appendChild(_wizardModelRow(d, m, fits.get(m.id), pending, select));
     if (part === 'translation') list.appendChild(_wizardOnlineRow(d, pending, select));
     list.querySelectorAll('.quant-range').forEach((range) => {
       range.addEventListener('input', () => move(range.dataset.family, range.value));
@@ -433,27 +430,6 @@ async function _wizardChooseStep(part) {
 }
 
 const _wizFamilyPick = new Map(); // dial positions in the first-run chooser
-
-// A model outside the dials (the Sync engine) as one selectable row with its size and fit.
-function _wizardModelRow(d, m, fit, pending, select) {
-  const row = _el('button', 'wiz-row is-choice');
-  row.type = 'button';
-  row.dataset.model = m.id;
-  row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(m.id === pending));
-  const text = _el('span', 'wiz-row-text');
-  text.append(
-    _el('span', 'wiz-row-name', _modelDisplayName(d, m)),
-    _el('span', 'wiz-row-reason', (d.modelDescriptions && d.modelDescriptions[m.id]) || m.desc)
-  );
-  const fitEl = _el('span', 'wiz-row-fit');
-  fitEl.dataset.tone = fit?.tone || 'good';
-  fitEl.title = fitWhy(d, fit);
-  fitEl.append(_el('span', 'fit-dot'), _el('span', '', d[fit?.key] || ''));
-  row.append(text, _el('span', 'wiz-row-size', m.size.replace('~', '')), fitEl);
-  row.addEventListener('click', () => select(m.id));
-  return row;
-}
 
 // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
 function _wizardOnlineRow(d, pending, select) {

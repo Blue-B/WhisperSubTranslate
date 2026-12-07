@@ -1829,6 +1829,11 @@ textarea:focus-visible {
 .model-row-info {
   min-width: 0;
 }
+.model-row-note {
+  margin-top: 2px;
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-3);
+}
 .model-row-name {
   display: flex;
   align-items: center;
@@ -3682,40 +3687,11 @@ select.form-input {
   font-size: calc(16.5px * var(--text-scale));
   font-weight: 650;
 }
-.model-rec {
-  font-size: calc(13px * var(--text-scale));
-  font-weight: 500;
-  color: var(--text-2);
-}
 .model-row-desc {
   margin-top: 2px;
   color: var(--text-2);
   font-size: calc(15px * var(--text-scale));
   line-height: 1.45;
-}
-.model-row-size {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.size-bar {
-  display: block;
-  width: 120px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--bg-sunken);
-  overflow: hidden;
-}
-.size-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--text-3);
-}
-.size-text {
-  font-size: calc(15px * var(--text-scale));
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
 }
 .model-row-fit {
   display: flex;
@@ -3840,7 +3816,7 @@ select.form-input {
 }
 .quant-meters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* quality | speed, then VRAM | RAM */
   gap: 8px 28px;
 }
 .quant-meters:empty {
@@ -3999,9 +3975,6 @@ select.form-input {
     gap: 14px;
     padding-left: 16px;
     padding-right: 16px;
-  }
-  .size-bar {
-    width: 90px;
   }
 }
 
