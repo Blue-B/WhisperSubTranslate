@@ -306,7 +306,7 @@ function _speechSummary() {
   // The friendly catalogue name ("Large v3 Turbo"), not the raw key.
   const names = (I18N[currentUiLang] || I18N.ko).modelNames || {};
   const friendly = names[`whisper-${value}`];
-  if (friendly) return friendly.replace(/^Whisper\s*·\s*/, '');
+  if (friendly) return friendly.replace(/^Whisper\s*(·\s*)?/, '');
   return value || '-';
 }
 
@@ -332,7 +332,7 @@ function _translationSummary() {
   const method = document.getElementById('translationSelect')?.value || 'none';
   if (method === 'none') return d.inspOff || 'Off';
   if (method === 'local') {
-    return _selectedText('localModelSelect').replace(/\s*[·(].*$/, '') || 'Hy-MT3';
+    return _selectedText('localModelSelect').replace(/\s*[·,、，(（].*$/, '') || 'Hy-MT3';
   }
   // Short label (the name before the parenthesis); the full text is the tooltip.
   return _selectedText('translationSelect').replace(/\s*[(（].*$/, '');
@@ -524,7 +524,7 @@ function _outputLabel(file, filePath) {
   if (hit) return `${names[hit[0]] || hit[0]} ${d.outLabelSubtitles || ''}`.trim();
   const suffix = /\.([a-z]{2})\.srt$/i.exec(filePath);
   const lang = suffix && names[suffix[1].toLowerCase()];
-  return lang ? `${d.outLabelOriginal} · ${lang}` : d.outLabelOriginal || '';
+  return lang ? `${d.outLabelOriginal} (${lang})` : d.outLabelOriginal || '';
 }
 
 function renderRunOutputs(file) {
@@ -942,21 +942,21 @@ function _gpuSidebarState(status) {
       case 'activating':
         return {
           ...base,
-          label: `${d.gpuSbLabel} · ${d.gpuSbPreparing}`,
+          label: `${d.gpuSbLabel}, ${d.gpuSbPreparing}`,
           progress: 'indeterminate',
           note: d.gpuSbUntilReady,
         };
       case 'verifying':
         return {
           ...base,
-          label: `${d.gpuSbLabel} · ${d.gpuSbVerifying}`,
+          label: `${d.gpuSbLabel}, ${d.gpuSbVerifying}`,
           progress: 'indeterminate',
           note: d.gpuSbUntilReady,
         };
       case 'waiting':
-        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel} · ${d.gpuSbWaiting}`, note: d.gpuSbWaitingNote };
+        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel}, ${d.gpuSbWaiting}`, note: d.gpuSbWaitingNote };
       case 'paused':
-        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel} · ${d.gpuSbPaused}`, note: d.gpuSbPausedNote };
+        return { ...base, icon: 'i-clock', label: `${d.gpuSbLabel}, ${d.gpuSbPaused}`, note: d.gpuSbPausedNote };
       case 'disk-space':
         return {
           ...base,
@@ -1040,7 +1040,7 @@ function renderDownloadStatus() {
     label.className = 'sb-status-label';
     const name = (d.modelNames && d.modelNames[entry.id]) || entry.name;
     const stage = progress.stage && d.downloadStage?.[progress.stage];
-    label.textContent = `${name} · ${stage || `${Math.round(progress.percent)}%`}`;
+    label.textContent = `${name} ${stage || `${Math.round(progress.percent)}%`}`;
     head.append(label);
     const bar = document.createElement('div');
     bar.className = 'thin-progress';

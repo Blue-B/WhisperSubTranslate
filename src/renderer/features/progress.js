@@ -114,7 +114,7 @@ function updateProgress(progress, text) {
   }
 
   if (text && text.trim()) {
-    progressText.textContent = `${pctStr} · ${text}`;
+    progressText.textContent = `${pctStr}  ${text}`;
   } else {
     progressText.textContent = pctStr;
   }

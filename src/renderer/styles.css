@@ -1829,6 +1829,67 @@ textarea:focus-visible {
 .model-row-info {
   min-width: 0;
 }
+.model-row-engine {
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 500;
+  color: var(--text-3);
+}
+/* Where the model runs: one bar the size of the model, the graphics-card part and the part pushed into RAM. */
+.place {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  font-size: calc(13.5px * var(--text-scale));
+}
+.place .quant-meter-label {
+  line-height: 10px;
+}
+.place-body {
+  display: grid;
+  gap: 6px;
+}
+.place-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+.place-bar i,
+.place-key i {
+  border-radius: 3px;
+}
+.place-bar .place-gpu,
+.place-key .place-gpu {
+  background: var(--text-2);
+}
+.place-bar .place-ram,
+.place-key .place-ram {
+  background: var(--accent);
+}
+.place-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--text-2);
+}
+.place-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.place-key i {
+  width: 10px;
+  height: 10px;
+}
+.place-key.is-ram {
+  color: var(--accent-text);
+}
+.place-note {
+  color: var(--text-3);
+}
 .model-row-note {
   margin-top: 2px;
   font-size: calc(13.5px * var(--text-scale));
@@ -4396,12 +4457,29 @@ button.wiz-row:hover {
 .wiz-choose .wiz-row {
   grid-template-columns: minmax(0, 1fr) 96px 200px;
 }
-.wiz-choose .wiz-row[data-model='online'] .wiz-row-text {
-  grid-column: 1 / -1;
+/* The online-translator choice: a card as tall as the model cards, with a cloud mark, so it reads as an equal
+   alternative and its selected outline is as visible. */
+.wiz-choose .wiz-row[data-model='online'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
 }
-.wiz-choose .wiz-row[data-model='online'] .wiz-row-size,
-.wiz-choose .wiz-row[data-model='online'] .wiz-row-fit {
-  display: none;
+.wiz-online-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-sunken);
+  color: var(--text-2);
+}
+.wiz-online-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+.wiz-choose .wiz-row[data-model='online'][aria-checked='true'] .wiz-online-icon {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-text);
 }
 .wiz-choose .wiz-row[aria-checked='true'] {
   border-radius: 10px;

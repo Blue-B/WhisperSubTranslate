@@ -383,7 +383,7 @@ function renderUpdateBanner() {
   const version = info.latestVersion;
   const texts = {
     downloading: () => t.updateDownloading(version, info.percent || 0),
-    extracting: () => `${t.updateMessage(version)} · ${t.downloadStage.extracting}`,
+    extracting: () => `${t.updateMessage(version)} (${t.downloadStage.extracting})`,
     paused: () => t.updatePaused(version),
     ready: () => (info.busy ? t.updateBusy : t.updateReady(version)),
     'disk-space': () => t.updateNoSpace(version, info.needGB),

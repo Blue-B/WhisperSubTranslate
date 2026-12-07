@@ -117,6 +117,7 @@ async function run() {
     sync: !!document.querySelector('#wizChoose .quant-stop[data-family="sync"]'),
     fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) => el.title),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
+    places: document.querySelectorAll('#wizChoose .place .place-bar i').length,
     req: !!document.querySelector('#wizChoose .model-family .model-row-fit')?.title,
   }));
   if (
@@ -124,7 +125,8 @@ async function run() {
     speechList.cards !== 2 ||
     !speechList.sync ||
     !speechList.fits ||
-    speechList.meters !== 8 ||
+    speechList.meters !== 4 ||
+    speechList.places < 2 ||
     !speechList.req
   )
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
@@ -146,9 +148,10 @@ async function run() {
   const dial = await w.evaluate(() => ({
     fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) => el.title),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
+    places: document.querySelectorAll('#wizChoose .place').length,
     online: !!document.querySelector('#wizChoose .wiz-row[data-model="online"]'),
   }));
-  if (!dial.fits || dial.meters !== 12 || !dial.online)
+  if (!dial.fits || dial.meters !== 6 || dial.places !== 3 || !dial.online)
     fail(`Translation chooser cards incomplete: ${JSON.stringify(dial)}`);
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="0"]').click();
   await w.locator('#wizNext').click();

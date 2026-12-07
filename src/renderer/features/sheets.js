@@ -438,9 +438,11 @@ function _wizardOnlineRow(d, pending, select) {
   row.dataset.model = WIZ_ONLINE;
   row.setAttribute('role', 'radio');
   row.setAttribute('aria-checked', String(pending === WIZ_ONLINE));
+  const icon = _el('span', 'wiz-online-icon');
+  setSafeHtml(icon, iconSvg('cloud'));
   const text = _el('span', 'wiz-row-text');
   text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
-  row.append(text, _el('span', 'wiz-row-size'), _el('span', 'wiz-row-fit'));
+  row.append(icon, text);
   row.addEventListener('click', () => select(WIZ_ONLINE));
   return row;
 }

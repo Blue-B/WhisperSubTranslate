@@ -683,7 +683,7 @@ function updateQueueDisplayImmediate() {
           <div class="file-name"><span class="name-text queue-copy-name" data-copy="${escAttr(fullFileName)}" title="${escAttr(fullFileName)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(nameWithoutExt)}</span>${extBadge}</div>
           <div class="file-path queue-copy-path" data-copy="${escAttr(file.path)}" title="${escAttr(file.path)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(file.path)}</div>
         </div>
-        <span class="file-status file-chip">${statusText}${file.progress && !file.dlText ? ` · ${file.progress}%` : ''}</span>
+        <span class="file-status file-chip">${statusText}${file.progress && !file.dlText ? ` ${file.progress}%` : ''}</span>
         <div class="file-actions">${actionButtons}</div>
         ${
           file.status === 'processing' || file.status === 'translating'

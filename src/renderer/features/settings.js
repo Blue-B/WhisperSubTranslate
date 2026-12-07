@@ -194,7 +194,7 @@ function rebuildTranslationSelectOptions(lang) {
     const o = sel.querySelector(`option[value="${v}"]`);
     if (!o) return;
     const model = cachedApiConfig[TR_METHOD_MODEL_FIELDS[v]];
-    o.textContent = model ? `${map[v]} · ${model}` : map[v];
+    o.textContent = model ? `${map[v]}, ${model}` : map[v];
   });
   sel.value = original;
   const translationStatus = document.getElementById('translationStatus');
@@ -1656,11 +1656,11 @@ function renderEngineCard() {
     art.appendChild(wispyElement('idle', 'wispy-xs'));
   }
   const localName = (document.getElementById('localModelSelect')?.selectedOptions[0]?.textContent || 'Hy-MT3').replace(
-    /\s*[·(].*$/,
+    /\s*[·,、，(（].*$/,
     ''
   );
   document.getElementById('engineCardTitle').textContent = online
-    ? `${provider}${model ? ` · ${model}` : ''}`
+    ? `${provider}${model ? `, ${model}` : ''}`
     : localName;
   document.getElementById('engineCardLine').textContent = !online
     ? d.engineCardLocal
@@ -1725,5 +1725,5 @@ async function updateAppDataInfo() {
   if (info.portable && d.appDataPortable) lines.push(d.appDataPortable);
   if (info.modelsDir && d.appDataModelsElsewhere)
     lines.push(d.appDataModelsElsewhere.replace('{path}', info.modelsDir));
-  metaEl.textContent = lines.join(' · ');
+  metaEl.textContent = lines.join(', ');
 }

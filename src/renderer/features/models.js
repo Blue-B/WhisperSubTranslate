@@ -31,7 +31,7 @@ async function rebuildLocalModelSelect() {
   Array.from(sel.options).forEach((opt) => {
     const meta = (_localModelList || []).find((m) => m.id === opt.value);
     if (!meta) return;
-    const installed = meta.installed ? ` · ${d.modelInstalled || 'Installed'}` : '';
+    const installed = meta.installed ? `, ${d.modelInstalled || 'Installed'}` : '';
     const sizeGb = (meta.sizeBytes / 1024 / 1024 / 1024).toFixed(1);
     opt.textContent = (labels[opt.value] || meta.displayName) + ` (${sizeGb} GB${installed})`;
   });
@@ -57,7 +57,7 @@ function renderLocalModelRequirements(modelId) {
     pl: { fast: 'Szybko', slow: 'Wolno (wysoka jakość)', normal: 'Normalnie' },
   };
   const speed = (speedMap[currentUiLang] || speedMap.en)[speedKey];
-  setSafeHtml(el, `<span>${label}: VRAM ${r.vram} / RAM ${r.ram} · ${speed}</span>`);
+  setSafeHtml(el, `<span>${label}: VRAM ${r.vram} / RAM ${r.ram}, ${speed}</span>`);
 }
 
 // The localized warning shown before a download when this PC is short for the model, '' otherwise. Same verdict as
@@ -166,7 +166,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-1.8b',
     hyId: 'mt3-1.8b',
     whisperKey: null,
-    name: 'Hy-MT3 · 1.8B Q4',
+    name: 'Hy-MT3 1.8B Q4',
     desc: 'Default local translator.',
     size: '1.35 GB',
     vram: '2 GB',
@@ -178,7 +178,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-1.8b-q8',
     hyId: 'mt3-1.8b-q8',
     whisperKey: null,
-    name: 'Hy-MT3 · 1.8B Q8',
+    name: 'Hy-MT3 1.8B Q8',
     desc: '1.8B at higher precision, for 4 GB+ GPUs.',
     size: '1.91 GB',
     vram: '4 GB',
@@ -190,7 +190,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-7b-q4',
     hyId: 'mt3-7b-q4',
     whisperKey: null,
-    name: 'Hy-MT3 · 7B Q4',
+    name: 'Hy-MT3 7B Q4',
     desc: '7B for 6 GB GPUs.',
     size: '4.62 GB',
     vram: '6 GB',
@@ -202,7 +202,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-7b-q6',
     hyId: 'mt3-7b-q6',
     whisperKey: null,
-    name: 'Hy-MT3 · 7B Q6',
+    name: 'Hy-MT3 7B Q6',
     desc: '7B for 8 GB+ GPUs.',
     size: '6.16 GB',
     vram: '8 GB',
@@ -214,7 +214,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-7b-q8',
     hyId: 'mt3-7b-q8',
     whisperKey: null,
-    name: 'Hy-MT3 · 7B Q8',
+    name: 'Hy-MT3 7B Q8',
     desc: 'High-precision 7B for 12 GB+ GPUs.',
     size: '8.73 GB',
     vram: '12 GB',
@@ -226,7 +226,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-30b-iq2',
     hyId: 'mt3-30b-iq2',
     whisperKey: null,
-    name: 'Hy-MT3 · 30B-A3B IQ2',
+    name: 'Hy-MT3 30B-A3B IQ2',
     desc: 'Largest model, strongly compressed, for 16 GB+ GPUs.',
     size: '13.1 GB',
     vram: '16 GB',
@@ -238,7 +238,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-30b-q4',
     hyId: 'mt3-30b-q4',
     whisperKey: null,
-    name: 'Hy-MT3 · 30B-A3B Q4',
+    name: 'Hy-MT3 30B-A3B Q4',
     desc: 'Largest model at Q4, for 24 GB+ GPUs or 32 GB+ Macs.',
     size: '19.5 GB',
     vram: '24 GB',
@@ -250,7 +250,7 @@ const MODEL_CATALOG = [
     id: 'hy-mt-mt3-30b-q8',
     hyId: 'mt3-30b-q8',
     whisperKey: null,
-    name: 'Hy-MT3 · 30B-A3B Q8',
+    name: 'Hy-MT3 30B-A3B Q8',
     desc: 'Largest model at Q8, for 36 GB+ GPUs or 48 GB+ Macs.',
     size: '32.8 GB',
     vram: '36 GB',
@@ -261,7 +261,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-tiny',
     whisperKey: 'tiny',
-    name: 'Whisper · Tiny',
+    name: 'Whisper Tiny',
     desc: 'Smallest and fastest.',
     size: '~75 MB',
     vram: '~1 GB',
@@ -272,7 +272,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-base',
     whisperKey: 'base',
-    name: 'Whisper · Base',
+    name: 'Whisper Base',
     desc: 'More accurate than Tiny.',
     size: '~142 MB',
     vram: '~1 GB',
@@ -283,7 +283,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-small',
     whisperKey: 'small',
-    name: 'Whisper · Small',
+    name: 'Whisper Small',
     desc: 'Fast subtitle extraction.',
     size: '~466 MB',
     vram: '~1 GB',
@@ -294,7 +294,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-medium',
     whisperKey: 'medium',
-    name: 'Whisper · Medium',
+    name: 'Whisper Medium',
     desc: 'Balanced accuracy and speed.',
     size: '~1.5 GB',
     vram: '~2 GB',
@@ -305,7 +305,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-large-v3-turbo',
     whisperKey: 'large-v3-turbo', // gitleaks:allow - public model identifier
-    name: 'Whisper · Large v3 Turbo',
+    name: 'Whisper Large v3 Turbo',
     desc: 'Large accuracy with 8x speed.',
     size: '~1.6 GB',
     vram: '~2 GB',
@@ -316,7 +316,7 @@ const MODEL_CATALOG = [
   {
     id: 'whisper-large-v3',
     whisperKey: 'large-v3',
-    name: 'Whisper · Large v3',
+    name: 'Whisper Large v3',
     desc: 'Slower than large-v3-turbo but more accurate.',
     size: '~3.1 GB',
     vram: '~4 GB',
@@ -329,7 +329,7 @@ const MODEL_CATALOG = [
     id: 'whisper-large-v2-sync',
     whisperKey: null,
     syncEngine: true,
-    name: 'Whisper · Large v2 Sync',
+    name: 'Whisper Large v2 Sync',
     desc: 'Best subtitle sync. GPU auto, separate engine.',
     size: '~4.4 GB',
     vram: '~4.5 GB',
@@ -343,7 +343,7 @@ const MODEL_CATALOG = [
     id: 'whisper-large-v2-sync-lite',
     whisperKey: null,
     syncEngine: true,
-    name: 'Whisper · Large v2 Sync Lite',
+    name: 'Whisper Large v2 Sync Lite',
     desc: 'Same file as precise, int8, lower VRAM.',
     size: '~4.4 GB',
     vram: '~3 GB',
@@ -418,7 +418,7 @@ function _updateModelCardProgress(cardId, percent, stage, redraw = false) {
       const minutes = done >= 3 ? Math.ceil((((Date.now() - start.t0) / 1000 / done) * (100 - percent)) / 60) : null;
       text.textContent =
         (stage && D.downloadStage && D.downloadStage[stage]) ||
-        (minutes != null && typeof D.modelEta === 'function' ? `${percent}% · ${D.modelEta(minutes)}` : `${percent}%`);
+        (minutes != null && typeof D.modelEta === 'function' ? `${percent}%, ${D.modelEta(minutes)}` : `${percent}%`);
     }
   }
   if (percent >= 100 && !redraw) {
@@ -599,6 +599,8 @@ async function modelFit(m, hw) {
     // from RAM (a speech model on a graphics card keeps only about 1 GB in RAM).
     vramUseGB: Math.min(usable, m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1),
     ramUseGB: Math.max(1, sizeGB + 1 - usable),
+    // What does not fit in the usable graphics memory (all of it without a graphics card).
+    spillGB: Math.max(0, (m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1) - usable),
   };
   return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
 }
@@ -670,7 +672,7 @@ function renderResourceStrip(el, hw, need, disk = null) {
 }
 
 function _modelDisplayName(D, m) {
-  return String((D.modelNames && D.modelNames[m.id]) || m.name).replace(/^Whisper · /, '');
+  return String((D.modelNames && D.modelNames[m.id]) || m.name).replace(/^Whisper\s*(·\s*)?/, '');
 }
 
 function _modelActionsHtml(D, m, installed) {
@@ -683,7 +685,7 @@ function _modelActionsHtml(D, m, installed) {
       <button type="button" class="model-quiet" data-model-action="cancel-download" data-model-id="${m.id}">${_esc(D.btnCancel || 'Cancel')}</button>`;
   }
   const size = m.size.replace('~', '');
-  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(D.modelGetBtn || 'Get')} · ${_esc(size)}</span></button>`;
+  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(D.modelGetBtn || 'Get')} ${_esc(size)}</span></button>`;
 }
 
 function _modelProgressLine(m) {
@@ -723,8 +725,8 @@ const SPEECH_DIAL = {
   'whisper-large-v3-turbo': { stop: 'Turbo', accuracy: 8.5, speed: 8 },
   'whisper-large-v3': { stop: 'Large v3', accuracy: 9, speed: 2 },
   // The Sync engine (Faster-Whisper large-v2) is its own card: the light int8 file, then the precise one.
-  'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 8, speed: 5, family: 'sync' },
-  'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 8.5, speed: 3.5, family: 'sync' },
+  'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 6.5, speed: 5, family: 'sync' },
+  'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 7.5, speed: 3.5, family: 'sync' },
 };
 
 // The dial cards of one tab: translation per size (light, balanced, high); speech as the standard Whisper card and
@@ -761,31 +763,30 @@ function _meterHtml(label, share, words, title = '', over = false) {
   return `<div class="quant-meter"${over ? ' data-over' : ''}${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
 }
 
-// What the level shown will take on this PC, as two bars: VRAM (filled and coloured when the model does not fit in
-// it) and RAM. The sentence behind the verdict is in the tooltip.
-function _usageMeters(D, fit) {
+// Where the level shown runs on this PC, as one bar the size of the model: the part that fits in the graphics card
+// (fast) and the part that spills into RAM (slow, coloured). Windows keeps about 1 GB of the card for the screen, so
+// that 1 GB is drawn as a hatched end of the card's part when it is what pushes the model out.
+function _placementHtml(D, fit) {
   const w = fit?.why;
-  if (!w || !(w.ramGB > 0)) return '';
+  if (!w) return '';
   const r = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
-  const tip = fitWhy(D, fit);
-  const vram =
-    w.vramGB > 0
-      ? _meterHtml(
-          'VRAM',
-          w.vramUseGB / w.vramGB,
-          D.resOf(r(w.vramUseGB), r(w.vramGB)),
-          tip,
-          w.verdict !== 'good' // slow, heavy or short: the graphics memory is what runs out first
-        )
-      : _meterHtml('VRAM', 0, D.resNoGpu, tip);
-  const ram = _meterHtml(
-    'RAM',
-    w.ramUseGB / w.ramGB,
-    D.resOf(r(w.ramUseGB), r(w.ramGB)),
-    tip,
-    w.verdict === 'tight' || w.verdict === 'short'
-  );
-  return vram + ram;
+  const total = w.vramUseGB + w.spillGB;
+  const share = (gb) => `${((gb / total) * 100).toFixed(1)}%`;
+  const parts = [];
+  if (w.vramUseGB > 0) parts.push(`<i class="place-gpu" style="width:${share(w.vramUseGB)}"></i>`);
+  if (w.spillGB > 0) parts.push(`<i class="place-ram" style="width:${share(w.spillGB)}"></i>`);
+  const keys = [];
+  if (w.vramUseGB > 0)
+    keys.push(`<span class="place-key"><i class="place-gpu"></i>${_esc(D.placeGpu(r(w.vramUseGB)))}</span>`);
+  if (w.spillGB > 0)
+    keys.push(
+      `<span class="place-key is-ram"><i class="place-ram"></i>${_esc(w.vramUseGB > 0 ? D.placeRamSlow(r(w.spillGB)) : D.placeCpu(r(w.spillGB)))}</span>`
+    );
+  const reserve =
+    w.vramGB > 0 && w.spillGB > 0
+      ? `<span class="place-note">${_esc(D.placeReserve(r(w.vramGB), r(w.usable)))}</span>`
+      : '';
+  return `<div class="place" title="${_esc(fitWhy(D, fit))}"><span class="quant-meter-label">${_esc(D.placeLabel)}</span><div class="place-body"><span class="place-bar">${parts.join('')}</span><span class="place-keys">${keys.join('')}${reserve}</span></div></div>`;
 }
 
 const SPEED_SHARE = { extreme: 1, fast: 0.9, medium: 0.5, slow: 0.25 };
@@ -800,7 +801,7 @@ function _translationMeters(D, m) {
   const tip = (q.estimate ? D.quantScoreEstimate : D.quantScoreMeasured)(q.full.toFixed(1), Math.round(pct * 10) / 10);
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || '';
   return (
-    _meterHtml(D.meterQuality, (q.score - 60) / 30, words, `${q.score.toFixed(1)} · ${tip}`) +
+    _meterHtml(D.meterQuality, (q.score - 60) / 30, words, `${q.score.toFixed(1)}, ${tip}`) +
     _meterHtml(D.meterSpeed, SPEED_SHARE[m.speedKey] || 0.5, speed)
   );
 }
@@ -854,6 +855,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
       ? D.familySyncName
       : D.familySpeechName
     : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
+  const engine = speech ? (group === 'sync' ? 'Faster-Whisper' : 'Whisper') : '';
   const note = speech && group === 'sync' ? D.familySyncNote : '';
   const level = (v) => SPEECH_DIAL[v.id] || {};
   const stopLabel = (v) => (speech ? (level(v).stopKey ? D[level(v).stopKey] : level(v).stop) : _quantLabel(v));
@@ -884,7 +886,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
     : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(title)}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
+        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
         ${note ? `<p class="model-row-note">${_esc(note)}</p>` : ''}
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
@@ -899,7 +901,8 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
         <span class="quant-end">${_esc(ends[1])}</span>
       </div>
       <div class="quant-facts">
-        <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}${_usageMeters(D, fit)}</div>
+        <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}</div>
+        ${_placementHtml(D, fit)}
       </div>
       ${opts.selectable ? '' : _modelProgressLine(m)}
     </div>`;
