@@ -736,6 +736,36 @@ function nvidiaVramGB(info = getGpuInfo(), selection = process.env.CUDA_VISIBLE_
   return [...new Set(visible)].reduce((sum, index) => sum + memoryMiB[Number(index)], 0) / 1024;
 }
 
+// The free memory of the same visible NVIDIA cards right now, in GB (other programs and the desktop already
+// subtracted): what a model loaded now can actually use; local translation caps itself to it when it loads.
+// Asynchronous so the main process never waits on nvidia-smi. null when unknown.
+function nvidiaFreeVramGB(selection = process.env.CUDA_VISIBLE_DEVICES) {
+  return new Promise((resolve) => {
+    if (!getGpuInfo().available) return resolve(null);
+    execFile(
+      windowsSystemBinary('nvidia-smi'),
+      ['--query-gpu=memory.free', '--format=csv,noheader,nounits'],
+      { encoding: 'utf8', windowsHide: true, timeout: 3000 },
+      (error, stdout) => {
+        if (error) return resolve(null);
+        const freeMiB = String(stdout).trim().split(/\r?\n/).map(Number);
+        const visible =
+          selection === undefined
+            ? freeMiB.map((_mib, index) => String(index))
+            : selection.split(',').map((s) => s.trim());
+        if (
+          !freeMiB.length ||
+          freeMiB.some((mib) => !(mib >= 0)) ||
+          !visible.length ||
+          visible.some((index) => !/^\d+$/.test(index) || Number(index) >= freeMiB.length)
+        )
+          return resolve(null);
+        resolve([...new Set(visible)].reduce((sum, index) => sum + freeMiB[Number(index)], 0) / 1024);
+      }
+    );
+  });
+}
+
 function getGpuInfo() {
   if (_gpuInfoCache !== null) return _gpuInfoCache;
   try {
@@ -4054,6 +4084,7 @@ module.exports = {
   getGpuStatus,
   hasNvidiaGpu,
   nvidiaVramGB,
+  nvidiaFreeVramGB,
   getSpeakerDiarizationStatus,
   detectedLanguageFromJson,
   applyTokenTightTiming,

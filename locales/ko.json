@@ -474,6 +474,8 @@
   "familySyncNote": "자막 시간이 크게 어긋나는 영상에서 기본 대신 써요. 정확도는 기본보다 낮아요",
   "syncStopLite": "라이트",
   "syncStopFull": "정밀",
+  "placeNet": "인터넷",
+  "placeNetNote": "이 PC의 메모리는 거의 쓰지 않아요. API 키는 설정에서 넣어요",
   "placeLabel": "돌아가는 곳",
   "resGpu": "그래픽카드",
   "resRam": "RAM",

@@ -474,6 +474,8 @@
   "familySyncNote": "字幕时间严重不同步的视频才用来代替标准转写，准确度低于标准",
   "syncStopLite": "轻量",
   "syncStopFull": "精确",
+  "placeNet": "互联网",
+  "placeNetNote": "几乎不占用这台电脑的内存，API 密钥在设置中填写",
   "placeLabel": "运行位置",
   "resGpu": "显卡",
   "resRam": "内存",

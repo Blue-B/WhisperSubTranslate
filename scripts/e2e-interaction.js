@@ -141,17 +141,19 @@ async function run() {
     fail(`Speech chooser must select first, then confirm: ${JSON.stringify(pendingOnly)}`);
   await w.locator('#wizNext').click();
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 4);
   // Translation sizes are cards with a compression dial: moving it changes the level the card offers.
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="1"]').click();
   await w.waitForSelector('#wizChoose .model-family[data-card-id="hy-mt-mt3-7b-q6"][aria-checked="true"]');
   const dial = await w.evaluate(() => ({
-    fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) => el.title),
+    fits: [...document.querySelectorAll('#wizChoose .model-family:not(.wiz-online) .model-row-fit')].every(
+      (el) => el.title
+    ),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     places: document.querySelectorAll('#wizChoose .place').length,
-    online: !!document.querySelector('#wizChoose .wiz-row[data-model="online"]'),
+    online: !!document.querySelector('#wizChoose .model-family[data-card-id="online"]'),
   }));
-  if (!dial.fits || dial.meters !== 6 || dial.places !== 3 || !dial.online)
+  if (!dial.fits || dial.meters !== 6 || dial.places !== 4 || !dial.online)
     fail(`Translation chooser cards incomplete: ${JSON.stringify(dial)}`);
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="0"]').click();
   await w.locator('#wizNext').click();
@@ -164,8 +166,8 @@ async function run() {
     fail(`Model choice not kept: ${JSON.stringify(chosen)}`);
   // Cloud-only users: "I'll use an online translator" keeps the translation row but downloads no translation model.
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
-  await w.locator('#wizChoose .wiz-row[data-model="online"]').click();
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 4);
+  await w.locator('#wizChoose .model-family[data-card-id="online"]').click();
   await w.locator('#wizNext').click();
   const online = await w.evaluate(() => ({
     pick: _wiz.picks.translation,
@@ -179,7 +181,7 @@ async function run() {
     window.__downloadCatalogModel = downloadCatalogModel;
   });
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 4);
   await w.locator('#wizChoose .model-family[data-card-id^="hy-mt-mt3-1.8b"]').click({ position: { x: 20, y: 20 } });
   await w.locator('#wizChoose .quant-stop[data-family="light"][data-index="0"]').click();
   await w.locator('#wizNext').click();

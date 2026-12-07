@@ -474,6 +474,8 @@
   "familySyncNote": "Zamiast Standard dla filmów z mocno przesuniętym czasem; mniej dokładny niż Standard",
   "syncStopLite": "Lekki",
   "syncStopFull": "Dokładny",
+  "placeNet": "Internet",
+  "placeNetNote": "Prawie nie używa pamięci tego komputera; klucz API dodaj w Ustawieniach",
   "placeLabel": "Działa na",
   "resGpu": "Karta graficzna",
   "resRam": "RAM",

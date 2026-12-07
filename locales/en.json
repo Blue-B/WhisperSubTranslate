@@ -474,6 +474,8 @@
   "familySyncNote": "Use it instead of Standard for videos whose timing drifts badly; less accurate than Standard",
   "syncStopLite": "Lite",
   "syncStopFull": "Precise",
+  "placeNet": "Internet",
+  "placeNetNote": "Uses almost none of this PC's memory; add the API key in Settings",
   "placeLabel": "Runs on",
   "resGpu": "Graphics card",
   "resRam": "RAM",

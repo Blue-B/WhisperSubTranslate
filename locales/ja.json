@@ -474,6 +474,8 @@
   "familySyncNote": "字幕の時間が大きくずれる動画で標準の代わりに使います。正確さは標準より低めです",
   "syncStopLite": "ライト",
   "syncStopFull": "精密",
+  "placeNet": "インターネット",
+  "placeNetNote": "このPCのメモリはほとんど使いません。APIキーは設定で入力します",
   "placeLabel": "実行場所",
   "resGpu": "グラフィックカード",
   "resRam": "RAM",

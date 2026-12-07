@@ -396,8 +396,8 @@ async function _wizardChooseStep(part) {
         selectable: true,
       });
     }
+    if (part === 'translation') html += _wizardOnlineCard(d, pending);
     setSafeHtml(list, html);
-    if (part === 'translation') list.appendChild(_wizardOnlineRow(d, pending, select));
     list.querySelectorAll('.quant-range').forEach((range) => {
       range.addEventListener('input', () => move(range.dataset.family, range.value));
     });
@@ -431,20 +431,19 @@ async function _wizardChooseStep(part) {
 
 const _wizFamilyPick = new Map(); // dial positions in the first-run chooser
 
-// Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
-function _wizardOnlineRow(d, pending, select) {
-  const row = _el('button', 'wiz-row is-choice');
-  row.type = 'button';
-  row.dataset.model = WIZ_ONLINE;
-  row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(pending === WIZ_ONLINE));
-  const icon = _el('span', 'wiz-online-icon');
-  setSafeHtml(icon, iconSvg('cloud'));
-  const text = _el('span', 'wiz-row-text');
-  text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
-  row.append(icon, text);
-  row.addEventListener('click', () => select(WIZ_ONLINE));
-  return row;
+// Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later. Built
+// like the model cards (title, one line, where it runs) so it reads as an equal choice and selects the same way.
+function _wizardOnlineCard(d, pending) {
+  return `<div class="model-row model-family is-selectable wiz-online" data-card-id="${WIZ_ONLINE}" role="radio" aria-checked="${pending === WIZ_ONLINE}">
+      <div class="model-row-info">
+        <h3 class="model-row-name"><span class="wiz-online-icon">${iconSvg('cloud')}</span>${_esc(d.wizOnlineName)}</h3>
+        <p class="model-row-note">${_esc(d.wizOnlineReason)}</p>
+      </div>
+      <div class="model-row-fit" data-meta="fit"></div>
+      <div class="quant-facts">
+        <div class="place"><span class="quant-meter-label">${_esc(d.placeLabel)}</span><div class="place-body"><span class="place-bar"><i class="place-net" style="width:100%"></i></span><span class="place-keys"><span class="place-key"><i class="place-net"></i>${_esc(d.placeNet)}</span><span class="place-note">${_esc(d.placeNetNote)}</span></span></div></div>
+      </div>
+    </div>`;
 }
 
 // ---- Step 3: downloads, all at once ----

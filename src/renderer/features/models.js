@@ -558,6 +558,8 @@ async function readModelsHardware() {
     const fit = await window.electronAPI.localModelFit('mt3-1.8b');
     hw.vramGB = fit?.vramGB || null;
     hw.ramGB = fit?.ramGB || null;
+    hw.freeVramGB = fit?.freeVramGB ?? null;
+    hw.freeRamGB = fit?.freeRamGB ?? null;
   } catch (_e) {
     /* unknown */
   }
@@ -585,8 +587,18 @@ async function modelFit(m, hw) {
   const needVramGB = parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0;
   const needRamGB = MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4);
   const sizeGB = _modelSizeGb(m);
-  const verdict = judgeModelFit({ id: m.id, vramGB: hw.vramGB, ramGB: hw.ramGB, needVramGB, needRamGB, sizeGB });
-  const usable = usableVramGB(hw.vramGB);
+  // Free graphics memory right now (less a little that llama.cpp keeps spare) when nvidia-smi tells it.
+  const usable = hw.freeVramGB != null ? Math.max(0, hw.freeVramGB - 0.3) : usableVramGB(hw.vramGB);
+  const verdict = judgeModelFit({
+    id: m.id,
+    vramGB: hw.vramGB,
+    ramGB: hw.ramGB,
+    needVramGB,
+    needRamGB,
+    sizeGB,
+    usableGB: usable,
+    freeRamGB: hw.freeRamGB,
+  });
   const why = {
     verdict,
     speech: m.category !== 'translation',
@@ -595,6 +607,8 @@ async function modelFit(m, hw) {
     needRamGB,
     ramGB: hw.ramGB,
     vramGB: hw.vramGB,
+    freeVramGB: hw.freeVramGB,
+    freeRamGB: hw.freeRamGB,
     // The model plus about 1 GB of working memory: what fits goes into the usable graphics memory, the rest runs
     // from RAM (a speech model on a graphics card keeps only about 1 GB in RAM).
     vramUseGB: Math.min(usable, m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1),
@@ -782,10 +796,13 @@ function _placementHtml(D, fit) {
     keys.push(
       `<span class="place-key is-ram"><i class="place-ram"></i>${_esc(w.vramUseGB > 0 ? D.placeRamSlow(r(w.spillGB)) : D.placeCpu(r(w.spillGB)))}</span>`
     );
-  const reserve =
-    w.vramGB > 0 && w.spillGB > 0
-      ? `<span class="place-note">${_esc(D.placeReserve(r(w.vramGB), r(w.usable)))}</span>`
-      : '';
+  // Why it spills, with this moment's numbers: free graphics memory (other programs change it), and RAM when even
+  // that is short.
+  let reserve = '';
+  if (w.vramGB > 0 && w.spillGB > 0)
+    reserve = w.freeVramGB != null ? D.placeFreeNow(r(w.usable)) : D.placeReserve(r(w.vramGB), r(w.usable));
+  if (w.verdict === 'tight' && w.freeRamGB != null) reserve = D.placeRamTight(r(w.freeRamGB));
+  reserve = reserve ? `<span class="place-note">${_esc(reserve)}</span>` : '';
   return `<div class="place" title="${_esc(fitWhy(D, fit))}"><span class="quant-meter-label">${_esc(D.placeLabel)}</span><div class="place-body"><span class="place-bar">${parts.join('')}</span><span class="place-keys">${keys.join('')}${reserve}</span></div></div>`;
 }
 

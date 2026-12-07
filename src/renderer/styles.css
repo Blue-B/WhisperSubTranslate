@@ -4457,29 +4457,29 @@ button.wiz-row:hover {
 .wiz-choose .wiz-row {
   grid-template-columns: minmax(0, 1fr) 96px 200px;
 }
-/* The online-translator choice: a card as tall as the model cards, with a cloud mark, so it reads as an equal
-   alternative and its selected outline is as visible. */
-.wiz-choose .wiz-row[data-model='online'] {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 14px;
-  padding: 18px;
-}
+/* The online-translator card: a cloud mark in front of its title; its bar is the internet, not this PC. */
 .wiz-online-icon {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  margin-right: 2px;
+  border-radius: 8px;
   background: var(--bg-sunken);
   color: var(--text-2);
 }
 .wiz-online-icon .icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
-.wiz-choose .wiz-row[data-model='online'][aria-checked='true'] .wiz-online-icon {
+.wiz-online[aria-checked='true'] .wiz-online-icon {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent-text);
+}
+.place-bar .place-net,
+.place-key .place-net {
+  background: repeating-linear-gradient(135deg, var(--text-3) 0 4px, transparent 4px 7px);
+  box-shadow: inset 0 0 0 1px var(--text-3);
 }
 .wiz-choose .wiz-row[aria-checked='true'] {
   border-radius: 10px;

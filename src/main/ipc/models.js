@@ -51,9 +51,15 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
       requirements: meta?.requirements,
     };
   });
-  ipcMain.handle(C.LOCAL_MODEL_FIT, (_event, modelId) =>
-    localTranslator.checkHardwareFit(modelId || localTranslator.DEFAULT_MODEL_ID, transcription.nvidiaVramGB())
-  );
+  // The fit plus what is free right now (other programs included), which the Models page draws its bars from.
+  ipcMain.handle(C.LOCAL_MODEL_FIT, async (_event, modelId) => {
+    const fit = await localTranslator.checkHardwareFit(
+      modelId || localTranslator.DEFAULT_MODEL_ID,
+      transcription.nvidiaVramGB()
+    );
+    const freeVramGB = await transcription.nvidiaFreeVramGB().catch(() => null);
+    return { ...fit, freeVramGB, freeRamGB: require('os').freemem() / 1024 ** 3 };
+  });
   ipcMain.handle(C.LOCAL_MODEL_DOWNLOAD, async (event, modelId) => {
     const id = modelId || localTranslator.DEFAULT_MODEL_ID;
     if (localTranslator.isModelInstalled(id)) return { success: true, alreadyInstalled: true };

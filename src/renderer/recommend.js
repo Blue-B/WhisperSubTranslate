@@ -58,13 +58,17 @@ const FIT_USABLE_GB = {
 
 const TIGHT_RAM_SHARE = 0.45; // a file over this share of the RAM squeezes everything else out while it runs
 
-function judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB, sizeGB = 0 }) {
+// usableGB / freeRamGB: what is free right now when known (other programs subtracted); without them the card's
+// memory less the desktop's 1 GB, and a share of the whole RAM, are the estimate.
+function judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB, sizeGB = 0, usableGB, freeRamGB }) {
   const needVram = FIT_USABLE_GB[id] ?? needVramGB ?? 0;
   const ramOk = ramGB == null || ramGB >= needRamGB * 0.9;
   if (!ramOk) return 'short';
+  const usable = usableGB ?? usableVramGB(vramGB);
   // Small models run well on the CPU alone.
-  if (needVram <= 1 || usableVramGB(vramGB) >= needVram) return 'good';
-  if (ramGB != null && sizeGB > ramGB * TIGHT_RAM_SHARE) return 'tight';
+  if (needVram <= 1 || usable >= needVram) return 'good';
+  const spillGB = sizeGB + 1 - usable;
+  if (freeRamGB != null ? spillGB > freeRamGB : ramGB != null && sizeGB > ramGB * TIGHT_RAM_SHARE) return 'tight';
   return 'slow';
 }
 
