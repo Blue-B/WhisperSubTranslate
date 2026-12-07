@@ -89,10 +89,11 @@ const MODELS = {
     id: 'mt3-7b-q4',
     // Tencent's own Q4_K_M is 5.15 GB, too tight for 6 GB cards; this imatrix Q4_K_M of the same weights is 4.6 GB.
     repo: 'Xylolabs/Hy-MT3-7B-GGUF',
-    revision: '5e67887fe9732e6fd47f90101b5631482b3f2c91',
+    // The repo squashed its history on 2026-12-07 (re-quantized files), which removed the earlier pinned revision.
+    revision: '6a005411b5d681b1b41a1cd960b681dde7b69393',
     file: 'Hy-MT3-7B-Q4_K_M.gguf',
-    sizeBytes: 4_624_650_400, // Hugging Face LFS metadata
-    sha256: '67d31e8e4de2eb89a30af8515ee38be4ddf3b9db56d12f809bd85e1637ee68b8',
+    sizeBytes: 4_624_650_688, // Hugging Face LFS metadata
+    sha256: 'c5087b43bfc6691a18e7087fb4bf415426bb3da4895c916a5981d9120f239738',
     displayName: 'Hy-MT3 7B Q4',
     requirements: {
       vram: '6GB',
@@ -104,10 +105,10 @@ const MODELS = {
   'mt3-7b-q6': {
     id: 'mt3-7b-q6',
     repo: 'Xylolabs/Hy-MT3-7B-GGUF',
-    revision: '5e67887fe9732e6fd47f90101b5631482b3f2c91',
+    revision: '6a005411b5d681b1b41a1cd960b681dde7b69393',
     file: 'Hy-MT3-7B-Q6_K.gguf',
-    sizeBytes: 6_164_484_256, // Hugging Face LFS metadata
-    sha256: '90aa836140f0bacf326f6d6f2ff768ea1fac395330f43dff7f2f20083c87d530',
+    sizeBytes: 6_164_484_544, // Hugging Face LFS metadata
+    sha256: '8c07340598c6967c60acce441b2df53343af7643e09a9078e8bf165dacb35a32',
     displayName: 'Hy-MT3 7B Q6',
     requirements: {
       vram: '8GB',
