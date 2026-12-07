@@ -655,8 +655,10 @@ async function updateModelsStorage() {
     /* the block stays empty */
   }
   if (!info) return;
-  pathEl.textContent = info.dir;
-  pathEl.title = info.dir;
+  // The folder of the tab shown, the one Open folder opens.
+  const shownDir = _modelsTab === 'mt' && info.mtDir ? info.mtDir : info.dir;
+  pathEl.textContent = shownDir;
+  pathEl.title = shownDir;
   const used = info.usedBytes || 0;
   const text = document.getElementById('modelsStorageText');
   const appFill = document.getElementById('modelsStorageFill');

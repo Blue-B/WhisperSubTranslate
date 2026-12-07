@@ -65,7 +65,9 @@ function registerTranscriptionHandlers(ipcMain, transcription) {
       }
     }
     const successCount = results.filter((result) => !result.skipped).length;
-    send(C.OUTPUT_UPDATE, `\nExtraction stage finished (success: ${successCount}, failed: ${failures.length})`);
+    // A stop is not a failure: the log already says the job is stopping, so no red summary line.
+    if (!userStopped)
+      send(C.OUTPUT_UPDATE, `\nExtraction stage finished (success: ${successCount}, failed: ${failures.length})`);
     return {
       success: failures.length === 0 && !userStopped,
       results,

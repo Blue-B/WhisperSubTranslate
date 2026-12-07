@@ -341,7 +341,6 @@ function _wizardPcStep() {
   const hardware = _el('p', 'hw-line');
   hardware.setAttribute('role', 'status');
   hardware.id = 'frHardware';
-  hardware.appendChild(_el('span', 'status-dot ok'));
   _hardwareLine(_wiz.hw).forEach((part, i) => {
     if (i) hardware.appendChild(_el('span', 'sep', '·'));
     hardware.appendChild(_el('span', '', part));

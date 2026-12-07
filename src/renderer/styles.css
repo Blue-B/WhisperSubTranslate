@@ -400,19 +400,6 @@ textarea:focus-visible {
   background: var(--error-tint);
   color: var(--error-text);
 }
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-3);
-  flex: none;
-}
-.status-dot.ok {
-  background: var(--success);
-}
-.status-dot.busy {
-  background: var(--accent);
-}
 
 .thin-progress {
   height: 3px;
@@ -2423,10 +2410,6 @@ textarea:focus-visible {
   margin: 18px 0 14px;
   font-weight: 500;
 }
-.hw-line .status-dot {
-  width: 10px;
-  height: 10px;
-}
 .hw-line .sep {
   color: var(--text-3);
 }
@@ -3636,13 +3619,17 @@ select.form-input {
 }
 .fit-dot {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 14px;
+  height: 14px;
   background: var(--text-3);
+  mask: var(--glyph-check) center / contain no-repeat;
+  -webkit-mask: var(--glyph-check) center / contain no-repeat;
 }
-.model-row-fit[data-tone='warn'] .fit-dot {
-  background: var(--accent);
+.model-row-fit[data-tone='warn'] .fit-dot,
+.wiz-row-fit[data-tone='warn'] .fit-dot {
+  background: var(--accent-text);
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
 }
 .model-row-actions {
   display: flex;
@@ -3780,20 +3767,12 @@ select.form-input {
   border: 1px solid var(--separator);
   border-radius: 4px;
 }
-.chip-accent::before,
 .chip-success::before,
 .chip-error::before {
   content: '';
   flex: none;
   width: 14px;
   height: 14px;
-}
-.chip-accent::before {
-  width: 6px;
-  height: 6px;
-  margin: 0 2px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 .chip-success::before {
   background: var(--text);
@@ -3807,17 +3786,6 @@ select.form-input {
   background: var(--accent-text);
   mask: var(--glyph-alert) center / contain no-repeat;
   -webkit-mask: var(--glyph-alert) center / contain no-repeat;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-}
-.status-dot.ok {
-  background: var(--text-3);
-}
-.status-dot.busy {
-  background: var(--accent);
 }
 
 /* queue rows */
@@ -4158,9 +4126,6 @@ button.wiz-row:hover {
   gap: 8px;
   font-size: calc(13.5px * var(--text-scale));
   line-height: 1.35;
-}
-.wiz-row-fit[data-tone='warn'] .fit-dot {
-  background: var(--accent);
 }
 .wiz-row.is-progress {
   grid-template-columns: minmax(0, 1fr) auto auto;

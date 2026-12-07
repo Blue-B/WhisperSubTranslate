@@ -4028,9 +4028,10 @@ function getModelsStorage() {
   const dir = getGgmlModelsDir();
   const userData = app.getPath('userData');
   // The NVIDIA pack (_cuda) counts too: the page shows all the room the app takes on the drive.
-  const folders = [dir, path.join(userData, 'hy-mt-models'), getFasterWhisperModelsDir(), path.join(userData, '_cuda')];
+  const mtDir = path.join(userData, 'hy-mt-models');
+  const folders = [dir, mtDir, getFasterWhisperModelsDir(), path.join(userData, '_cuda')];
   const usedBytes = [...new Set(folders)].reduce((sum, folder) => sum + dirBytes(folder), 0);
-  return { dir, usedBytes, ...modelsDrive() };
+  return { dir, mtDir, usedBytes, ...modelsDrive() };
 }
 
 module.exports = {

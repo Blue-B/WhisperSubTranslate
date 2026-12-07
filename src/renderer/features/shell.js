@@ -595,12 +595,15 @@ function renderRunView() {
   name.textContent = summary ? summary.title : _fileLabel(file);
   name.title = summary ? '' : file.path;
   const title = document.getElementById('progressTitle');
+  // A file the user stopped is not a failure: plain text, no alert glyph.
   const chip =
     file.status === 'completed'
       ? 'chip-success'
-      : file.status === 'error' || file.status === 'stopped'
+      : file.status === 'error'
         ? 'chip-error'
-        : 'chip-accent';
+        : file.status === 'stopped'
+          ? ''
+          : 'chip-accent';
   title.className = `chip ${summary ? 'chip-success' : chip}`;
   if (!active) title.textContent = summary ? d.progressComplete : _runFileSteps(file);
   document.getElementById('progressContainer').style.display = active || isProcessing ? '' : 'none';
@@ -611,7 +614,7 @@ function renderRunView() {
   document.getElementById('runRetryBtn').hidden = !failed;
   const report = document.getElementById('runReportBtn');
   const remove = document.getElementById('runRemoveBtn');
-  report.hidden = !failed || !file.lastError;
+  report.hidden = file.status !== 'error' || summary || !file.lastError;
   document.getElementById('runReportWrap').hidden = report.hidden;
   remove.hidden = !failed || active;
   document.getElementById('runMore').hidden = remove.hidden;
@@ -840,7 +843,7 @@ function _fileState(file) {
   const pct = Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)));
   if (file.status === 'completed') {
     state.classList.add('done');
-  } else if (file.status === 'error' || file.status === 'stopped') {
+  } else if (file.status === 'error') {
     state.classList.add('fail');
   } else if (file.status === 'processing' || file.status === 'translating') {
     state.classList.add('busy');
@@ -1033,14 +1036,12 @@ function renderDownloadStatus() {
     row.className = 'sb-status-row';
     const head = document.createElement('div');
     head.className = 'sb-status-head';
-    const dot = document.createElement('span');
-    dot.className = 'status-dot busy';
     const label = document.createElement('span');
     label.className = 'sb-status-label';
     const name = (d.modelNames && d.modelNames[entry.id]) || entry.name;
     const stage = progress.stage && d.downloadStage?.[progress.stage];
     label.textContent = `${name} · ${stage || `${Math.round(progress.percent)}%`}`;
-    head.append(dot, label);
+    head.append(label);
     const bar = document.createElement('div');
     bar.className = 'thin-progress';
     const fill = document.createElement('div');
@@ -1242,7 +1243,7 @@ function runStageOf(file) {
 }
 
 function _poseFor(file, stage) {
-  if (file.status === 'error' || file.status === 'stopped') return 'error';
+  if (file.status === 'error') return 'error';
   if (file.status === 'completed') return 'done';
   if (file.dlText) return 'downloading';
   if (stage.current === 'translate') return 'translating';
