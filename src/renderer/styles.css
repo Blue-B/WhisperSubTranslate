@@ -2483,17 +2483,10 @@ textarea:focus-visible {
 }
 /* "What the chosen models will take" with a quiet note that it is not the PC's total use. */
 .res-caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-3);
-}
-.res-caption b {
   font-weight: 600;
-  color: var(--text);
+  color: var(--text-2);
 }
 .sheet-foot {
   display: flex;
@@ -3576,12 +3569,16 @@ select.form-input {
 .dial-legend {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
   color: var(--text-3);
   font-size: calc(13px * var(--text-scale));
+  white-space: nowrap;
 }
-.dial-legend .quant-fit + * {
-  margin-right: 8px;
+.dial-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
 }
 .quant-fit {
   display: inline-block;
@@ -4300,6 +4297,40 @@ select.form-input {
 }
 .wiz-head .wispy-md {
   --h: 88px;
+}
+/* Working steps: mascot, title and subtitle in one row, left-aligned, so the content starts near the top. */
+.sheet-wizard.is-compact .wiz-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  align-items: center;
+  margin-top: 14px;
+}
+.sheet-wizard.is-compact .wiz-head .wispy-md {
+  --h: 52px;
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+.sheet-wizard.is-compact .sheet-title {
+  margin: 0;
+  align-self: end;
+  font-size: calc(21px * var(--text-scale));
+  text-align: left;
+}
+.sheet-wizard.is-compact .sheet-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  align-self: start;
+  max-width: none;
+  margin: 2px 0 0;
+  text-align: left;
+  text-wrap: pretty;
+}
+.sheet-wizard.is-compact .wiz-body {
+  margin-top: 18px;
 }
 .wiz-body {
   width: 100%;

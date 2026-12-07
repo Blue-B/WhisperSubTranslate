@@ -257,6 +257,9 @@ function _wizardChrome({ title, sub, pose, back, next, note = '' }) {
     nextBtn.disabled = !!next.disabled;
   }
   document.getElementById('wizNote').textContent = note;
+  // Welcome and done keep the large centred mascot; the working steps (this PC, choosing, downloads) use a compact
+  // header row so the content starts near the top.
+  document.getElementById('firstRunSheet').classList.toggle('is-compact', _wiz.step === 2 || _wiz.step === 3);
   _renderWizardSteps();
 }
 
@@ -373,6 +376,10 @@ async function _wizardChooseStep(part) {
     back: _wizardPcStep,
     next: { label: d.wizPickThis, run: confirm },
   });
+  // The glyph key sits on the subtitle line, so the cards start right under the header.
+  const legend = document.createElement('span');
+  setSafeHtml(legend, dialLegendMarkup(d));
+  document.getElementById('wizSub').append(...legend.childNodes);
   const body = document.getElementById('wizBody');
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';
@@ -384,7 +391,7 @@ async function _wizardChooseStep(part) {
     [...families.flatMap((f) => f.rows), ...extra].map(async (m) => fits.set(m.id, await modelFit(m, hw)))
   );
   const paint = (focusGroup = null) => {
-    let html = dialLegendHtml(d);
+    let html = '';
     for (const { group, rows } of families) {
       const inFamily = (id) => rows.some((m) => m.id === id);
       html += _modelFamilyHtml(d, group, rows, new Set(), fits, null, {

@@ -661,7 +661,7 @@ function renderResourceStrip(el, hw, need, disk = null) {
   if (disk && disk.free != null)
     cells.push(cell(D.resDisk, D.resDiskOf(num(disk.need), num(disk.free)), disk.need / disk.free, D.resDiskOver));
   const head = _el('p', 'res-caption');
-  head.append(_el('b', '', D.resCaption), _el('span', '', D.resNotWhole));
+  head.textContent = D.resCaption;
   const row = _el('div', 'res-cells');
   row.append(...cells);
   el.replaceChildren(head, row);
@@ -763,9 +763,14 @@ function modelFamilies(category) {
   return { families: [{ group: 'speech', rows }], extra: models.filter((m) => !SPEECH_DIAL[m.id]) };
 }
 
-// One short line over the dial cards: how the dial reads, and what the glyph under each level means.
+// The key to the glyph under each dial level, as a key ("On this PC: ✓ smooth  ! heavy"), not two sentences.
+function dialLegendMarkup(D) {
+  return `<span class="dial-legend"><span>${_esc(D.legendTitle)}</span><span class="dial-key"><i class="quant-fit" data-verdict="good"></i>${_esc(D.legendGood)}</span><span class="dial-key"><i class="quant-fit" data-verdict="slow"></i>${_esc(D.legendWarn)}</span></span>`;
+}
+
+// One short line over the dial cards: how the dial reads, then the key.
 function dialLegendHtml(D, text = '') {
-  return `<div class="models-guide">${text ? `<span>${_esc(text)}</span>` : ''}<span class="dial-legend"><i class="quant-fit" data-verdict="good"></i>${_esc(D.legendGood)}<i class="quant-fit" data-verdict="slow"></i>${_esc(D.legendWarn)}</span></div>`;
+  return `<div class="models-guide">${text ? `<span>${_esc(text)}</span>` : ''}${dialLegendMarkup(D)}</div>`;
 }
 
 function _meterHtml(label, share, words, title = '') {
