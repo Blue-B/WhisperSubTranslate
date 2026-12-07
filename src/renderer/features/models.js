@@ -575,7 +575,7 @@ const MODEL_RAM_GB = {
   'hy-mt-mt3-7b-q8': 16,
   'hy-mt-mt3-30b-iq2': 16,
   'hy-mt-mt3-30b-q4': 32,
-  'hy-mt-mt3-30b-q8': 40,
+  'hy-mt-mt3-30b-q8': 48,
 };
 
 async function modelFit(m, hw) {
