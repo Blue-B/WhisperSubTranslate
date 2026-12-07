@@ -41,8 +41,10 @@ function recommendTranslationModel({ vramGB }) {
 // How a model fits this PC, judged on usable graphics memory first (the same numbers the recommendation uses):
 //   'good'  - it fits in the card's memory (or it is small enough to run well on the CPU),
 //   'slow'  - the card is short but RAM can hold it (part of it runs on the CPU): it works, slowly,
+//   'tight' - like 'slow', but the file is so large against the RAM that it only runs with other programs closed
+//             (measured: 30B Q8, 32.8 GB, left 2.3 GB of 62 GB free; 30B Q4, 19.5 GB, left 9 GB),
 //   'short' - neither: this PC does not have enough.
-// needRamGB is the model's recommended RAM; needVramGB its recommended video memory (0 for "any").
+// needRamGB is the model's recommended RAM; needVramGB its recommended video memory (0 for "any"); sizeGB the file.
 const FIT_USABLE_GB = {
   'hy-mt-mt3-30b-q8': 34,
   'hy-mt-mt3-30b-q4': 22,
@@ -54,12 +56,15 @@ const FIT_USABLE_GB = {
   'hy-mt-mt3-1.8b': 1.5,
 };
 
-function judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB }) {
+const TIGHT_RAM_SHARE = 0.45; // a file over this share of the RAM squeezes everything else out while it runs
+
+function judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB, sizeGB = 0 }) {
   const needVram = FIT_USABLE_GB[id] ?? needVramGB ?? 0;
   const ramOk = ramGB == null || ramGB >= needRamGB * 0.9;
   if (!ramOk) return 'short';
   // Small models run well on the CPU alone.
   if (needVram <= 1 || usableVramGB(vramGB) >= needVram) return 'good';
+  if (ramGB != null && sizeGB > ramGB * TIGHT_RAM_SHARE) return 'tight';
   return 'slow';
 }
 

@@ -367,6 +367,7 @@ async function _wizardChooseStep(part) {
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';
   body.replaceChildren(list);
+  if (part === 'translation') return _wizardChooseTranslation(d, list);
   const models = MODEL_CATALOG.filter((m) => m.category === category);
   // Rows appear at once; the fit text for this PC fills in as each check finishes (checking memory takes a moment).
   const fitCells = new Map();
@@ -396,32 +397,82 @@ async function _wizardChooseStep(part) {
     });
     list.appendChild(row);
   }
-  if (part === 'translation') {
-    // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
-    const row = _el('button', 'wiz-row is-choice');
-    row.type = 'button';
-    row.dataset.model = WIZ_ONLINE;
-    row.setAttribute('role', 'radio');
-    row.setAttribute('aria-checked', String(_wiz.picks.translation === WIZ_ONLINE));
-    const text = _el('span', 'wiz-row-text');
-    text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
-    row.append(text, _el('span', 'wiz-row-size'), _el('span', 'wiz-row-fit'));
-    row.addEventListener('click', () => {
-      _wiz.picks.translation = WIZ_ONLINE;
-      _wiz.picks.translationChosen = true;
-      _wizardPcStep();
-    });
-    list.appendChild(row);
-  }
   const hw2 = await readModelsHardware();
   await Promise.all(
     models.map(async (m) => {
       const fit = await modelFit(m, hw2);
       const cell = fitCells.get(m);
       cell.dataset.tone = fit.tone;
+      cell.title = fitWhy(d, fit);
       cell.lastChild.textContent = d[fit.key] || '';
     })
   );
+}
+
+const _wizFamilyPick = new Map(); // dial positions in the first-run translation chooser
+
+// Translation in the first-run setup: the same cards as the Models page, one per size with a dial over its
+// compression levels, each with "Choose this"; the online-translator row stays at the end.
+async function _wizardChooseTranslation(d, list) {
+  const models = MODEL_CATALOG.filter((m) => m.category === 'translation');
+  const hw = await readModelsHardware();
+  const fits = new Map();
+  await Promise.all(models.map(async (m) => fits.set(m.id, await modelFit(m, hw))));
+  const recommendedId = _wiz.recommended.translation.id;
+  const paint = (focusGroup = null) => {
+    let html = '';
+    for (const group of MODEL_GROUP_ORDER.mt) {
+      const rows = models.filter((m) => MODEL_GROUPS[m.id] === group);
+      const inFamily = (id) => rows.some((m) => m.id === id);
+      html += _modelFamilyHtml(d, group, rows, new Set(), fits, null, {
+        picks: _wizFamilyPick,
+        startId: inFamily(_wiz.picks.translation) ? _wiz.picks.translation : recommendedId,
+        pickedId: _wiz.picks.translation,
+        recommendedId,
+        action: (m) =>
+          `<button type="button" class="btn btn-sm ${m.id === _wiz.picks.translation ? 'btn-secondary' : 'btn-primary'} wiz-pick" data-model="${m.id}">${_esc(m.id === _wiz.picks.translation ? d.wizPicked : d.wizPickThis)}</button>`,
+      });
+    }
+    setSafeHtml(list, html);
+    list.appendChild(_wizardOnlineRow(d));
+    const move = (group, index) => {
+      _wizFamilyPick.set(group, Number(index));
+      paint(group);
+    };
+    list.querySelectorAll('.quant-range').forEach((range) => {
+      range.addEventListener('input', () => move(range.dataset.family, range.value));
+    });
+    list.querySelectorAll('.quant-stop').forEach((stop) => {
+      stop.addEventListener('click', () => move(stop.dataset.family, stop.dataset.index));
+    });
+    list.querySelectorAll('.wiz-pick').forEach((button) => {
+      button.addEventListener('click', () => {
+        _wiz.picks.translation = button.dataset.model;
+        _wiz.picks.translationChosen = button.dataset.model !== recommendedId;
+        _wizardPcStep();
+      });
+    });
+    if (focusGroup) list.querySelector(`.quant-range[data-family="${focusGroup}"]`)?.focus();
+  };
+  paint();
+}
+
+// Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
+function _wizardOnlineRow(d) {
+  const row = _el('button', 'wiz-row is-choice');
+  row.type = 'button';
+  row.dataset.model = WIZ_ONLINE;
+  row.setAttribute('role', 'radio');
+  row.setAttribute('aria-checked', String(_wiz.picks.translation === WIZ_ONLINE));
+  const text = _el('span', 'wiz-row-text');
+  text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
+  row.append(text, _el('span', 'wiz-row-size'), _el('span', 'wiz-row-fit'));
+  row.addEventListener('click', () => {
+    _wiz.picks.translation = WIZ_ONLINE;
+    _wiz.picks.translationChosen = true;
+    _wizardPcStep();
+  });
+  return row;
 }
 
 // ---- Step 3: downloads, all at once ----

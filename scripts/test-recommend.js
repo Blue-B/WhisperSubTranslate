@@ -65,6 +65,17 @@ function run() {
   assert.strictEqual(fit('whisper-tiny', null, 8, 1, 4), 'good', 'small models run on the CPU');
   assert.strictEqual(fit('whisper-large-v3-turbo', null, 16, 2, 8), 'slow');
   assert.strictEqual(fit('whisper-large-v3-turbo', 6, 16, 2, 8), 'good');
+  // Measured on a 6 GB / 62 GB PC: 30B Q8 left 2.3 GB free (tight), 30B Q4 left 9 GB (slow).
+  const fitSized = (id, vramGB, ramGB, needVramGB, needRamGB, sizeGB) =>
+    judgeModelFit({ id, vramGB, ramGB, needVramGB, needRamGB, sizeGB });
+  assert.strictEqual(fitSized('hy-mt-mt3-30b-q8', 6, 62, 36, 48, 32.8), 'tight');
+  assert.strictEqual(fitSized('hy-mt-mt3-30b-q4', 6, 62, 24, 32, 19.5), 'slow');
+  assert.strictEqual(fitSized('hy-mt-mt3-30b-q8', 6, 32, 36, 48, 32.8), 'short');
+  assert.strictEqual(
+    fitSized('hy-mt-mt3-30b-q8', 48, 64, 36, 48, 32.8),
+    'good',
+    'fits in the card: RAM share does not matter'
+  );
 
   const { detectUiLanguage } = load('lang-detect.js', 'detectUiLanguage');
   assert.strictEqual(detectUiLanguage(['ko-KR']), 'ko');

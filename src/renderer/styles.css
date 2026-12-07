@@ -3787,6 +3787,27 @@ select.form-input {
   min-height: 1.2em;
   color: var(--accent-text);
 }
+.quant-why {
+  grid-column: 1 / -1;
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-2);
+}
+.quant-why[data-tone='warn'] {
+  color: var(--accent-text);
+}
+/* First-run chooser: the sheet is narrower, so the fit line goes under the name and the button stays beside it. */
+.wiz-choose .model-row.model-family {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 14px 18px 16px;
+}
+.wiz-choose .model-family .model-row-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+.wiz-choose .model-family .model-row-fit {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
 .quant-score {
   grid-column: 1 / -1;
   font-size: calc(13.5px * var(--text-scale));
@@ -4281,6 +4302,11 @@ button.wiz-row:hover {
   font-size: calc(15px * var(--text-scale));
   color: var(--accent-text);
   font-weight: 500;
+}
+/* The chooser grows with its rows and the sheet scrolls: no second scrollbar inside it. */
+.wiz-list.wiz-choose {
+  max-height: none;
+  overflow: visible;
 }
 .wiz-choose .wiz-row {
   grid-template-columns: minmax(0, 1fr) 96px 200px;

@@ -578,17 +578,27 @@ const MODEL_RAM_GB = {
   'hy-mt-mt3-30b-q8': 48,
 };
 
+const FIT_KEYS = { good: 'modelFitGood', slow: 'modelFitSlow', tight: 'modelFitTight', short: 'modelFitShort' };
+
+// The verdict plus the numbers behind it, so the page can say why (fitWhy).
 async function modelFit(m, hw) {
   if (m.syncEngine && !hw.nvidia) return { tone: 'warn', key: 'modelFitNeedNvidia' };
-  const verdict = judgeModelFit({
-    id: m.id,
-    vramGB: hw.vramGB,
-    ramGB: hw.ramGB,
-    needVramGB: parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0,
-    needRamGB: MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4),
-  });
-  if (verdict === 'good') return { tone: 'good', key: 'modelFitGood' };
-  return { tone: 'warn', key: verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort' };
+  const needVramGB = parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0;
+  const needRamGB = MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4);
+  const sizeGB = _modelSizeGb(m);
+  const verdict = judgeModelFit({ id: m.id, vramGB: hw.vramGB, ramGB: hw.ramGB, needVramGB, needRamGB, sizeGB });
+  const why = { verdict, usable: usableVramGB(hw.vramGB), needVramGB, needRamGB, ramGB: hw.ramGB, useGB: sizeGB + 1 };
+  return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
+}
+
+// The rule behind a verdict, with this PC's numbers: what is short and what that means.
+function fitWhy(D, fit) {
+  const w = fit?.why;
+  if (!w || w.verdict === 'good') return '';
+  const r = (gb) => Math.round(gb);
+  if (w.verdict === 'short') return D.fitWhyShort(r(w.needRamGB), r(w.ramGB));
+  if (w.verdict === 'tight') return D.fitWhyTight(r(w.useGB), r(w.ramGB));
+  return w.usable > 0 ? D.fitWhySlow(r(w.usable), r(w.needVramGB)) : D.fitWhyCpu;
 }
 
 // What the chosen speech and translation models need on this PC, from the same recommended figures as the fit
@@ -679,7 +689,7 @@ function _modelRowHtml(D, m, installed, fit, maxGb, inUse = false) {
         <span class="size-bar"><i style="width:${width}%"></i></span>
         <span class="size-text">${_esc(sizeText)}</span>
       </div>
-      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc(fitWhy(D, fit))}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
       <div class="model-row-actions">${_modelActionsHtml(D, m, installed)}</div>
       ${_modelProgressLine(m)}
     </div>`;
@@ -707,12 +717,17 @@ function _quantLabel(m) {
 
 // One card per model size on the translation tab: a dial from the lightest file to the most precise, and the size,
 // score, fit and Get / Delete of the level it points at. The level in use or installed is where it starts.
-function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
-  if (!_familyPick.has(group)) {
-    const start = [rows.indexOf(inUse), ...rows.map((m, i) => (installedSet.has(m.id) ? i : -1)).reverse()].find(
-      (i) => i >= 0
-    );
-    _familyPick.set(
+// opts (first-run chooser): picks - its own Map of dial positions, startId - where a dial starts, pickedId - the level
+// already chosen, action(m) - the button in place of Get / Delete.
+function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) {
+  const picks = opts.picks || _familyPick;
+  if (!picks.has(group)) {
+    const start = [
+      rows.findIndex((m) => m.id === opts.startId),
+      rows.indexOf(inUse),
+      ...rows.map((m, i) => (installedSet.has(m.id) ? i : -1)).reverse(),
+    ].find((i) => i >= 0);
+    picks.set(
       group,
       start ??
         Math.max(
@@ -721,9 +736,10 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
         )
     );
   }
-  const index = Math.min(_familyPick.get(group), rows.length - 1);
+  const index = Math.min(picks.get(group), rows.length - 1);
   const m = rows[index];
   const fit = fits.get(m.id) || { tone: 'good', key: '' };
+  const why = fitWhy(D, fit);
   const family = _modelDisplayName(D, m).replace(/\s+\S+$/, '');
   const q = QUANT_SCORES[m.id];
   const score = q
@@ -736,7 +752,16 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
     : '';
   const stops = rows
     .map((v, i) => {
-      const mark = v === inUse ? D.modelInUse : installedSet.has(v.id) ? D.modelInstalled : '';
+      const mark =
+        v.id === opts.pickedId
+          ? D.wizPicked
+          : v.id === opts.recommendedId
+            ? D.wizChooseRecommended
+            : v === inUse
+              ? D.modelInUse
+              : installedSet.has(v.id)
+                ? D.modelInstalled
+                : '';
       return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
           <b>${_esc(_quantLabel(v))}</b><span>${_esc(v.size)}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
@@ -747,7 +772,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
         <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
-      <div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>
+      <div class="model-row-actions">${opts.action ? opts.action(m) : _modelActionsHtml(D, m, installedSet.has(m.id))}</div>
       <div class="quant-dial">
         <span class="quant-end">${_esc(D.quantLighter)}</span>
         <div class="quant-track" style="--stops:${rows.length}">
@@ -757,8 +782,9 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse) {
         </div>
         <span class="quant-end">${_esc(D.quantMorePrecise)}</span>
       </div>
+      ${why ? `<p class="quant-why" data-tone="${fit.tone}">${_esc(why)}</p>` : ''}
       ${score}
-      ${_modelProgressLine(m)}
+      ${opts.action ? '' : _modelProgressLine(m)}
     </div>`;
 }
 
