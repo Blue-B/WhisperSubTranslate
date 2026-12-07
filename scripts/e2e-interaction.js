@@ -107,7 +107,7 @@ async function run() {
     !step2.total
   )
     fail(`First-run step 2 wrong: ${JSON.stringify(step2)}`);
-  // Every row opens the full list: all speech models including Sync, all seven Hy-MT3 tiers, each with a fit text.
+  // Every row opens the full list: all speech models including Sync, all eight Hy-MT3 tiers, each with a fit text.
   await w.locator('#wizPicks .wiz-row[data-item="speech"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
   await w.waitForFunction(
@@ -124,7 +124,7 @@ async function run() {
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
   await w.locator('#wizChoose .wiz-row[data-model="whisper-base"]').click();
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 9);
   await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-7b-q4"]').click();
   const chosen = await w.evaluate(() => ({
     speech: _wiz.picks.speech,
@@ -135,7 +135,7 @@ async function run() {
     fail(`Model choice not kept: ${JSON.stringify(chosen)}`);
   // Cloud-only users: "I'll use an online translator" keeps the translation row but downloads no translation model.
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 9);
   await w.locator('#wizChoose .wiz-row[data-model="online"]').click();
   const online = await w.evaluate(() => ({
     pick: _wiz.picks.translation,
@@ -149,7 +149,7 @@ async function run() {
     window.__downloadCatalogModel = downloadCatalogModel;
   });
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
+  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 9);
   await w.locator('#wizChoose .wiz-row[data-model="hy-mt-mt3-1.8b"]').click();
   // The translation model fails while the speech model is still downloading (held open by the test).
   await w.evaluate(() => {

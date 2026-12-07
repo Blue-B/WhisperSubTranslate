@@ -26,6 +26,7 @@ async function rebuildLocalModelSelect() {
     'mt3-7b-q8': d.localModelMt3_7bQ8Label,
     'mt3-30b-iq2': d.localModelMt3_30bIq2Label,
     'mt3-30b-q4': d.localModelMt3_30bQ4Label,
+    'mt3-30b-q8': d.localModelMt3_30bQ8Label,
   };
   Array.from(sel.options).forEach((opt) => {
     const meta = (_localModelList || []).find((m) => m.id === opt.value);
@@ -242,6 +243,18 @@ const MODEL_CATALOG = [
     size: '19.5 GB',
     vram: '24 GB',
     speedKey: 'medium',
+    category: 'translation',
+    tag: 'MT',
+  },
+  {
+    id: 'hy-mt-mt3-30b-q8',
+    hyId: 'mt3-30b-q8',
+    whisperKey: null,
+    name: 'Hy-MT3 · 30B-A3B Q8',
+    desc: 'Largest model at Q8, for 36 GB+ GPUs or 48 GB+ Macs.',
+    size: '32.8 GB',
+    vram: '36 GB',
+    speedKey: 'slow',
     category: 'translation',
     tag: 'MT',
   },
@@ -502,6 +515,7 @@ const MODEL_GROUPS = {
   'hy-mt-mt3-7b-q8': 'balanced',
   'hy-mt-mt3-30b-iq2': 'high',
   'hy-mt-mt3-30b-q4': 'high',
+  'hy-mt-mt3-30b-q8': 'high',
 };
 const MODEL_GROUP_ORDER = {
   asr: ['light', 'balanced', 'accurate'],
@@ -561,6 +575,7 @@ const MODEL_RAM_GB = {
   'hy-mt-mt3-7b-q8': 16,
   'hy-mt-mt3-30b-iq2': 16,
   'hy-mt-mt3-30b-q4': 32,
+  'hy-mt-mt3-30b-q8': 40,
 };
 
 async function modelFit(m, hw) {

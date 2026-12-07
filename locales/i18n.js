@@ -128,6 +128,8 @@ const I18N = {
       'hy-mt-mt3-30b-iq2':
         '가장 큰 모델(30B, 단어마다 3B만 사용)을 강하게 압축, 그래픽 메모리 16GB 이상용이고 더 작으면 일부를 CPU에서 실행',
       'hy-mt-mt3-30b-q4': '가장 큰 모델의 Q4, 그래픽 메모리 24GB 이상 또는 메모리 32GB 이상 Mac용',
+      'hy-mt-mt3-30b-q8':
+        '가장 큰 모델의 Q8, 원본과 거의 같은 품질, 그래픽 메모리 36GB 이상 또는 메모리 48GB 이상 Mac용',
       'whisper-tiny': '가장 작고 빠름, CPU에서도 원활하지만 정확도는 낮음',
       'whisper-base': 'Tiny보다 정확, 일반 음성 자막용',
       'whisper-small': '빠른 자막 추출, 일상적인 작업용',
@@ -179,7 +181,8 @@ const I18N = {
     localModelMt3_7bQ6Label: 'Hy-MT3 7B Q6 · 고품질 (8GB 이상 GPU)',
     localModelMt3_7bQ8Label: 'Hy-MT3 7B Q8 · 고정밀 (12GB 이상 GPU)',
     localModelMt3_30bIq2Label: 'Hy-MT3 30B-A3B IQ2 · 대형 모델 (16GB 이상 GPU)',
-    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 최고 품질 (24GB 이상 GPU / Mac 32GB 이상)',
+    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 고품질 (24GB 이상 GPU / Mac 32GB 이상)',
+    localModelMt3_30bQ8Label: 'Hy-MT3 30B-A3B Q8 · 최고 품질 (36GB 이상 GPU / Mac 48GB 이상)',
     localModelFitLowVram:
       '이 PC의 그래픽카드 메모리는 {have}GB이고, 이 모델의 권장값은 {need}GB입니다. 모델 일부가 CPU에서 돌아가 번역이 훨씬 느려집니다.',
     localModelFitLowRam:
@@ -311,6 +314,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': 'Hy-MT3 · 7B Q8',
       'hy-mt-mt3-30b-iq2': 'Hy-MT3 · 30B-A3B IQ2',
       'hy-mt-mt3-30b-q4': 'Hy-MT3 · 30B-A3B Q4',
+      'hy-mt-mt3-30b-q8': 'Hy-MT3 · 30B-A3B Q8',
       'whisper-tiny': 'Whisper · Tiny',
       'whisper-base': 'Whisper · Base',
       'whisper-small': 'Whisper · Small',
@@ -872,6 +876,8 @@ const I18N = {
       'hy-mt-mt3-30b-iq2':
         'Largest model (30B, 3B active per token), strongly compressed; for 16 GB+ graphics memory, smaller cards run part of it on the CPU',
       'hy-mt-mt3-30b-q4': 'Largest model at Q4, for 24 GB+ graphics memory or a Mac with 32 GB+ memory',
+      'hy-mt-mt3-30b-q8':
+        'Largest model at Q8, close to the original quality, for 36 GB+ graphics memory or a Mac with 48 GB+ memory',
       'whisper-tiny': 'Smallest and fastest, runs on CPU, lower accuracy',
       'whisper-base': 'More accurate than Tiny, for general voice subtitles',
       'whisper-small': 'Fast subtitle extraction for everyday use',
@@ -923,7 +929,8 @@ const I18N = {
     localModelMt3_7bQ6Label: 'Hy-MT3 7B Q6 · High quality (8 GB+ GPU)',
     localModelMt3_7bQ8Label: 'Hy-MT3 7B Q8 · High precision (12 GB+ GPU)',
     localModelMt3_30bIq2Label: 'Hy-MT3 30B-A3B IQ2 · Large model (16 GB+ GPU)',
-    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · Best quality (24 GB+ GPU / Mac 32 GB+)',
+    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · High quality (24 GB+ GPU / Mac 32 GB+)',
+    localModelMt3_30bQ8Label: 'Hy-MT3 30B-A3B Q8 · Best quality (36 GB+ GPU / Mac 48 GB+)',
     localModelFitLowVram:
       "This PC's graphics card has {have} GB of memory; this model recommends {need} GB. Part of the model will run on the CPU, so translation will be much slower.",
     localModelFitLowRam:
@@ -1057,6 +1064,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': 'Hy-MT3 · 7B Q8',
       'hy-mt-mt3-30b-iq2': 'Hy-MT3 · 30B-A3B IQ2',
       'hy-mt-mt3-30b-q4': 'Hy-MT3 · 30B-A3B Q4',
+      'hy-mt-mt3-30b-q8': 'Hy-MT3 · 30B-A3B Q8',
       'whisper-tiny': 'Whisper · Tiny',
       'whisper-base': 'Whisper · Base',
       'whisper-small': 'Whisper · Small',
@@ -1628,6 +1636,8 @@ const I18N = {
       'hy-mt-mt3-30b-iq2':
         '最大のモデル（30B、トークンごとに3Bのみ使用）を強く圧縮、グラフィックメモリ16GB以上向け、それより小さいカードでは一部をCPUで実行',
       'hy-mt-mt3-30b-q4': '最大のモデルのQ4、グラフィックメモリ24GB以上、またはメモリ32GB以上のMac向け',
+      'hy-mt-mt3-30b-q8':
+        '最大のモデルのQ8、元のモデルとほぼ同じ品質、グラフィックメモリ36GB以上、またはメモリ48GB以上のMac向け',
       'whisper-tiny': '最小で最速、CPUでも動作、精度は低め',
       'whisper-base': 'Tinyより高精度、一般的な音声字幕向け',
       'whisper-small': '高速な字幕抽出、日常使用向け',
@@ -1679,7 +1689,8 @@ const I18N = {
     localModelMt3_7bQ6Label: 'Hy-MT3 7B Q6 · 高品質（8GB以上のGPU）',
     localModelMt3_7bQ8Label: 'Hy-MT3 7B Q8 · 高精度（12GB以上のGPU）',
     localModelMt3_30bIq2Label: 'Hy-MT3 30B-A3B IQ2 · 大型モデル（16GB以上のGPU）',
-    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 最高品質（24GB以上のGPU / メモリ32GB以上のMac）',
+    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 高品質（24GB以上のGPU / メモリ32GB以上のMac）',
+    localModelMt3_30bQ8Label: 'Hy-MT3 30B-A3B Q8 · 最高品質（36GB以上のGPU / メモリ48GB以上のMac）',
     localModelFitLowVram:
       'このPCのグラフィックスカードのメモリは{have}GBで、このモデルの推奨値は{need}GBです。モデルの一部がCPUで動くため、翻訳がかなり遅くなります。',
     localModelFitLowRam:
@@ -1812,6 +1823,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': 'Hy-MT3 · 7B Q8',
       'hy-mt-mt3-30b-iq2': 'Hy-MT3 · 30B-A3B IQ2',
       'hy-mt-mt3-30b-q4': 'Hy-MT3 · 30B-A3B Q4',
+      'hy-mt-mt3-30b-q8': 'Hy-MT3 · 30B-A3B Q8',
       'whisper-tiny': 'Whisper · Tiny',
       'whisper-base': 'Whisper · Base',
       'whisper-small': 'Whisper · Small',
@@ -2365,6 +2377,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': '高精度7B（Q8），适合12GB以上显存',
       'hy-mt-mt3-30b-iq2': '最大的模型（30B，每个词元只用3B）高度压缩，适合16GB以上显存，显存更小时部分在CPU运行',
       'hy-mt-mt3-30b-q4': '最大模型的Q4版本，适合24GB以上显存或32GB以上内存的Mac',
+      'hy-mt-mt3-30b-q8': '最大模型的Q8版本，质量接近原始模型，适合36GB以上显存或48GB以上内存的Mac',
       'whisper-tiny': '最小最快，CPU上也能运行，准确度较低',
       'whisper-base': '比Tiny更准确，适用于一般语音字幕',
       'whisper-small': '快速字幕提取，适合日常使用',
@@ -2416,7 +2429,8 @@ const I18N = {
     localModelMt3_7bQ6Label: 'Hy-MT3 7B Q6 · 高质量（8GB以上显卡）',
     localModelMt3_7bQ8Label: 'Hy-MT3 7B Q8 · 高精度（12GB以上显卡）',
     localModelMt3_30bIq2Label: 'Hy-MT3 30B-A3B IQ2 · 大型模型（16GB以上显卡）',
-    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 最高质量（24GB以上显卡 / 32GB以上内存的Mac）',
+    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · 高质量（24GB以上显卡 / 32GB以上内存的Mac）',
+    localModelMt3_30bQ8Label: 'Hy-MT3 30B-A3B Q8 · 最高质量（36GB以上显卡 / 48GB以上内存的Mac）',
     localModelFitLowVram: '这台电脑的显卡显存为{have}GB，此模型推荐{need}GB。模型的一部分会在CPU上运行，翻译会慢很多。',
     localModelFitLowRam: '这台电脑的内存为{have}GB，此模型推荐{need}GB。模型可能无法加载或运行很慢。',
     localReqLabel: '推荐配置',
@@ -2541,6 +2555,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': 'Hy-MT3 · 7B Q8',
       'hy-mt-mt3-30b-iq2': 'Hy-MT3 · 30B-A3B IQ2',
       'hy-mt-mt3-30b-q4': 'Hy-MT3 · 30B-A3B Q4',
+      'hy-mt-mt3-30b-q8': 'Hy-MT3 · 30B-A3B Q8',
       'whisper-tiny': 'Whisper · Tiny',
       'whisper-base': 'Whisper · Base',
       'whisper-small': 'Whisper · Small',
@@ -3104,6 +3119,8 @@ const I18N = {
       'hy-mt-mt3-30b-iq2':
         'Największy model (30B, 3B aktywne na token), mocno skompresowany; dla kart z 16 GB+ VRAM, na mniejszych część działa na CPU',
       'hy-mt-mt3-30b-q4': 'Największy model w Q4, dla kart z 24 GB+ VRAM lub Maca z 32 GB+ pamięci',
+      'hy-mt-mt3-30b-q8':
+        'Największy model w Q8, jakość bliska oryginałowi, dla kart z 36 GB+ VRAM lub Maca z 48 GB+ pamięci',
       'whisper-tiny': 'Najmniejszy i najszybszy, działa na CPU, mniejsza dokładność',
       'whisper-base': 'Dokładniejszy niż Tiny, do ogólnych napisów głosowych',
       'whisper-small': 'Szybka ekstrakcja napisów do codziennego użytku',
@@ -3156,7 +3173,8 @@ const I18N = {
     localModelMt3_7bQ6Label: 'Hy-MT3 7B Q6 · Wysoka jakość (GPU 8 GB+)',
     localModelMt3_7bQ8Label: 'Hy-MT3 7B Q8 · Wysoka precyzja (GPU 12 GB+)',
     localModelMt3_30bIq2Label: 'Hy-MT3 30B-A3B IQ2 · Duży model (GPU 16 GB+)',
-    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · Najwyższa jakość (GPU 24 GB+ / Mac 32 GB+)',
+    localModelMt3_30bQ4Label: 'Hy-MT3 30B-A3B Q4 · Wysoka jakość (GPU 24 GB+ / Mac 32 GB+)',
+    localModelMt3_30bQ8Label: 'Hy-MT3 30B-A3B Q8 · Najwyższa jakość (GPU 36 GB+ / Mac 48 GB+)',
     localModelFitLowVram:
       'Karta graficzna tego komputera ma {have} GB pamięci, a ten model zaleca {need} GB. Część modelu będzie działać na CPU, więc tłumaczenie będzie znacznie wolniejsze.',
     localModelFitLowRam:
@@ -3291,6 +3309,7 @@ const I18N = {
       'hy-mt-mt3-7b-q8': 'Hy-MT3 · 7B Q8',
       'hy-mt-mt3-30b-iq2': 'Hy-MT3 · 30B-A3B IQ2',
       'hy-mt-mt3-30b-q4': 'Hy-MT3 · 30B-A3B Q4',
+      'hy-mt-mt3-30b-q8': 'Hy-MT3 · 30B-A3B Q8',
       'whisper-tiny': 'Whisper · Tiny',
       'whisper-base': 'Whisper · Base',
       'whisper-small': 'Whisper · Small',

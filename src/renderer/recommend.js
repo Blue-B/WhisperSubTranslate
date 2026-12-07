@@ -24,6 +24,7 @@ function recommendSpeechModel({ vramGB, ramGB }) {
 }
 
 const TRANSLATION_TIERS = [
+  { minUsable: 34, id: 'hy-mt-mt3-30b-q8' },
   { minUsable: 22, id: 'hy-mt-mt3-30b-q4' },
   { minUsable: 14, id: 'hy-mt-mt3-30b-iq2' },
   { minUsable: 10, id: 'hy-mt-mt3-7b-q8' },
@@ -43,6 +44,7 @@ function recommendTranslationModel({ vramGB }) {
 //   'short' - neither: this PC does not have enough.
 // needRamGB is the model's recommended RAM; needVramGB its recommended video memory (0 for "any").
 const FIT_USABLE_GB = {
+  'hy-mt-mt3-30b-q8': 34,
   'hy-mt-mt3-30b-q4': 22,
   'hy-mt-mt3-30b-iq2': 14,
   'hy-mt-mt3-7b-q8': 10,

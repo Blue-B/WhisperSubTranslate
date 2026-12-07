@@ -3186,6 +3186,7 @@ function runLocalModelCatalog() {
     'mt3-7b-q8',
     'mt3-30b-iq2',
     'mt3-30b-q4',
+    'mt3-30b-q8',
   ]);
   assert.strictEqual(localTranslator.MODELS['mt3-1.8b'].file, 'Hy-MT3-1.8B-Q4_K_M.gguf');
   assert.deepStrictEqual(

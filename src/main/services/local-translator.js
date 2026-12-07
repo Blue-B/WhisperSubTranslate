@@ -167,6 +167,24 @@ const MODELS = {
     },
     sampling: HY_MT3_30B_SAMPLING,
   },
+  // Q8_0: practically the original quality; the largest file Tencent publishes as GGUF (the BF16 original is not).
+  'mt3-30b-q8': {
+    id: 'mt3-30b-q8',
+    repo: 'tencent/Hy-MT3-30B-A3B-GGUF',
+    revision: 'f42e8581c94e4d1b2259d6171fa199a7fae56edd',
+    file: 'Hy-MT3-30B-A3B-Q8_0.gguf',
+    sizeBytes: 32_791_821_792, // Hugging Face LFS metadata
+    sha256: 'c4254b824fb707f2d253deda4f86d390c3cc9247f0e98ac3ed01f10298c28d25',
+    displayName: 'Hy-MT3 30B-A3B Q8',
+    requirements: {
+      vram: '36GB',
+      ram: '48GB', // also the unified memory a Mac needs
+      diskGB: 32.8,
+      speed: '느림 (최고 품질)',
+      moe: true,
+    },
+    sampling: HY_MT3_30B_SAMPLING,
+  },
 };
 const DEFAULT_MODEL_ID = 'mt3-1.8b';
 // Hy-MT2 ids saved by earlier versions move to the matching Hy-MT3 model.
