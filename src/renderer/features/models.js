@@ -587,7 +587,17 @@ async function modelFit(m, hw) {
   const needRamGB = MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4);
   const sizeGB = _modelSizeGb(m);
   const verdict = judgeModelFit({ id: m.id, vramGB: hw.vramGB, ramGB: hw.ramGB, needVramGB, needRamGB, sizeGB });
-  const why = { verdict, usable: usableVramGB(hw.vramGB), needVramGB, needRamGB, ramGB: hw.ramGB, useGB: sizeGB + 1 };
+  const usable = usableVramGB(hw.vramGB);
+  const why = {
+    verdict,
+    speech: m.category !== 'translation',
+    usable,
+    needVramGB,
+    needRamGB,
+    ramGB: hw.ramGB,
+    // What does not fit in the graphics memory runs from RAM (the file plus about 1 GB of working memory).
+    ramUseGB: Math.max(1, sizeGB + 1 - usable),
+  };
   return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
 }
 
@@ -597,8 +607,10 @@ function fitWhy(D, fit) {
   if (!w || w.verdict === 'good') return '';
   const r = (gb) => Math.round(gb);
   if (w.verdict === 'short') return D.fitWhyShort(r(w.needRamGB), r(w.ramGB));
-  if (w.verdict === 'tight') return D.fitWhyTight(r(w.useGB), r(w.ramGB));
-  return w.usable > 0 ? D.fitWhySlow(r(w.usable), r(w.needVramGB)) : D.fitWhyCpu;
+  if (!(w.usable > 0)) return D.fitWhyCpu;
+  if (w.speech) return D.fitWhySpeechSlow(r(w.usable), r(w.needVramGB));
+  if (w.verdict === 'tight') return D.fitWhyTight(r(w.usable), r(w.ramUseGB), r(w.ramGB));
+  return D.fitWhySlow(r(w.usable), r(w.ramUseGB));
 }
 
 // What the chosen speech and translation models need on this PC, from the same recommended figures as the fit
@@ -617,6 +629,9 @@ function resourceNeeds(speechId, translationId, hw) {
 
 // One row of gauges: graphics memory, RAM and (when given) disk, each "needed / this PC has" with a thin bar.
 // A gauge over its limit fills in the accent colour with an alert glyph and says what happens in its tooltip.
+// What the chosen models will take, each against what this PC has: graphics memory, RAM and (when given) the
+// download against the free disk space. A caption says it is the models' share, not the PC's whole use. A part over its
+// limit fills in the accent colour with an alert glyph and says what happens in its tooltip.
 function renderResourceStrip(el, hw, need, disk = null) {
   const D = I18N[currentUiLang] || I18N.ko;
   const num = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
@@ -636,16 +651,25 @@ function renderResourceStrip(el, hw, need, disk = null) {
     }
     return node;
   };
-  const gpuLabel = String(hw.gpuName || '').replace(/^NVIDIA (GeForce )?/, '') || D.resGpu;
+  const gpuLabel = String(hw.gpuName || '').replace(/^NVIDIA (GeForce )?/, '');
   const cells = [
     hw.vramGB
-      ? cell(gpuLabel, `${num(need.vram)} / ${num(hw.vramGB)} GB`, need.vram / hw.vramGB, D.resVramOver)
+      ? cell(
+          gpuLabel ? `${D.resGpuMem} · ${gpuLabel}` : D.resGpuMem,
+          D.resOf(num(need.vram), num(hw.vramGB)),
+          need.vram / hw.vramGB,
+          D.resVramOver
+        )
       : cell(D.resGpu, D.resNoGpu, null),
   ];
-  if (hw.ramGB) cells.push(cell(D.resRam, `${num(need.ram)} / ${num(hw.ramGB)} GB`, need.ram / hw.ramGB, D.resRamOver));
+  if (hw.ramGB) cells.push(cell(D.resRam, D.resOf(num(need.ram), num(hw.ramGB)), need.ram / hw.ramGB, D.resRamOver));
   if (disk && disk.free != null)
-    cells.push(cell(D.resDisk, `${num(disk.need)} / ${num(disk.free)} GB`, disk.need / disk.free, D.resDiskOver));
-  el.replaceChildren(...cells);
+    cells.push(cell(D.resDisk, D.resDiskOf(num(disk.need), num(disk.free)), disk.need / disk.free, D.resDiskOver));
+  const head = _el('p', 'res-caption');
+  head.append(_el('b', '', D.resCaption), _el('span', '', D.resNotWhole));
+  const row = _el('div', 'res-cells');
+  row.append(...cells);
+  el.replaceChildren(head, row);
 }
 
 function _modelDisplayName(D, m) {
@@ -709,18 +733,88 @@ const QUANT_SCORES = {
   'hy-mt-mt3-30b-q8': { score: 88.7, full: 88.7 },
 };
 
-const _familyPick = new Map(); // group -> index of the compression level the dial shows
+const _familyPick = new Map(); // group -> index of the level the dial shows
 
 function _quantLabel(m) {
   return String(m.name).split(' ').pop();
 }
 
-// One card per model size on the translation tab: a dial from the lightest file to the most precise, and the size,
-// score, fit and Get / Delete of the level it points at. The level in use or installed is where it starts.
-// opts (first-run chooser): picks - its own Map of dial positions, startId - where a dial starts, pickedId - the level
-// already chosen, action(m) - the button in place of Get / Delete.
+// Speech models on one dial from fastest to most accurate (the Sync engine is a separate tool, listed apart).
+// accuracy / speed: a rough 1-10 order for the meters, not a measurement: larger Whisper models are more accurate,
+// turbo is nearly large-v3's accuracy at several times its speed.
+const SPEECH_DIAL = {
+  'whisper-tiny': { stop: 'Tiny', accuracy: 2, speed: 10 },
+  'whisper-base': { stop: 'Base', accuracy: 3, speed: 9 },
+  'whisper-small': { stop: 'Small', accuracy: 5, speed: 7 },
+  'whisper-medium': { stop: 'Medium', accuracy: 7, speed: 4 },
+  'whisper-large-v3-turbo': { stop: 'Turbo', accuracy: 8.5, speed: 8 },
+  'whisper-large-v3': { stop: 'Large v3', accuracy: 9, speed: 2 },
+};
+
+// The dial cards of one tab: translation per size (light, balanced, high), speech as one card; models that are not on
+// a dial (the Sync engine) come back in 'extra' and are listed as rows.
+function modelFamilies(category) {
+  const models = MODEL_CATALOG.filter((m) =>
+    category === 'asr' ? m.category === 'asr' : m.category === 'translation'
+  );
+  if (category !== 'asr') {
+    const families = MODEL_GROUP_ORDER.mt
+      .map((group) => ({ group, rows: models.filter((m) => MODEL_GROUPS[m.id] === group) }))
+      .filter((f) => f.rows.length);
+    return { families, extra: [] };
+  }
+  const order = Object.keys(SPEECH_DIAL);
+  const rows = models.filter((m) => SPEECH_DIAL[m.id]).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return { families: [{ group: 'speech', rows }], extra: models.filter((m) => !SPEECH_DIAL[m.id]) };
+}
+
+function _meterHtml(label, share, words, title = '') {
+  const width = Math.round(Math.max(0.04, Math.min(1, share)) * 100);
+  return `<div class="quant-meter"${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
+}
+
+const SPEED_SHARE = { extreme: 1, fast: 0.9, medium: 0.5, slow: 0.25 };
+
+// Translation quality in plain words, from Tencent's measured scores: the bar puts every size and level on one scale
+// (1.8B about half, 30B nearly full); the numbers are in its tooltip. Speed from the catalog's speed class.
+function _translationMeters(D, m) {
+  const q = QUANT_SCORES[m.id];
+  if (!q) return '';
+  const pct = (q.score / q.full) * 100;
+  const words = q.score >= 88 ? D.levelBest : q.score >= 84 ? D.levelHigh : D.levelMid;
+  const tip = (q.estimate ? D.quantScoreEstimate : D.quantScoreMeasured)(q.full.toFixed(1), Math.round(pct * 10) / 10);
+  const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || '';
+  return (
+    _meterHtml(D.meterQuality, (q.score - 60) / 30, words, `${q.score.toFixed(1)} · ${tip}`) +
+    _meterHtml(D.meterSpeed, SPEED_SHARE[m.speedKey] || 0.5, speed)
+  );
+}
+
+function _speechMeters(D, m) {
+  const level = SPEECH_DIAL[m.id];
+  if (!level) return '';
+  const word = (n) => (n >= 8 ? D.levelHigh : n >= 5 ? D.levelMid : D.levelLow);
+  const speedWord = (n) => (D.modelSpeed || {})[n >= 8 ? 'fast' : n >= 5 ? 'medium' : 'slow'] || '';
+  return (
+    _meterHtml(D.meterAccuracy, level.accuracy / 10, word(level.accuracy), D.meterRough) +
+    _meterHtml(D.meterSpeed, level.speed / 10, speedWord(level.speed), D.meterRough)
+  );
+}
+
+// The recommended graphics memory and RAM of one file, short.
+function _requirementText(D, m) {
+  const vram = String(m.vram).replace('~', '');
+  return m.category === 'translation' ? D.quantReq(vram, MODEL_RAM_GB[m.id] || 4) : D.quantReqVram(vram);
+}
+
+// One card with a dial over related files: a translation size over its compression levels, or the speech models from
+// fastest to most accurate. The level it points at shows its fit (and why), what it needs, how good and fast it is,
+// and Get / Delete. The level in use or installed is where it starts.
+// opts: picks - a Map of dial positions, startId - where a dial starts, pickedId / recommendedId - marks under the
+// levels, action(m) - the button in place of Get / Delete (first-run chooser).
 function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) {
   const picks = opts.picks || _familyPick;
+  const speech = rows[0].category !== 'translation';
   if (!picks.has(group)) {
     const start = [
       rows.findIndex((m) => m.id === opts.startId),
@@ -732,7 +826,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
       start ??
         Math.max(
           0,
-          rows.findIndex((m) => /Q4/.test(_quantLabel(m)))
+          rows.findIndex((m) => /Q4|Turbo/.test(m.name))
         )
     );
   }
@@ -740,16 +834,8 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const m = rows[index];
   const fit = fits.get(m.id) || { tone: 'good', key: '' };
   const why = fitWhy(D, fit);
-  const family = _modelDisplayName(D, m).replace(/\s+\S+$/, '');
-  const q = QUANT_SCORES[m.id];
-  const score = q
-    ? `<p class="quant-score">${_esc(D.quantScoreLabel)} <b>${q.score.toFixed(1)}</b> <span>${_esc(
-        (q.estimate ? D.quantScoreEstimate : D.quantScoreMeasured)(
-          q.full.toFixed(1),
-          Math.round((q.score / q.full) * 1000) / 10
-        )
-      )}</span></p>`
-    : '';
+  const title = speech ? D.familySpeechName : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
+  const stopLabel = (v) => (speech ? SPEECH_DIAL[v.id].stop : _quantLabel(v));
   const stops = rows
     .map((v, i) => {
       const mark =
@@ -763,27 +849,31 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
                 ? D.modelInstalled
                 : '';
       return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
-          <b>${_esc(_quantLabel(v))}</b><span>${_esc(v.size)}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+          <b>${_esc(stopLabel(v))}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
     .join('');
-  return `<div class="model-row model-family" data-card-id="${m.id}" data-cat="mt">
+  const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
+  return `<div class="model-row model-family" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}">
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(family)}${m === inUse ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
-        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
+        <h3 class="model-row-name">${_esc(title)}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
+        <p class="model-row-desc">${_esc((D.familyDesc && D.familyDesc[group]) || '')}</p>
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
       <div class="model-row-actions">${opts.action ? opts.action(m) : _modelActionsHtml(D, m, installedSet.has(m.id))}</div>
       <div class="quant-dial">
-        <span class="quant-end">${_esc(D.quantLighter)}</span>
+        <span class="quant-end">${_esc(ends[0])}</span>
         <div class="quant-track" style="--stops:${rows.length}">
           <input type="range" class="quant-range" data-family="${group}" min="0" max="${rows.length - 1}" step="1" value="${index}" style="--pos:${(index / (rows.length - 1)) * 100}%"
-            aria-label="${_esc(family)}" aria-valuetext="${_esc(`${_quantLabel(m)} ${m.size}`)}" />
+            aria-label="${_esc(title)}" aria-valuetext="${_esc(`${stopLabel(m)} ${m.size}`)}" />
           <div class="quant-stops">${stops}</div>
         </div>
-        <span class="quant-end">${_esc(D.quantMorePrecise)}</span>
+        <span class="quant-end">${_esc(ends[1])}</span>
       </div>
-      ${why ? `<p class="quant-why" data-tone="${fit.tone}">${_esc(why)}</p>` : ''}
-      ${score}
+      <div class="quant-facts">
+        <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}</div>
+        <p class="quant-req">${_esc(_requirementText(D, m))}</p>
+        ${why ? `<p class="quant-why" data-tone="${fit.tone}">${_esc(why)}</p>` : ''}
+      </div>
       ${opts.action ? '' : _modelProgressLine(m)}
     </div>`;
 }
@@ -965,23 +1055,26 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
     const speech = _modelInUse('asr', models);
     const translation = _modelInUse('mt', models);
     renderResourceStrip(strip, hw, resourceNeeds(speech?.id, translation?.id, hw));
-    strip.prepend(_el('span', 'res-caption', D.resInUse));
   }
   let html = '';
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
-  for (const group of MODEL_GROUP_ORDER[tab]) {
-    const rows = inTab.filter((m) => MODEL_GROUPS[m.id] === group);
-    if (!rows.length) continue;
+  const { families, extra } = modelFamilies(tab);
+  html += `<p class="models-guide">${_esc(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation)}</p>`;
+  for (const { group, rows } of families) {
+    const heading = MODEL_GROUP_KEYS[group]
+      ? `<h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]])}</h2>`
+      : '';
     html += `<section class="model-group">
-      <h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]] || group)}</h2>
-      <div class="model-list">${
-        tab === 'mt'
-          ? _modelFamilyHtml(D, group, rows, installedSet, fits, inUse)
-          : rows.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')
-      }</div>
+      ${heading}
+      <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse)}</div>
     </section>`;
   }
+  if (extra.length)
+    html += `<section class="model-group">
+      <h2 class="model-group-title">${_esc(D.modelGroupSync)}</h2>
+      <div class="model-list">${extra.map((m) => _modelRowHtml(D, m, installedSet.has(m.id), fits.get(m.id), maxGb, m === inUse)).join('')}</div>
+    </section>`;
 
   // Hy-MT2 files left by an earlier version: a quiet row at the end of the translation tab, never deleted automatically.
   if (tab === 'mt' && hyMt2Sizes.length) {

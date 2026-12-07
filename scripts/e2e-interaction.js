@@ -107,22 +107,29 @@ async function run() {
     !step2.total
   )
     fail(`First-run step 2 wrong: ${JSON.stringify(step2)}`);
-  // Every row opens the full list: all speech models including Sync with a fit text; translation as one dial card per size.
+  // Every row opens the full list as dial cards: speech is one card over six models with the Sync engine as rows
+  // below, translation one card per size; each with a fit text, meters and what it needs.
   await w.locator('#wizPicks .wiz-row[data-item="speech"]').click();
-  await w.waitForFunction(() => document.querySelectorAll('#wizChoose .wiz-row').length === 8);
-  await w.waitForFunction(
-    () => [...document.querySelectorAll('#wizChoose .wiz-row-fit')].every((el) => el.textContent.trim()),
-    null,
-    { timeout: 30000 }
-  );
+  await w.waitForSelector('#wizChoose .model-family[data-cat="asr"]', { timeout: 30000 });
   const speechList = await w.evaluate(() => ({
-    ids: [...document.querySelectorAll('#wizChoose .wiz-row')].map((row) => row.dataset.model),
-    fits: [...document.querySelectorAll('#wizChoose .wiz-row-fit')].every((el) => el.textContent.trim().length > 0),
-    tag: document.querySelectorAll('#wizChoose .wiz-tag').length,
+    stops: document.querySelectorAll('#wizChoose .quant-stop').length,
+    sync: [...document.querySelectorAll('#wizChoose .wiz-row')].map((row) => row.dataset.model),
+    fits: [...document.querySelectorAll('#wizChoose .model-row-fit, #wizChoose .wiz-row-fit')].every((el) =>
+      el.textContent.trim()
+    ),
+    meters: document.querySelectorAll('#wizChoose .quant-meter').length,
+    req: !!document.querySelector('#wizChoose .quant-req')?.textContent.trim(),
   }));
-  if (!speechList.ids.includes('whisper-large-v2-sync') || !speechList.fits || speechList.tag !== 1)
+  if (
+    speechList.stops !== 6 ||
+    !speechList.sync.includes('whisper-large-v2-sync') ||
+    !speechList.fits ||
+    speechList.meters !== 2 ||
+    !speechList.req
+  )
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
-  await w.locator('#wizChoose .wiz-row[data-model="whisper-base"]').click();
+  await w.locator('#wizChoose .quant-stop[data-family="speech"][data-index="1"]').click();
+  await w.locator('#wizChoose .wiz-pick[data-model="whisper-base"]').click();
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
   // Translation sizes are cards with a compression dial: moving it changes the level the card offers.
@@ -132,10 +139,10 @@ async function run() {
     fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) =>
       el.textContent.trim()
     ),
-    scores: document.querySelectorAll('#wizChoose .quant-score').length,
+    meters: document.querySelectorAll('#wizChoose .quant-meter').length,
     online: !!document.querySelector('#wizChoose .wiz-row[data-model="online"]'),
   }));
-  if (!dial.fits || dial.scores !== 3 || !dial.online)
+  if (!dial.fits || dial.meters !== 6 || !dial.online)
     fail(`Translation chooser cards incomplete: ${JSON.stringify(dial)}`);
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="0"]').click();
   await w.locator('#wizChoose .wiz-pick[data-model="hy-mt-mt3-7b-q4"]').click();
@@ -1261,7 +1268,8 @@ async function run() {
     });
     if (
       page.asr.selected !== 'true' ||
-      page.asr.groups.length !== 3 ||
+      page.asr.groups.length !== 1 ||
+      page.asr.rows !== 3 ||
       page.asr.featured !== 1 ||
       !page.asr.wispy ||
       !page.asr.fits

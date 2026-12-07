@@ -52,10 +52,15 @@ module.exports = {
     modelsStoreDrive: (drive, total) => `${drive} 드라이브 전체 ${total}`,
     quantScoreMeasured: (full, pct) => `압축 안 한 원본 ${full}의 ${pct}% · Tencent 측정`,
     quantScoreEstimate: (full, pct) => `압축 안 한 원본 ${full}의 약 ${pct}% · 추정`,
-    fitWhySlow: (have, need) =>
-      `쓸 수 있는 그래픽 메모리 ${have}GB, 권장 ${need}GB: 모자란 부분을 RAM에서 실행해 느려요`,
-    fitWhyTight: (use, ram) => `실행 중 RAM을 약 ${use}GB 써요(이 PC ${ram}GB): 다른 프로그램을 닫고 쓰세요`,
     fitWhyShort: (need, ram) => `권장 RAM ${need}GB, 이 PC ${ram}GB: 불러오지 못하거나 아주 느릴 수 있어요`,
+    fitWhySlow: (have, ram) => `그래픽 메모리 ${have}GB에 다 안 들어가 나머지 약 ${ram}GB를 RAM에서 실행해요: 느려요`,
+    fitWhyTight: (have, ram, total) =>
+      `그래픽 메모리 ${have}GB를 채우고 나머지 약 ${ram}GB를 RAM에서 써요(이 PC RAM ${total}GB): 다른 프로그램을 닫고 쓰세요`,
+    fitWhySpeechSlow: (have, need) => `쓸 수 있는 그래픽 메모리 ${have}GB, 권장 ${need}GB: 느려질 수 있어요`,
+    quantReq: (vram, ram) => `권장: 그래픽 메모리 ${vram} · RAM ${ram}GB`,
+    quantReqVram: (vram) => `권장: 그래픽 메모리 ${vram}`,
+    resOf: (need, total) => `${total}GB 중 ${need}GB`,
+    resDiskOf: (need, free) => `받을 크기 ${need}GB · 남은 공간 ${free}GB`,
     modelEta: (min) => (min < 1 ? '1분 미만 남음' : `${min}분 남음`),
     chipLanguages: (n) => `${n}개 언어`,
     chipGpuDownloading: (p) => `GPU 가속 받는 중 ${p}%`,
@@ -151,11 +156,15 @@ module.exports = {
     modelsStoreDrive: (drive, total) => `Drive ${drive}, ${total} in total`,
     quantScoreMeasured: (full, pct) => `${pct}% of the uncompressed original (${full}) · measured by Tencent`,
     quantScoreEstimate: (full, pct) => `about ${pct}% of the uncompressed original (${full}) · estimate`,
-    fitWhySlow: (have, need) =>
-      `${have} GB of graphics memory usable, ${need} GB recommended: the rest runs from RAM, so it is slow`,
-    fitWhyTight: (use, ram) =>
-      `Uses about ${use} GB of RAM while running (this PC: ${ram} GB): close other programs first`,
     fitWhyShort: (need, ram) => `${need} GB of RAM recommended, this PC has ${ram} GB: it may not load or be very slow`,
+    fitWhySlow: (have, ram) => `Does not fit in ${have} GB of graphics memory, so about ${ram} GB runs from RAM: slow`,
+    fitWhyTight: (have, ram, total) =>
+      `Fills ${have} GB of graphics memory and uses about ${ram} GB of RAM (this PC: ${total} GB): close other programs first`,
+    fitWhySpeechSlow: (have, need) => `${have} GB of graphics memory usable, ${need} GB recommended: it may be slow`,
+    quantReq: (vram, ram) => `Recommended: ${vram} graphics memory · ${ram} GB RAM`,
+    quantReqVram: (vram) => `Recommended: ${vram} graphics memory`,
+    resOf: (need, total) => `${need} of ${total} GB`,
+    resDiskOf: (need, free) => `${need} GB download · ${free} GB free`,
     modelEta: (min) => (min < 1 ? 'under 1 min left' : `${min} min left`),
     chipLanguages: (n) => `${n} languages`,
     chipGpuDownloading: (p) => `GPU pack ${p}%`,
@@ -245,11 +254,16 @@ module.exports = {
     modelsStoreDrive: (drive, total) => `${drive} ドライブ 全体 ${total}`,
     quantScoreMeasured: (full, pct) => `圧縮していない元のモデル ${full} の ${pct}% · Tencent 測定`,
     quantScoreEstimate: (full, pct) => `圧縮していない元のモデル ${full} の約 ${pct}% · 推定`,
-    fitWhySlow: (have, need) =>
-      `使えるグラフィックメモリ ${have}GB、推奨 ${need}GB: 足りない分をRAMで実行するため遅くなります`,
-    fitWhyTight: (use, ram) =>
-      `実行中にRAMを約 ${use}GB 使います(このPC ${ram}GB): 他のプログラムを閉じてから使ってください`,
     fitWhyShort: (need, ram) => `推奨RAM ${need}GB、このPC ${ram}GB: 読み込めないか、とても遅くなることがあります`,
+    fitWhySlow: (have, ram) =>
+      `グラフィックメモリ ${have}GB に収まらず、残り約 ${ram}GB をRAMで実行します: 遅くなります`,
+    fitWhyTight: (have, ram, total) =>
+      `グラフィックメモリ ${have}GB を使い切り、残り約 ${ram}GB をRAMで使います(このPCのRAM ${total}GB): 他のプログラムを閉じてから使ってください`,
+    fitWhySpeechSlow: (have, need) => `使えるグラフィックメモリ ${have}GB、推奨 ${need}GB: 遅くなることがあります`,
+    quantReq: (vram, ram) => `推奨: グラフィックメモリ ${vram} · RAM ${ram}GB`,
+    quantReqVram: (vram) => `推奨: グラフィックメモリ ${vram}`,
+    resOf: (need, total) => `${total}GB 中 ${need}GB`,
+    resDiskOf: (need, free) => `ダウンロード ${need}GB · 空き ${free}GB`,
     modelEta: (min) => (min < 1 ? '残り1分未満' : `残り${min}分`),
     chipLanguages: (n) => `${n}言語`,
     chipGpuDownloading: (p) => `GPU パック ${p}%`,
@@ -344,9 +358,15 @@ module.exports = {
     modelsStoreDrive: (drive, total) => `${drive} 盘 共 ${total}`,
     quantScoreMeasured: (full, pct) => `未压缩原始模型 ${full} 的 ${pct}% · Tencent 实测`,
     quantScoreEstimate: (full, pct) => `约为未压缩原始模型 ${full} 的 ${pct}% · 估计`,
-    fitWhySlow: (have, need) => `可用显存 ${have}GB，建议 ${need}GB：不足部分在内存中运行，速度较慢`,
-    fitWhyTight: (use, ram) => `运行时约占用 ${use}GB 内存（这台电脑 ${ram}GB）：请先关闭其他程序`,
     fitWhyShort: (need, ram) => `建议内存 ${need}GB，这台电脑 ${ram}GB：可能无法加载或非常慢`,
+    fitWhySlow: (have, ram) => `${have}GB 显存放不下，其余约 ${ram}GB 在内存中运行：速度较慢`,
+    fitWhyTight: (have, ram, total) =>
+      `占满 ${have}GB 显存，另用约 ${ram}GB 内存（这台电脑内存 ${total}GB）：请先关闭其他程序`,
+    fitWhySpeechSlow: (have, need) => `可用显存 ${have}GB，建议 ${need}GB：可能较慢`,
+    quantReq: (vram, ram) => `建议：显存 ${vram} · 内存 ${ram}GB`,
+    quantReqVram: (vram) => `建议：显存 ${vram}`,
+    resOf: (need, total) => `${total}GB 中的 ${need}GB`,
+    resDiskOf: (need, free) => `下载 ${need}GB · 剩余 ${free}GB`,
     modelEta: (min) => (min < 1 ? '剩余不到 1 分钟' : `剩余 ${min} 分钟`),
     chipLanguages: (n) => `${n} 种语言`,
     chipGpuDownloading: (p) => `GPU 加速包 ${p}%`,
@@ -440,12 +460,16 @@ module.exports = {
     modelsStoreDrive: (drive, total) => `Dysk ${drive}, łącznie ${total}`,
     quantScoreMeasured: (full, pct) => `${pct}% nieskompresowanego oryginału (${full}) · pomiar Tencent`,
     quantScoreEstimate: (full, pct) => `około ${pct}% nieskompresowanego oryginału (${full}) · szacunek`,
-    fitWhySlow: (have, need) =>
-      `Dostępne ${have} GB pamięci graficznej, zalecane ${need} GB: reszta działa w RAM, więc wolno`,
-    fitWhyTight: (use, ram) =>
-      `Zajmuje ok. ${use} GB RAM podczas pracy (ten komputer: ${ram} GB): najpierw zamknij inne programy`,
     fitWhyShort: (need, ram) =>
       `Zalecane ${need} GB RAM, ten komputer ma ${ram} GB: może się nie wczytać albo działać bardzo wolno`,
+    fitWhySlow: (have, ram) => `Nie mieści się w ${have} GB pamięci graficznej, ok. ${ram} GB działa w RAM: wolno`,
+    fitWhyTight: (have, ram, total) =>
+      `Zajmuje ${have} GB pamięci graficznej i ok. ${ram} GB RAM (ten komputer: ${total} GB): najpierw zamknij inne programy`,
+    fitWhySpeechSlow: (have, need) => `Dostępne ${have} GB pamięci graficznej, zalecane ${need} GB: może działać wolno`,
+    quantReq: (vram, ram) => `Zalecane: ${vram} pamięci graficznej · ${ram} GB RAM`,
+    quantReqVram: (vram) => `Zalecane: ${vram} pamięci graficznej`,
+    resOf: (need, total) => `${need} z ${total} GB`,
+    resDiskOf: (need, free) => `Pobieranie ${need} GB · wolne ${free} GB`,
     modelEta: (min) => (min < 1 ? 'zostało mniej niż 1 min' : `zostało ${min} min`),
     chipLanguages: (n) => `${n} języków`,
     chipGpuDownloading: (p) => `Pakiet GPU ${p}%`,

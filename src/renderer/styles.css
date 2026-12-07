@@ -2407,11 +2407,13 @@ textarea:focus-visible {
 }
 /* This PC against the chosen models: graphics memory, RAM, disk in one row, each "needed / has" over a thin bar. */
 .res-strip {
+  margin: 18px 0 14px;
+}
+.res-cells {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 24px;
-  margin: 18px 0 14px;
 }
 .res-strip:empty {
   display: none;
@@ -2424,9 +2426,6 @@ textarea:focus-visible {
   row-gap: 6px;
 }
 .res-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
 }
@@ -2468,15 +2467,26 @@ textarea:focus-visible {
   background: var(--accent);
 }
 #viewModels .res-strip {
-  grid-auto-columns: minmax(0, 240px);
-  justify-content: start;
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding-left: 24px;
 }
+#viewModels .res-cells {
+  grid-auto-columns: minmax(0, 280px);
+  justify-content: start;
+}
+/* "What the chosen models will take" with a quiet note that it is not the PC's total use. */
 .res-caption {
-  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 10px;
   font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
+  color: var(--text-3);
+}
+.res-caption b {
+  font-weight: 600;
+  color: var(--text);
 }
 .sheet-foot {
   display: flex;
@@ -3542,6 +3552,18 @@ select.form-input {
   flex-direction: column;
   gap: 8px;
 }
+.wiz-choose .models-guide {
+  margin: 0;
+  padding: 14px 18px 4px;
+}
+.models-guide {
+  margin: 4px 0 6px;
+  max-width: 72ch;
+  color: var(--text-2);
+  font-size: calc(14px * var(--text-scale));
+  line-height: 1.55;
+  word-break: keep-all;
+}
 .models-note {
   margin: 0 0 4px;
   color: var(--text-2);
@@ -3787,8 +3809,55 @@ select.form-input {
   min-height: 1.2em;
   color: var(--accent-text);
 }
-.quant-why {
+/* Under the dial: plain-word meters (quality or accuracy, speed), what it needs, and why it fits or not. */
+.quant-facts {
   grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+.quant-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 28px;
+}
+.quant-meters:empty {
+  display: none;
+}
+.quant-meter {
+  display: grid;
+  grid-template-columns: 6.5em minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(13.5px * var(--text-scale));
+}
+.quant-meter-label {
+  color: var(--text-2);
+}
+.quant-meter-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  overflow: hidden;
+}
+.quant-meter-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text-2);
+}
+.quant-meter-words {
+  min-width: 3em;
+  font-weight: 600;
+  color: var(--text);
+}
+.quant-req {
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.quant-why {
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
 }
@@ -3807,17 +3876,6 @@ select.form-input {
 .wiz-choose .model-family .model-row-fit {
   grid-column: 1 / -1;
   grid-row: 2;
-}
-.quant-score {
-  grid-column: 1 / -1;
-  font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.quant-score b {
-  margin-right: 6px;
-  font-weight: 600;
-  color: var(--text);
 }
 
 .model-row-actions {

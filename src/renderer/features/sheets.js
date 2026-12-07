@@ -353,10 +353,11 @@ function _wizardPcStep() {
   document.getElementById('wizBody').replaceChildren(hardware, list);
 }
 
-// Step 2b: every model of one part with its size, recommended graphics memory and how it fits this PC.
+// Step 2b: the models of one part as the Models page shows them: dial cards (speech from fastest to most accurate,
+// translation per size over its compression levels), each with "Choose this". Speech lists the Sync engine below as
+// rows; translation ends with the online-translator row.
 async function _wizardChooseStep(part) {
   const d = I18N[currentUiLang] || I18N.ko;
-  const category = part === 'speech' ? 'asr' : 'translation';
   _wizardChrome({
     title: part === 'speech' ? d.wizChooseSpeechTitle : d.wizChooseTrTitle,
     sub: d.wizChooseSub,
@@ -367,74 +368,34 @@ async function _wizardChooseStep(part) {
   const list = _el('div', 'wiz-list wiz-choose');
   list.id = 'wizChoose';
   body.replaceChildren(list);
-  if (part === 'translation') return _wizardChooseTranslation(d, list);
-  const models = MODEL_CATALOG.filter((m) => m.category === category);
-  // Rows appear at once; the fit text for this PC fills in as each check finishes (checking memory takes a moment).
-  const fitCells = new Map();
-  for (const m of models) {
-    const row = _el('button', 'wiz-row is-choice');
-    row.type = 'button';
-    row.dataset.model = m.id;
-    row.setAttribute('role', 'radio');
-    row.setAttribute('aria-checked', String(m.id === _wiz.picks[part]));
-    const text = _el('span', 'wiz-row-text');
-    const name = _el('span', 'wiz-row-name', _modelDisplayName(d, m));
-    if (m.id === _wiz.recommended[part].id) name.appendChild(_el('span', 'wiz-tag', d.wizChooseRecommended));
-    text.append(name, _el('span', 'wiz-row-reason', (d.modelDescriptions && d.modelDescriptions[m.id]) || m.desc));
-    const size = _el('span', 'wiz-row-size');
-    size.append(
-      _el('span', '', m.size.replace('~', '')),
-      _el('span', 'wiz-row-sub', `${d.modelMetaVram || 'VRAM'} ${m.vram.replace('~', '')}`)
-    );
-    const fitEl = _el('span', 'wiz-row-fit');
-    fitEl.append(_el('span', 'fit-dot'), _el('span', ''));
-    fitCells.set(m, fitEl);
-    row.append(text, size, fitEl);
-    row.addEventListener('click', () => {
-      _wiz.picks[part] = m.id;
-      _wiz.picks[`${part}Chosen`] = m.id !== _wiz.recommended[part].id;
-      _wizardPcStep();
-    });
-    list.appendChild(row);
-  }
-  const hw2 = await readModelsHardware();
-  await Promise.all(
-    models.map(async (m) => {
-      const fit = await modelFit(m, hw2);
-      const cell = fitCells.get(m);
-      cell.dataset.tone = fit.tone;
-      cell.title = fitWhy(d, fit);
-      cell.lastChild.textContent = d[fit.key] || '';
-    })
-  );
-}
-
-const _wizFamilyPick = new Map(); // dial positions in the first-run translation chooser
-
-// Translation in the first-run setup: the same cards as the Models page, one per size with a dial over its
-// compression levels, each with "Choose this"; the online-translator row stays at the end.
-async function _wizardChooseTranslation(d, list) {
-  const models = MODEL_CATALOG.filter((m) => m.category === 'translation');
+  const { families, extra } = modelFamilies(part === 'speech' ? 'asr' : 'translation');
   const hw = await readModelsHardware();
   const fits = new Map();
-  await Promise.all(models.map(async (m) => fits.set(m.id, await modelFit(m, hw))));
-  const recommendedId = _wiz.recommended.translation.id;
+  await Promise.all(
+    [...families.flatMap((f) => f.rows), ...extra].map(async (m) => fits.set(m.id, await modelFit(m, hw)))
+  );
+  const recommendedId = _wiz.recommended[part].id;
+  const choose = (id) => {
+    _wiz.picks[part] = id;
+    _wiz.picks[`${part}Chosen`] = id !== recommendedId;
+    _wizardPcStep();
+  };
   const paint = (focusGroup = null) => {
-    let html = '';
-    for (const group of MODEL_GROUP_ORDER.mt) {
-      const rows = models.filter((m) => MODEL_GROUPS[m.id] === group);
+    let html = `<p class="models-guide">${_esc(part === 'speech' ? d.modelsGuideSpeech : d.modelsGuideTranslation)}</p>`;
+    for (const { group, rows } of families) {
       const inFamily = (id) => rows.some((m) => m.id === id);
       html += _modelFamilyHtml(d, group, rows, new Set(), fits, null, {
         picks: _wizFamilyPick,
-        startId: inFamily(_wiz.picks.translation) ? _wiz.picks.translation : recommendedId,
-        pickedId: _wiz.picks.translation,
+        startId: inFamily(_wiz.picks[part]) ? _wiz.picks[part] : recommendedId,
+        pickedId: _wiz.picks[part],
         recommendedId,
         action: (m) =>
-          `<button type="button" class="btn btn-sm ${m.id === _wiz.picks.translation ? 'btn-secondary' : 'btn-primary'} wiz-pick" data-model="${m.id}">${_esc(m.id === _wiz.picks.translation ? d.wizPicked : d.wizPickThis)}</button>`,
+          `<button type="button" class="btn btn-sm ${m.id === _wiz.picks[part] ? 'btn-secondary' : 'btn-primary'} wiz-pick" data-model="${m.id}">${_esc(m.id === _wiz.picks[part] ? d.wizPicked : d.wizPickThis)}</button>`,
       });
     }
     setSafeHtml(list, html);
-    list.appendChild(_wizardOnlineRow(d));
+    for (const m of extra) list.appendChild(_wizardModelRow(d, part, m, fits.get(m.id), choose));
+    if (part === 'translation') list.appendChild(_wizardOnlineRow(d));
     const move = (group, index) => {
       _wizFamilyPick.set(group, Number(index));
       paint(group);
@@ -446,15 +407,34 @@ async function _wizardChooseTranslation(d, list) {
       stop.addEventListener('click', () => move(stop.dataset.family, stop.dataset.index));
     });
     list.querySelectorAll('.wiz-pick').forEach((button) => {
-      button.addEventListener('click', () => {
-        _wiz.picks.translation = button.dataset.model;
-        _wiz.picks.translationChosen = button.dataset.model !== recommendedId;
-        _wizardPcStep();
-      });
+      button.addEventListener('click', () => choose(button.dataset.model));
     });
     if (focusGroup) list.querySelector(`.quant-range[data-family="${focusGroup}"]`)?.focus();
   };
   paint();
+}
+
+const _wizFamilyPick = new Map(); // dial positions in the first-run chooser
+
+// A model outside the dials (the Sync engine) as one choice row with its size and fit.
+function _wizardModelRow(d, part, m, fit, choose) {
+  const row = _el('button', 'wiz-row is-choice');
+  row.type = 'button';
+  row.dataset.model = m.id;
+  row.setAttribute('role', 'radio');
+  row.setAttribute('aria-checked', String(m.id === _wiz.picks[part]));
+  const text = _el('span', 'wiz-row-text');
+  text.append(
+    _el('span', 'wiz-row-name', _modelDisplayName(d, m)),
+    _el('span', 'wiz-row-reason', (d.modelDescriptions && d.modelDescriptions[m.id]) || m.desc)
+  );
+  const fitEl = _el('span', 'wiz-row-fit');
+  fitEl.dataset.tone = fit?.tone || 'good';
+  fitEl.title = fitWhy(d, fit);
+  fitEl.append(_el('span', 'fit-dot'), _el('span', '', d[fit?.key] || ''));
+  row.append(text, _el('span', 'wiz-row-size', m.size.replace('~', '')), fitEl);
+  row.addEventListener('click', () => choose(m.id));
+  return row;
 }
 
 // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
