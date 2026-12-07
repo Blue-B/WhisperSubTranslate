@@ -118,23 +118,33 @@ async function run() {
       el.textContent.trim()
     ),
     meters: document.querySelectorAll('#wizChoose .quant-meter').length,
-    req: !!document.querySelector('#wizChoose .quant-req')?.textContent.trim(),
+    req: !!document.querySelector('#wizChoose .model-family .model-row-fit')?.title,
+    glyphs: document.querySelectorAll('#wizChoose .quant-stop .quant-fit').length,
   }));
   if (
     speechList.stops !== 6 ||
     !speechList.sync.includes('whisper-large-v2-sync') ||
     !speechList.fits ||
     speechList.meters !== 2 ||
-    !speechList.req
+    !speechList.req ||
+    speechList.glyphs !== 6
   )
     fail(`Speech chooser incomplete: ${JSON.stringify(speechList)}`);
+  // Selecting only marks the card; the footer button confirms.
   await w.locator('#wizChoose .quant-stop[data-family="speech"][data-index="1"]').click();
-  await w.locator('#wizChoose .wiz-pick[data-model="whisper-base"]').click();
+  const pendingOnly = await w.evaluate(() => ({
+    still: !!document.getElementById('wizChoose'),
+    selected: document.querySelector('#wizChoose .model-family[aria-checked="true"]')?.dataset.cardId,
+    pick: _wiz.picks.speech,
+  }));
+  if (!pendingOnly.still || pendingOnly.selected !== 'whisper-base' || pendingOnly.pick === 'whisper-base')
+    fail(`Speech chooser must select first, then confirm: ${JSON.stringify(pendingOnly)}`);
+  await w.locator('#wizNext').click();
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
   // Translation sizes are cards with a compression dial: moving it changes the level the card offers.
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="1"]').click();
-  await w.waitForSelector('#wizChoose .wiz-pick[data-model="hy-mt-mt3-7b-q6"]');
+  await w.waitForSelector('#wizChoose .model-family[data-card-id="hy-mt-mt3-7b-q6"][aria-checked="true"]');
   const dial = await w.evaluate(() => ({
     fits: [...document.querySelectorAll('#wizChoose .model-family .model-row-fit')].every((el) =>
       el.textContent.trim()
@@ -145,7 +155,7 @@ async function run() {
   if (!dial.fits || dial.meters !== 6 || !dial.online)
     fail(`Translation chooser cards incomplete: ${JSON.stringify(dial)}`);
   await w.locator('#wizChoose .quant-stop[data-family="balanced"][data-index="0"]').click();
-  await w.locator('#wizChoose .wiz-pick[data-model="hy-mt-mt3-7b-q4"]').click();
+  await w.locator('#wizNext').click();
   const chosen = await w.evaluate(() => ({
     speech: _wiz.picks.speech,
     translation: _wiz.picks.translation,
@@ -157,6 +167,7 @@ async function run() {
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
   await w.locator('#wizChoose .wiz-row[data-model="online"]').click();
+  await w.locator('#wizNext').click();
   const online = await w.evaluate(() => ({
     pick: _wiz.picks.translation,
     downloads: _wizardItems({ forDownload: true }).map((item) => item.key),
@@ -170,7 +181,9 @@ async function run() {
   });
   await w.locator('#wizPicks .wiz-row[data-item="translation"]').click();
   await w.waitForFunction(() => document.querySelectorAll('#wizChoose .model-family').length === 3);
-  await w.locator('#wizChoose .wiz-pick[data-model="hy-mt-mt3-1.8b"]').click();
+  await w.locator('#wizChoose .model-family[data-card-id^="hy-mt-mt3-1.8b"]').click({ position: { x: 20, y: 20 } });
+  await w.locator('#wizChoose .quant-stop[data-family="light"][data-index="0"]').click();
+  await w.locator('#wizNext').click();
   // The translation model fails while the speech model is still downloading (held open by the test).
   await w.evaluate(() => {
     downloadCatalogModel = (m) => {

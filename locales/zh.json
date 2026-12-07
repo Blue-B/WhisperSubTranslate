@@ -116,8 +116,8 @@
     "whisper-medium": "准确度与速度平衡",
     "whisper-large-v3-turbo": "Large级准确度，速度快8倍，有显卡时推荐",
     "whisper-large-v3": "比turbo慢但更准确，长视频的字幕时间可能偏移 (F16 约3.1GB)",
-    "whisper-large-v2-sync": "修复字幕不同步的独立引擎(Faster-Whisper)，首次使用需下载约4.5GB引擎和模型，NVIDIA使用CUDA，AMD/Intel使用CPU，日常推荐large-v3-turbo",
-    "whisper-large-v2-sync-lite": "以int8轻量运行与Sync相同的文件，无需额外下载（共用引擎和模型约4.5GB），NVIDIA使用CUDA，AMD/Intel使用CPU"
+    "whisper-large-v2-sync": "修复字幕不同步的独立引擎，首次使用下载约4.5GB",
+    "whisper-large-v2-sync-lite": "Sync 引擎的轻量版，使用相同文件"
   },
   "modelSpeed": {
     "extreme": "极快",
@@ -443,7 +443,7 @@
   "quantLighter": "更轻",
   "quantMorePrecise": "更准确",
   "resCaption": "所选模型将占用",
-  "resNotWhole": "不是整台电脑的用量，其他程序另外占用",
+  "resNotWhole": "不是整台电脑的用量",
   "resGpuMem": "显存",
   "meterQuality": "翻译质量",
   "meterAccuracy": "准确度",
@@ -457,16 +457,20 @@
   "dialMoreAccurate": "更准确",
   "familySpeechName": "语音识别 (Whisper)",
   "modelGroupSync": "修复同步的独立引擎",
-  "modelsGuideTranslation": "模型越大(1.8B → 7B → 30B)翻译越自然。拖动卡片上的滑块选择级别：左边文件更小更轻，右边更接近原始模型。显示“适合这台电脑”的模型中最大的一个，就是这台电脑的最佳选择。",
-  "modelsGuideSpeech": "越往右，转写越准确，但越慢。有显卡时，Turbo 的准确度和速度最平衡。",
+  "modelsGuideTranslation": "模型越大、越往右，翻译越准确",
+  "modelsGuideSpeech": "越往右越准确，但越慢",
   "familyDesc": {
     "light": "最快最轻，任何电脑都能流畅运行的默认模型",
     "balanced": "翻译比1.8B更自然，但更慢",
     "high": "最准确，适合内存充足的电脑",
     "speech": "把语音转成文字的模型"
   },
+  "wizChooseSpeechSub": "越往右越准确，但越慢",
+  "wizChooseTrSub": "模型越大、越往右，翻译越准确",
+  "legendGood": "适合这台电脑",
+  "legendWarn": "较慢或吃力",
   "resGpu": "显卡",
-  "resRam": "内存 (RAM)",
+  "resRam": "内存",
   "resDisk": "磁盘",
   "resNoGpu": "无，使用 CPU 运行",
   "resVramOver": "显存不足，部分模型在内存中运行，可能较慢",

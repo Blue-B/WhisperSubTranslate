@@ -354,15 +354,24 @@ function _wizardPcStep() {
 }
 
 // Step 2b: the models of one part as the Models page shows them: dial cards (speech from fastest to most accurate,
-// translation per size over its compression levels), each with "Choose this". Speech lists the Sync engine below as
-// rows; translation ends with the online-translator row.
+// translation per size over its compression levels). Moving a dial or clicking a card or row only selects it; the
+// footer button confirms the selection. Speech lists the Sync engine below as rows; translation ends with the
+// online-translator row.
 async function _wizardChooseStep(part) {
   const d = I18N[currentUiLang] || I18N.ko;
+  let pending = _wiz.picks[part];
+  const recommendedId = _wiz.recommended[part].id;
+  const confirm = () => {
+    _wiz.picks[part] = pending;
+    _wiz.picks[`${part}Chosen`] = pending !== recommendedId;
+    _wizardPcStep();
+  };
   _wizardChrome({
     title: part === 'speech' ? d.wizChooseSpeechTitle : d.wizChooseTrTitle,
-    sub: d.wizChooseSub,
+    sub: part === 'speech' ? d.wizChooseSpeechSub : d.wizChooseTrSub,
     pose: 'idle',
     back: _wizardPcStep,
+    next: { label: d.wizPickThis, run: confirm },
   });
   const body = document.getElementById('wizBody');
   const list = _el('div', 'wiz-list wiz-choose');
@@ -374,55 +383,61 @@ async function _wizardChooseStep(part) {
   await Promise.all(
     [...families.flatMap((f) => f.rows), ...extra].map(async (m) => fits.set(m.id, await modelFit(m, hw)))
   );
-  const recommendedId = _wiz.recommended[part].id;
-  const choose = (id) => {
-    _wiz.picks[part] = id;
-    _wiz.picks[`${part}Chosen`] = id !== recommendedId;
-    _wizardPcStep();
-  };
   const paint = (focusGroup = null) => {
-    let html = `<p class="models-guide">${_esc(part === 'speech' ? d.modelsGuideSpeech : d.modelsGuideTranslation)}</p>`;
+    let html = dialLegendHtml(d);
     for (const { group, rows } of families) {
       const inFamily = (id) => rows.some((m) => m.id === id);
       html += _modelFamilyHtml(d, group, rows, new Set(), fits, null, {
         picks: _wizFamilyPick,
-        startId: inFamily(_wiz.picks[part]) ? _wiz.picks[part] : recommendedId,
-        pickedId: _wiz.picks[part],
+        startId: inFamily(pending) ? pending : inFamily(recommendedId) ? recommendedId : null,
+        pickedId: pending,
         recommendedId,
-        action: (m) =>
-          `<button type="button" class="btn btn-sm ${m.id === _wiz.picks[part] ? 'btn-secondary' : 'btn-primary'} wiz-pick" data-model="${m.id}">${_esc(m.id === _wiz.picks[part] ? d.wizPicked : d.wizPickThis)}</button>`,
+        selectable: true,
       });
     }
     setSafeHtml(list, html);
-    for (const m of extra) list.appendChild(_wizardModelRow(d, part, m, fits.get(m.id), choose));
-    if (part === 'translation') list.appendChild(_wizardOnlineRow(d));
-    const move = (group, index) => {
-      _wizFamilyPick.set(group, Number(index));
-      paint(group);
-    };
+    for (const m of extra) list.appendChild(_wizardModelRow(d, m, fits.get(m.id), pending, select));
+    if (part === 'translation') list.appendChild(_wizardOnlineRow(d, pending, select));
     list.querySelectorAll('.quant-range').forEach((range) => {
       range.addEventListener('input', () => move(range.dataset.family, range.value));
     });
     list.querySelectorAll('.quant-stop').forEach((stop) => {
-      stop.addEventListener('click', () => move(stop.dataset.family, stop.dataset.index));
+      stop.addEventListener('click', (event) => {
+        event.stopPropagation();
+        move(stop.dataset.family, stop.dataset.index);
+      });
     });
-    list.querySelectorAll('.wiz-pick').forEach((button) => {
-      button.addEventListener('click', () => choose(button.dataset.model));
+    list.querySelectorAll('.model-family').forEach((card) => {
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('.quant-range')) return;
+        select(card.dataset.cardId);
+      });
     });
     if (focusGroup) list.querySelector(`.quant-range[data-family="${focusGroup}"]`)?.focus();
+  };
+  // A dial move selects the level it lands on.
+  const move = (group, index) => {
+    _wizFamilyPick.set(group, Number(index));
+    const family = families.find((f) => f.group === group);
+    pending = family.rows[Math.min(Number(index), family.rows.length - 1)].id;
+    paint(group);
+  };
+  const select = (id) => {
+    pending = id;
+    paint();
   };
   paint();
 }
 
 const _wizFamilyPick = new Map(); // dial positions in the first-run chooser
 
-// A model outside the dials (the Sync engine) as one choice row with its size and fit.
-function _wizardModelRow(d, part, m, fit, choose) {
+// A model outside the dials (the Sync engine) as one selectable row with its size and fit.
+function _wizardModelRow(d, m, fit, pending, select) {
   const row = _el('button', 'wiz-row is-choice');
   row.type = 'button';
   row.dataset.model = m.id;
   row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(m.id === _wiz.picks[part]));
+  row.setAttribute('aria-checked', String(m.id === pending));
   const text = _el('span', 'wiz-row-text');
   text.append(
     _el('span', 'wiz-row-name', _modelDisplayName(d, m)),
@@ -433,25 +448,21 @@ function _wizardModelRow(d, part, m, fit, choose) {
   fitEl.title = fitWhy(d, fit);
   fitEl.append(_el('span', 'fit-dot'), _el('span', '', d[fit?.key] || ''));
   row.append(text, _el('span', 'wiz-row-size', m.size.replace('~', '')), fitEl);
-  row.addEventListener('click', () => choose(m.id));
+  row.addEventListener('click', () => select(m.id));
   return row;
 }
 
 // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later.
-function _wizardOnlineRow(d) {
+function _wizardOnlineRow(d, pending, select) {
   const row = _el('button', 'wiz-row is-choice');
   row.type = 'button';
   row.dataset.model = WIZ_ONLINE;
   row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(_wiz.picks.translation === WIZ_ONLINE));
+  row.setAttribute('aria-checked', String(pending === WIZ_ONLINE));
   const text = _el('span', 'wiz-row-text');
   text.append(_el('span', 'wiz-row-name', d.wizOnlineName), _el('span', 'wiz-row-reason', d.wizOnlineReason));
   row.append(text, _el('span', 'wiz-row-size'), _el('span', 'wiz-row-fit'));
-  row.addEventListener('click', () => {
-    _wiz.picks.translation = WIZ_ONLINE;
-    _wiz.picks.translationChosen = true;
-    _wizardPcStep();
-  });
+  row.addEventListener('click', () => select(WIZ_ONLINE));
   return row;
 }
 

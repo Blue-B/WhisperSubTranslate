@@ -2420,16 +2420,22 @@ textarea:focus-visible {
 }
 .res-cell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
   align-items: baseline;
   column-gap: 8px;
   row-gap: 6px;
 }
 .res-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
 }
 .res-value {
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2440,6 +2446,7 @@ textarea:focus-visible {
 }
 .res-bar {
   grid-column: 1 / -1;
+  justify-self: stretch;
   height: 6px;
   border-radius: 3px;
   background: var(--bg-sunken);
@@ -3554,15 +3561,48 @@ select.form-input {
 }
 .wiz-choose .models-guide {
   margin: 0;
-  padding: 14px 18px 4px;
+  padding: 12px 18px 2px;
 }
+/* How to read the dial in one line, with the two glyphs under its levels. */
 .models-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
   margin: 4px 0 6px;
-  max-width: 72ch;
   color: var(--text-2);
   font-size: calc(14px * var(--text-scale));
-  line-height: 1.55;
-  word-break: keep-all;
+}
+.dial-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: calc(13px * var(--text-scale));
+}
+.dial-legend .quant-fit + * {
+  margin-right: 8px;
+}
+.quant-fit {
+  display: inline-block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  background: var(--text-3);
+  mask: var(--glyph-check) center / contain no-repeat;
+  -webkit-mask: var(--glyph-check) center / contain no-repeat;
+}
+.dial-legend .quant-fit {
+  margin-left: 0;
+}
+.quant-fit[data-verdict='slow'],
+.quant-fit[data-verdict='tight'],
+.quant-fit[data-verdict='short'] {
+  background: var(--accent-text);
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
 }
 .models-note {
   margin: 0 0 4px;
@@ -3805,8 +3845,10 @@ select.form-input {
 .quant-stop[aria-pressed='true'] span {
   color: var(--text);
 }
+.quant-stop .quant-mark:empty {
+  display: none;
+}
 .quant-stop .quant-mark {
-  min-height: 1.2em;
   color: var(--accent-text);
 }
 /* Under the dial: plain-word meters (quality or accuracy, speed), what it needs, and why it fits or not. */
@@ -3852,11 +3894,6 @@ select.form-input {
   font-weight: 600;
   color: var(--text);
 }
-.quant-req {
-  font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
 .quant-why {
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
@@ -3864,18 +3901,20 @@ select.form-input {
 .quant-why[data-tone='warn'] {
   color: var(--accent-text);
 }
-/* First-run chooser: the sheet is narrower, so the fit line goes under the name and the button stays beside it. */
+/* First-run chooser: name and fit on one line; a card is selected by clicking it or moving its dial, shown by an
+   accent outline, and the footer button confirms. */
 .wiz-choose .model-row.model-family {
   grid-template-columns: minmax(0, 1fr) auto;
   padding: 14px 18px 16px;
+  cursor: pointer;
+  transition: box-shadow 0.15s var(--ease);
 }
-.wiz-choose .model-family .model-row-actions {
-  grid-column: 2;
-  grid-row: 1;
+.wiz-choose .model-family[aria-checked='true'] {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.wiz-choose .model-family .model-row-fit {
-  grid-column: 1 / -1;
-  grid-row: 2;
+.wiz-choose .model-family[aria-checked='true'] + .model-family {
+  border-top-color: transparent;
 }
 
 .model-row-actions {
@@ -4369,8 +4408,16 @@ button.wiz-row:hover {
 .wiz-choose .wiz-row {
   grid-template-columns: minmax(0, 1fr) 96px 200px;
 }
+.wiz-choose .wiz-row[data-model='online'] .wiz-row-text {
+  grid-column: 1 / -1;
+}
+.wiz-choose .wiz-row[data-model='online'] .wiz-row-size,
+.wiz-choose .wiz-row[data-model='online'] .wiz-row-fit {
+  display: none;
+}
 .wiz-choose .wiz-row[aria-checked='true'] {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .wiz-row-fit {
   display: flex;

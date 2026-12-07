@@ -651,17 +651,12 @@ function renderResourceStrip(el, hw, need, disk = null) {
     }
     return node;
   };
-  const gpuLabel = String(hw.gpuName || '').replace(/^NVIDIA (GeForce )?/, '');
   const cells = [
     hw.vramGB
-      ? cell(
-          gpuLabel ? `${D.resGpuMem} · ${gpuLabel}` : D.resGpuMem,
-          D.resOf(num(need.vram), num(hw.vramGB)),
-          need.vram / hw.vramGB,
-          D.resVramOver
-        )
-      : cell(D.resGpu, D.resNoGpu, null),
+      ? cell(D.resGpuMem, D.resOf(num(need.vram), num(hw.vramGB)), need.vram / hw.vramGB, D.resVramOver)
+      : cell(D.resGpuMem, D.resNoGpu, null),
   ];
+  if (hw.gpuName) cells[0].querySelector('.res-label').title = hw.gpuName;
   if (hw.ramGB) cells.push(cell(D.resRam, D.resOf(num(need.ram), num(hw.ramGB)), need.ram / hw.ramGB, D.resRamOver));
   if (disk && disk.free != null)
     cells.push(cell(D.resDisk, D.resDiskOf(num(disk.need), num(disk.free)), disk.need / disk.free, D.resDiskOver));
@@ -768,6 +763,11 @@ function modelFamilies(category) {
   return { families: [{ group: 'speech', rows }], extra: models.filter((m) => !SPEECH_DIAL[m.id]) };
 }
 
+// One short line over the dial cards: how the dial reads, and what the glyph under each level means.
+function dialLegendHtml(D, text = '') {
+  return `<div class="models-guide">${text ? `<span>${_esc(text)}</span>` : ''}<span class="dial-legend"><i class="quant-fit" data-verdict="good"></i>${_esc(D.legendGood)}<i class="quant-fit" data-verdict="slow"></i>${_esc(D.legendWarn)}</span></div>`;
+}
+
 function _meterHtml(label, share, words, title = '') {
   const width = Math.round(Math.max(0.04, Math.min(1, share)) * 100);
   return `<div class="quant-meter"${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
@@ -836,30 +836,35 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const why = fitWhy(D, fit);
   const title = speech ? D.familySpeechName : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
   const stopLabel = (v) => (speech ? SPEECH_DIAL[v.id].stop : _quantLabel(v));
+  // Under each level: its name, size and whether it fits this PC (check or alert glyph), so the dial alone shows
+  // which levels this PC can run. In the chooser the selected card is outlined instead of a "chosen" word.
   const stops = rows
     .map((v, i) => {
-      const mark =
-        v.id === opts.pickedId
-          ? D.wizPicked
-          : v.id === opts.recommendedId
-            ? D.wizChooseRecommended
-            : v === inUse
-              ? D.modelInUse
-              : installedSet.has(v.id)
-                ? D.modelInstalled
-                : '';
+      const mark = opts.selectable
+        ? v.id === opts.recommendedId
+          ? D.wizChooseRecommended
+          : ''
+        : v === inUse
+          ? D.modelInUse
+          : installedSet.has(v.id)
+            ? D.modelInstalled
+            : '';
+      const vFit = fits.get(v.id);
       return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
-          <b>${_esc(stopLabel(v))}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+          <b>${_esc(stopLabel(v))}<i class="quant-fit" data-verdict="${vFit?.why?.verdict || 'good'}" title="${_esc(D[vFit?.key] || '')}"></i></b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
-  return `<div class="model-row model-family" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}">
+  const selected = opts.selectable && m.id === opts.pickedId;
+  const actions = opts.selectable
+    ? ''
+    : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
+  return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
         <h3 class="model-row-name">${_esc(title)}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
-        <p class="model-row-desc">${_esc((D.familyDesc && D.familyDesc[group]) || '')}</p>
       </div>
-      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
-      <div class="model-row-actions">${opts.action ? opts.action(m) : _modelActionsHtml(D, m, installedSet.has(m.id))}</div>
+      <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc(_requirementText(D, m))}"><span class="fit-dot"></span><span>${_esc(D[fit.key] || '')}</span></div>
+      ${actions}
       <div class="quant-dial">
         <span class="quant-end">${_esc(ends[0])}</span>
         <div class="quant-track" style="--stops:${rows.length}">
@@ -871,10 +876,9 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
       </div>
       <div class="quant-facts">
         <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}</div>
-        <p class="quant-req">${_esc(_requirementText(D, m))}</p>
         ${why ? `<p class="quant-why" data-tone="${fit.tone}">${_esc(why)}</p>` : ''}
       </div>
-      ${opts.action ? '' : _modelProgressLine(m)}
+      ${opts.selectable ? '' : _modelProgressLine(m)}
     </div>`;
 }
 
@@ -1060,7 +1064,7 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
   const { families, extra } = modelFamilies(tab);
-  html += `<p class="models-guide">${_esc(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation)}</p>`;
+  html += dialLegendHtml(D, tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {
     const heading = MODEL_GROUP_KEYS[group]
       ? `<h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]])}</h2>`
