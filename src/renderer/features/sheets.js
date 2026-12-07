@@ -175,17 +175,6 @@ async function readHardware() {
   return hw;
 }
 
-function _hardwareLine(hw) {
-  const d = I18N[currentUiLang] || I18N.ko;
-  const parts = [];
-  if (hw.gpuName) parts.push(hw.vramGB ? `${hw.gpuName} · ${Math.round(hw.vramGB)} GB` : hw.gpuName);
-  else parts.push(d.frNoNvidia || 'GPU');
-  if (hw.ramGB) parts.push(`${Math.round(hw.ramGB)} GB RAM`);
-  if (hw.freeDiskGB != null)
-    parts.push(typeof d.frFree === 'function' ? d.frFree(hw.freeDiskGB) : `${hw.freeDiskGB} GB`);
-  return parts;
-}
-
 function _el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -338,12 +327,14 @@ function _wizardPcStep() {
       .filter(Boolean)
       .join(' '),
   });
-  const hardware = _el('p', 'hw-line');
+  // This PC against the picks: graphics memory, RAM and the download against the free disk space.
+  const hardware = _el('div', 'res-strip');
   hardware.setAttribute('role', 'status');
   hardware.id = 'frHardware';
-  _hardwareLine(_wiz.hw).forEach((part, i) => {
-    if (i) hardware.appendChild(_el('span', 'sep', '·'));
-    hardware.appendChild(_el('span', '', part));
+  const translation = _wiz.picks.translation === WIZ_ONLINE ? null : _wiz.picks.translation;
+  renderResourceStrip(hardware, _wiz.hw, resourceNeeds(_wiz.picks.speech, translation, _wiz.hw), {
+    need: totalGb,
+    free: free,
   });
   const list = _el('div', 'wiz-list');
   list.id = 'wizPicks';

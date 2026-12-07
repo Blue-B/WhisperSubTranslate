@@ -533,10 +533,11 @@ let _modelsHardware = null; // { at, nvidia, vramGB, ramGB, fits: Map }
 
 async function readModelsHardware() {
   if (_modelsHardware && Date.now() - _modelsHardware.at < 30000) return _modelsHardware;
-  const hw = { at: Date.now(), nvidia: false, vramGB: null, ramGB: null, fits: new Map() };
+  const hw = { at: Date.now(), nvidia: false, gpuName: '', vramGB: null, ramGB: null, fits: new Map() };
   try {
     const info = await window.electronAPI.getGpuInfo();
     hw.nvidia = !!info?.available;
+    hw.gpuName = info?.available ? info.name || '' : '';
   } catch (_e) {
     /* unknown: treated as no NVIDIA card */
   }
@@ -573,6 +574,53 @@ async function modelFit(m, hw) {
   });
   if (verdict === 'good') return { tone: 'good', key: 'modelFitGood' };
   return { tone: 'warn', key: verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort' };
+}
+
+// What the chosen speech and translation models need on this PC, from the same recommended figures as the fit
+// lines: graphics memory (both stay loaded during a batch, so they add up) and RAM. Without a graphics card the
+// models run in RAM.
+function resourceNeeds(speechId, translationId, hw) {
+  const picked = [speechId, translationId].map((id) => MODEL_CATALOG.find((m) => m.id === id)).filter(Boolean);
+  const gbOf = (text) => parseFloat(String(text).replace(/[^0-9.]/g, '')) || 0;
+  const vram = picked.reduce((sum, m) => sum + gbOf(m.vram), 0);
+  const ram = picked.reduce(
+    (sum, m) => sum + (m.category === 'translation' ? MODEL_RAM_GB[m.id] || 4 : Math.max(1, _modelSizeGb(m))),
+    0
+  );
+  return hw.vramGB ? { vram, ram } : { vram: 0, ram: ram + vram };
+}
+
+// One row of gauges: graphics memory, RAM and (when given) disk, each "needed / this PC has" with a thin bar.
+// A gauge over its limit fills in the accent colour with an alert glyph and says what happens in its tooltip.
+function renderResourceStrip(el, hw, need, disk = null) {
+  const D = I18N[currentUiLang] || I18N.ko;
+  const num = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
+  const cell = (label, value, ratio, overTitle) => {
+    const node = _el('div', 'res-cell');
+    node.append(_el('span', 'res-label', label), _el('span', 'res-value', value));
+    if (ratio != null) {
+      const bar = _el('span', 'res-bar');
+      const fill = _el('i');
+      fill.style.width = `${Math.min(100, Math.max(ratio > 0 ? 3 : 0, ratio * 100)).toFixed(1)}%`;
+      bar.appendChild(fill);
+      node.appendChild(bar);
+      if (ratio > 1) {
+        node.dataset.over = '';
+        node.title = overTitle;
+      }
+    }
+    return node;
+  };
+  const gpuLabel = String(hw.gpuName || '').replace(/^NVIDIA (GeForce )?/, '') || D.resGpu;
+  const cells = [
+    hw.vramGB
+      ? cell(gpuLabel, `${num(need.vram)} / ${num(hw.vramGB)} GB`, need.vram / hw.vramGB, D.resVramOver)
+      : cell(D.resGpu, D.resNoGpu, null),
+  ];
+  if (hw.ramGB) cells.push(cell(D.resRam, `${num(need.ram)} / ${num(hw.ramGB)} GB`, need.ram / hw.ramGB, D.resRamOver));
+  if (disk && disk.free != null)
+    cells.push(cell(D.resDisk, `${num(disk.need)} / ${num(disk.free)} GB`, disk.need / disk.free, D.resDiskOver));
+  el.replaceChildren(...cells);
 }
 
 function _modelDisplayName(D, m) {
@@ -785,7 +833,7 @@ async function prefetchModelsData() {
     .catch(() => {});
 }
 
-function _paintModels({ installedSet, fits, hyMt2Sizes }) {
+function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   const D = I18N[currentUiLang] || I18N.ko;
   const grid = document.getElementById('modelsGrid');
   if (!grid) return;
@@ -794,6 +842,13 @@ function _paintModels({ installedSet, fits, hyMt2Sizes }) {
   const inTab = models.filter((m) => (tab === 'asr' ? m.category === 'asr' : m.category === 'translation'));
   const maxGb = Math.max(...inTab.map(_modelSizeGb));
   const inUse = _modelInUse(tab, models);
+  const strip = document.getElementById('modelsResources');
+  if (strip && hw) {
+    const speech = _modelInUse('asr', models);
+    const translation = _modelInUse('mt', models);
+    renderResourceStrip(strip, hw, resourceNeeds(speech?.id, translation?.id, hw));
+    strip.prepend(_el('span', 'res-caption', D.resInUse));
+  }
   let html = '';
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
   else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;

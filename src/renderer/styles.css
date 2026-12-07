@@ -2396,6 +2396,8 @@ textarea:focus-visible {
   max-width: 480px;
   color: var(--text-2);
   text-align: center;
+  word-break: keep-all; /* Korean wraps between words, and the two lines come out even: no lone last syllable */
+  text-wrap: balance;
 }
 .sheet-sub-left {
   text-align: left;
@@ -2403,15 +2405,78 @@ textarea:focus-visible {
   white-space: pre-line;
   margin-bottom: 18px;
 }
-.hw-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* This PC against the chosen models: graphics memory, RAM, disk in one row, each "needed / has" over a thin bar. */
+.res-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 24px;
   margin: 18px 0 14px;
-  font-weight: 500;
 }
-.hw-line .sep {
-  color: var(--text-3);
+.res-strip:empty {
+  display: none;
+}
+.res-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 6px;
+}
+.res-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-2);
+}
+.res-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.res-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  overflow: hidden;
+}
+.res-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text-2);
+}
+.res-cell[data-over] .res-value {
+  color: var(--accent-text);
+}
+.res-cell[data-over] .res-value::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--accent-text);
+  mask: var(--glyph-alert) center / contain no-repeat;
+  -webkit-mask: var(--glyph-alert) center / contain no-repeat;
+}
+.res-cell[data-over] .res-bar i {
+  background: var(--accent);
+}
+#viewModels .res-strip {
+  grid-auto-columns: minmax(0, 240px);
+  justify-content: start;
+  margin: 14px 0 0;
+  padding-left: 24px;
+}
+.res-caption {
+  align-self: center;
+  font-size: calc(13.5px * var(--text-scale));
+  color: var(--text-2);
 }
 .sheet-foot {
   display: flex;
@@ -4187,9 +4252,8 @@ button.wiz-row:hover {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.sheet-wizard .hw-line {
-  margin: 0 0 12px;
-  font-size: calc(15px * var(--text-scale));
+.sheet-wizard .res-strip {
+  margin: 0 0 14px;
 }
 .sheet-wizard .sheet-title {
   margin-top: 8px;
