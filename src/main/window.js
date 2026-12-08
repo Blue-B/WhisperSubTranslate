@@ -108,6 +108,9 @@ function createWindow(app, transcription, checkForUpdates) {
     try {
       const settings = transcription.translator.apiKeys || {};
       // The anonymous daily numbers: GPU vendor class, models, engine, job counts (see services/usage-stats.js).
+      // Development runs, automated tests and trial builds (WST_NO_TELEMETRY=1) only check for updates: their
+      // throwaway profiles would each count as a new user.
+      const noTelemetry = !app.isPackaged || process.env.E2E_SMOKE === '1' || process.env.WST_NO_TELEMETRY === '1';
       let vendorId;
       try {
         const gpu = await app.getGPUInfo('basic');
@@ -115,13 +118,15 @@ function createWindow(app, transcription, checkForUpdates) {
       } catch (_error) {
         /* unknown vendor: counted as none */
       }
+      const hasNvidia = transcription.hasNvidiaGpu();
       const usageFields = require('./services/usage-stats').collect(
         app.getPath('userData'),
         settings,
         vendorId,
-        transcription.hasNvidiaGpu()
+        hasNvidia,
+        hasNvidia ? transcription.nvidiaVramGB() : null
       );
-      const result = await checkForUpdates(settings, { usageFields });
+      const result = await checkForUpdates(settings, noTelemetry ? { endpoint: '' } : { usageFields });
       if (result?.hasUpdate && !window.isDestroyed()) {
         const send = (status) => {
           if (!window.isDestroyed()) window.webContents.send(C.UPDATE_AVAILABLE, status);

@@ -448,38 +448,36 @@ async function runUpdateWorkerTests() {
     await get(`/v1/update?v=2.6.0;drop&os=win32&arch=x64&lang=ko&id=${id}`);
     await Promise.all(waits);
     assert.strictEqual(rows.length, 1, 'one row per install per day; none without a valid id');
-    assert.deepStrictEqual(rows[0].slice(2, 6), ['2.6.0', 'win32', 'x64', 'ko']);
+    assert.deepStrictEqual(rows[0].slice(2, 4), ['2.6.0', 'ko'], 'os and arch of older test builds are not stored');
     assert.ok(
-      rows[0].slice(6).every((value) => value === null),
+      rows[0].slice(4).every((value) => value === null),
       'without usage fields they are NULL'
     );
     // Usage fields: stored when they match the fixed patterns, NULL otherwise; the row never depends on them.
     const second = '4b241101-e2bb-4255-8caf-4136c566a963';
     await get(
-      `/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=${second}&gpu=nvidia&sm=large-v3-turbo&te=local&lm=mt3-1.8b&ok=7&fail=2&cat=ENOENT:1,network:1&t=3:2:1:1`
+      `/v1/update?v=2.6.0&lang=ko&id=${second}&gpu=nvidia&vram=6&sm=large-v3-turbo&te=local&lm=mt3-1.8b&ok=7&cat=ENOENT:1,network:1`
     );
     await get(
-      `/v1/update?v=2.6.0&os=win32&arch=x64&lang=ko&id=5b241101-e2bb-4255-8caf-4136c566a964&gpu=C:/Users/me&sm=my%20movie.mp4&te=gpt-6.2-sol&ok=-1&cat=secret%20name:1&t=1:2`
+      `/v1/update?v=2.6.0&lang=ko&id=5b241101-e2bb-4255-8caf-4136c566a964&gpu=C:/Users/me&vram=7&sm=my%20movie.mp4&te=gpt-6.2-sol&ok=-1&cat=secret%20name:1`
     );
+    await get(`/v1/update?v=2.6.0&lang=ko&id=6b241101-e2bb-4255-8caf-4136c566a965&gpu=amd&vram=8`);
     await Promise.all(waits);
-    assert.deepStrictEqual(rows[1].slice(6), [
+    assert.deepStrictEqual(rows[1].slice(4), [
       'nvidia',
+      6,
       'large-v3-turbo',
       'local',
       'mt3-1.8b',
       7,
-      2,
       'ENOENT:1,network:1',
-      3,
-      2,
-      1,
-      1,
     ]);
     assert.ok(
-      rows[2].slice(6).every((value) => value === null),
+      rows[2].slice(4).every((value) => value === null),
       'invalid usage fields are dropped, not stored'
     );
-    assert.strictEqual(rows.length, 3);
+    assert.deepStrictEqual(rows[3].slice(4, 6), ['amd', null], 'graphics memory is kept for NVIDIA only');
+    assert.strictEqual(rows.length, 4);
     githubOk = false;
     assert.strictEqual((await get(`/v1/update?${query}`)).status, 502, 'the app falls back to GitHub');
     assert.strictEqual((await get('/v1/stats')).status, 401);
@@ -492,13 +490,19 @@ async function runUpdateWorkerTests() {
       'to',
       'activeInstalls',
       'daily',
-      'monthly',
       'versions',
-      'os',
       'lang',
+      'gpu',
+      'translation',
+      'speechModel',
+      'localModel',
+      'jobs',
     ]);
+    assert.deepStrictEqual(summary.jobs, { ok: 0, failed: 0, failures: {} });
     assert.ok(
-      queries.every((entry) => entry.values.join() === '2026-12-01,2026-12-31'),
+      queries.every(
+        (entry) => entry.values.length && entry.values.every((value) => ['2026-12-01', '2026-12-31'].includes(value))
+      ),
       'range is bound, not inlined'
     );
     assert.strictEqual((await get('/v1/stats?from=x', { authorization: 'Bearer secret-token' })).status, 400);
@@ -881,7 +885,7 @@ async function runReportWorkerTests() {
       assert.strictEqual(oldClient.status, 200);
       assert.strictEqual((await oldClient.json()).tag_name, 'v2.7.0');
       assert.strictEqual(installs().length, 1);
-      const usageColumns = ['gpu', 'speech_model', 'translation', 'local_model', 'jobs_ok', 'jobs_failed', 'failures'];
+      const usageColumns = ['gpu', 'vram_gb', 'speech_model', 'translation', 'local_model', 'jobs_ok', 'failures'];
       assert.ok(
         usageColumns.every((column) => installs()[0][column] === null),
         'old payload: usage fields stay NULL'

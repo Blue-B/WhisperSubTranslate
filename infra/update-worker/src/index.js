@@ -1,5 +1,5 @@
 // Update check and anonymous install count for WhisperSubTranslate.
-// GET /v1/update?v=&os=&arch=&lang=&id=  -> latest release fields the app needs (GitHub-shaped subset)
+// GET /v1/update?v=&lang=&id=  -> latest release fields the app needs (GitHub-shaped subset)
 // GET /v1/stats?from=YYYY-MM-DD&to=YYYY-MM-DD with "Authorization: Bearer <STATS_TOKEN>"
 // POST /v1/report with {id, version, os, payload}: an error report the user chose to send (see handleReport).
 // The request IP is never stored raw. When the REPORT_SALT secret is set, it is read only to rate-limit (IPv6 by its /64)
@@ -9,8 +9,6 @@ const RELEASE_CACHE_SECONDS = 600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const FIELD = {
   v: /^\d{1,4}\.\d{1,4}\.\d{1,4}$/,
-  os: /^[a-z0-9]{1,16}$/,
-  arch: /^[a-z0-9_]{1,16}$/,
   lang: /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/,
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,30 +16,25 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // row itself never depends on them. No file name, path, text, API key or cloud model name can match these patterns.
 const USAGE = {
   gpu: /^(nvidia|amd|intel|none)$/,
+  vram: /^(2|4|6|8|10|12|16|20|24|32|48)$/, // NVIDIA graphics memory step in GB
   sm: /^[a-z0-9][a-z0-9.-]{0,39}$/, // speech model id
   te: /^(local|deepl|openai|gemini|claude|custom|mymemory|none)$/, // translation engine
   lm: /^[a-z0-9][a-z0-9.-]{0,39}$/, // local translation model id
   ok: /^\d{1,6}$/,
-  fail: /^\d{1,6}$/,
-  t: /^\d{1,6}:\d{1,6}:\d{1,6}:\d{1,6}$/, // jobs by time: under 1 min : 1-5 : 5-20 : over 20
 };
 const FAILURE_LIST = /^[A-Za-z0-9_]{1,24}:\d{1,6}(,[A-Za-z0-9_]{1,24}:\d{1,6}){0,7}$/; // friendly error code : count
 
 function usageFields(params) {
   const field = (key) => (USAGE[key].test(params[key] || '') ? params[key] : null);
-  const [lt1, m1to5, m5to20, gt20] = (field('t') || ':::').split(':').map((n) => (n === '' ? null : Number(n)));
+  const number = (key) => (field(key) === null ? null : Number(params[key]));
   return [
     field('gpu'),
+    field('gpu') === 'nvidia' ? number('vram') : null,
     field('sm'),
     field('te'),
     field('lm'),
-    field('ok') === null ? null : Number(params.ok),
-    field('fail') === null ? null : Number(params.fail),
+    number('ok'),
     FAILURE_LIST.test(params.cat || '') ? params.cat : null,
-    lt1,
-    m1to5,
-    m5to20,
-    gt20,
   ];
 }
 const REPORT_MAX_BYTES = 32 * 1024; // the whole request body
@@ -155,9 +148,9 @@ async function handleUpdate(request, url, env, ctx) {
   const day = new Date().toISOString().slice(0, 10);
   if (valid && (await pingAllowed(request, env, day))) {
     const insert = env.DB.prepare(
-      'INSERT OR IGNORE INTO daily_installs (install_id, day, version, os, arch, lang, gpu, speech_model, translation, local_model, jobs_ok, jobs_failed, failures, t_lt1, t_1_5, t_5_20, t_gt20) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT OR IGNORE INTO daily_installs (install_id, day, version, lang, gpu, vram_gb, speech_model, translation, local_model, jobs_ok, failures) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )
-      .bind(params.id, day, params.v, params.os, params.arch, params.lang, ...usageFields(params))
+      .bind(params.id, day, params.v, params.lang, ...usageFields(params))
       .run();
     ctx.waitUntil(insert.catch(() => {}));
   }
@@ -195,17 +188,49 @@ async function handleStats(request, url, env) {
     query(
       `SELECT ${column} AS value, COUNT(DISTINCT install_id) AS installs ${range} GROUP BY ${column} ORDER BY installs DESC`
     );
-  const [daily, monthly, total, versions, os, lang] = await Promise.all([
-    query(`SELECT day, COUNT(*) AS installs ${range} GROUP BY day ORDER BY day`),
-    query(
-      `SELECT substr(day, 1, 7) AS month, COUNT(DISTINCT install_id) AS installs ${range} GROUP BY month ORDER BY month`
-    ),
-    query(`SELECT COUNT(DISTINCT install_id) AS installs ${range}`),
-    breakdown('version'),
-    breakdown('os'),
-    breakdown('lang'),
-  ]);
-  return json({ from, to, activeInstalls: total[0]?.installs || 0, daily, monthly, versions, os, lang });
+  // Each install counts once per breakdown, with the value of its latest day in the range.
+  const latest = `FROM daily_installs d WHERE day BETWEEN ? AND ? AND day = (SELECT MAX(day) FROM daily_installs e WHERE e.install_id = d.install_id AND e.day BETWEEN ? AND ?)`;
+  const latestBreakdown = (column) =>
+    env.DB.prepare(
+      `SELECT ${column} AS value, COUNT(*) AS installs ${latest} GROUP BY ${column} ORDER BY installs DESC`
+    )
+      .bind(from, to, from, to)
+      .all()
+      .then((result) => result.results);
+  const [daily, total, versions, lang, gpu, translation, speechModel, localModel, jobs, failureRows] =
+    await Promise.all([
+      query(`SELECT day, COUNT(*) AS installs ${range} GROUP BY day ORDER BY day`),
+      query(`SELECT COUNT(DISTINCT install_id) AS installs ${range}`),
+      breakdown('version'),
+      latestBreakdown('lang'),
+      latestBreakdown("gpu || COALESCE('-' || vram_gb, '')"),
+      latestBreakdown('translation'),
+      latestBreakdown('speech_model'),
+      latestBreakdown('local_model'),
+      query(`SELECT SUM(jobs_ok) AS ok ${range}`),
+      query(`SELECT failures ${range} AND failures IS NOT NULL`),
+    ]);
+  const failures = {};
+  for (const row of failureRows) {
+    for (const part of String(row.failures).split(',')) {
+      const [code, count] = part.split(':');
+      failures[code] = (failures[code] || 0) + (Number(count) || 0);
+    }
+  }
+  const failed = Object.values(failures).reduce((sum, n) => sum + n, 0);
+  return json({
+    from,
+    to,
+    activeInstalls: total[0]?.installs || 0,
+    daily,
+    versions,
+    lang,
+    gpu,
+    translation,
+    speechModel,
+    localModel,
+    jobs: { ok: jobs[0]?.ok || 0, failed, failures },
+  });
 }
 
 // Reads the body but stops once it is over `max` bytes (the declared length is only a first, early check).

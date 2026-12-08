@@ -405,13 +405,12 @@ const I18N = {
       'Windows 포터블 버전에서 새 버전을 앱이 쉬는 동안 내려받고 해시로 확인한 뒤, 다시 시작할 때(또는 다음에 종료할 때) 바꿔 넣어요. 설정, 모델 폴더는 건드리지 않아요. 앱 폴더에 쓸 수 없으면(예: Program Files) 알림만 보여요. 끄면 알림만 보여요.',
     usageStatsLabel: '익명 사용 통계 보내기',
     usageStatsLead: '하루 한 번, 앱을 시작할 때 업데이트 확인과 함께 아래 항목만 보내요.',
-    usageStatsSentApp: '앱 버전, OS, CPU 종류, 화면 언어',
+    usageStatsSentApp: '앱 버전, 화면 언어',
     usageStatsSentId: '이 설치에만 쓰는 무작위 ID',
-    usageStatsSentGpu: '그래픽카드 종류(NVIDIA, AMD, Intel, 없음)',
+    usageStatsSentGpu: '그래픽카드 종류(NVIDIA, AMD, Intel, 없음)와 NVIDIA라면 그래픽 메모리 크기 구간(6GB, 8GB 같은)',
     usageStatsSentModels:
       '쓰는 음성 인식 모델, 번역 방식(로컬, DeepL, OpenAI, Gemini, Claude, 직접 추가, MyMemory, 안 씀)과 로컬 번역 모델',
-    usageStatsSentJobs: '지난번 이후 성공하거나 실패한 작업 수와 실패 이유의 짧은 코드별 횟수',
-    usageStatsSentTimes: '처리 시간 구간별 작업 수(1분 미만, 1~5분, 5~20분, 20분 초과)',
+    usageStatsSentJobs: '지난번 이후 성공한 작업 수와 실패 이유의 짧은 코드별 횟수',
     usageStatsNever: '보내지 않는 것: 파일 이름, 경로, 자막, API 키, 클라우드 모델 이름, 프롬프트.',
     usageStatsIpOff:
       'IP 주소는 그대로 저장하지 않고, 남용을 막는 데 쓰는 되돌릴 수 없는 값만 이틀 동안 보관해요. 끄면 ID 없이 GitHub에서 바로 업데이트를 확인해요.',
@@ -1215,14 +1214,13 @@ const I18N = {
       'In the Windows portable build, a new version is downloaded while the app is idle, checked by hash, and swapped in when you restart (or at the next exit). Settings and model folders are not touched. If the app folder is not writable (for example Program Files), only the notice is shown. Off: only the notice is shown.',
     usageStatsLabel: 'Send anonymous usage statistics',
     usageStatsLead: 'Once a day at startup, the update check sends only the following.',
-    usageStatsSentApp: 'App version, OS, CPU type and UI language',
+    usageStatsSentApp: 'App version and UI language',
     usageStatsSentId: 'A random ID used only for this install',
-    usageStatsSentGpu: 'Graphics card class (NVIDIA, AMD, Intel, none)',
+    usageStatsSentGpu:
+      'Graphics card class (NVIDIA, AMD, Intel, none) and, for NVIDIA, its memory size step (such as 6 GB or 8 GB)',
     usageStatsSentModels:
       'The speech model in use, the translation method (local, DeepL, OpenAI, Gemini, Claude, custom, MyMemory, none) and the local translation model',
-    usageStatsSentJobs:
-      'How many jobs succeeded and failed since the last check, and how often each short failure code occurred',
-    usageStatsSentTimes: 'How many jobs fell into each processing-time range (under 1 min, 1-5, 5-20, over 20)',
+    usageStatsSentJobs: 'How many jobs succeeded since the last check, and how often each short failure code occurred',
     usageStatsNever: 'Never sent: file names, paths, subtitles, API keys, cloud model names or prompts.',
     usageStatsIpOff:
       'IP addresses are not stored as they are: only a value that cannot be turned back into the address is kept for two days, to prevent abuse. Off: updates are checked directly on GitHub without an ID.',
@@ -2029,13 +2027,13 @@ const I18N = {
       'Windows のポータブル版では、アプリが待機中に新しいバージョンをダウンロードしてハッシュで確認し、再起動時(または次の終了時)に入れ替えます。設定とモデルのフォルダーには触れません。アプリのフォルダーに書き込めない場合(Program Files など)は通知だけを表示します。オフにすると通知だけを表示します。',
     usageStatsLabel: '匿名の利用統計を送信',
     usageStatsLead: '1日1回、起動時のアップデート確認で次のものだけを送ります。',
-    usageStatsSentApp: 'アプリのバージョン、OS、CPU の種類、表示言語',
+    usageStatsSentApp: 'アプリのバージョン、表示言語',
     usageStatsSentId: 'このインストール専用のランダムな ID',
-    usageStatsSentGpu: 'グラフィックカードの種類(NVIDIA・AMD・Intel・なし)',
+    usageStatsSentGpu:
+      'グラフィックカードの種類(NVIDIA、AMD、Intel、なし)と、NVIDIA ならグラフィックメモリの容量区分(6GB、8GB など)',
     usageStatsSentModels:
       '使用中の音声認識モデル、翻訳方式(ローカル・DeepL・OpenAI・Gemini・Claude・追加・MyMemory・なし)とローカル翻訳モデル',
-    usageStatsSentJobs: '前回から成功・失敗した作業数と、失敗理由の短いコードごとの回数',
-    usageStatsSentTimes: '処理時間の区分ごとの作業数(1分未満、1〜5分、5〜20分、20分超)',
+    usageStatsSentJobs: '前回から成功した作業数と、失敗理由の短いコードごとの回数',
     usageStatsNever: '送らないもの: ファイル名、パス、字幕、API キー、クラウドモデル名、プロンプト。',
     usageStatsIpOff:
       'IP アドレスはそのまま保存せず、不正利用を防ぐための元に戻せない値だけを2日間保管します。オフにすると ID なしで GitHub から直接アップデートを確認します。',
@@ -2819,13 +2817,12 @@ const I18N = {
       '在 Windows 便携版中，应用空闲时下载新版本并用哈希校验，在重启时（或下次退出时）替换。不会改动设置和模型文件夹。如果应用文件夹不可写（例如 Program Files），只显示通知。关闭后只显示通知。',
     usageStatsLabel: '发送匿名使用统计',
     usageStatsLead: '每天一次，启动时的更新检查只会发送以下内容。',
-    usageStatsSentApp: '应用版本、操作系统、CPU 类型、界面语言',
+    usageStatsSentApp: '应用版本、界面语言',
     usageStatsSentId: '仅用于本次安装的随机 ID',
-    usageStatsSentGpu: '显卡类别(NVIDIA、AMD、Intel、无)',
+    usageStatsSentGpu: '显卡类别(NVIDIA、AMD、Intel、无)，NVIDIA 显卡还包括显存容量档位(如 6GB、8GB)',
     usageStatsSentModels:
       '使用的语音识别模型、翻译方式(本地、DeepL、OpenAI、Gemini、Claude、自定义、MyMemory、不翻译)和本地翻译模型',
-    usageStatsSentJobs: '自上次以来成功和失败的任务数，以及各失败原因短代码的次数',
-    usageStatsSentTimes: '各处理时长区间的任务数(1 分钟内、1-5 分钟、5-20 分钟、超过 20 分钟)',
+    usageStatsSentJobs: '自上次以来成功的任务数，以及各失败原因短代码的次数',
     usageStatsNever: '从不发送：文件名、路径、字幕、API 密钥、云端模型名称、提示词。',
     usageStatsIpOff:
       'IP 地址不会被原样保存，只保留一个用于防止滥用、无法还原的值，保存两天。关闭后不带 ID，直接从 GitHub 检查更新。',
@@ -3631,14 +3628,13 @@ const I18N = {
       'W przenośnej wersji dla Windows nowa wersja jest pobierana, gdy aplikacja jest bezczynna, sprawdzana skrótem i podmieniana po ponownym uruchomieniu (lub przy następnym zamknięciu). Foldery ustawień i modeli nie są zmieniane. Jeśli do folderu aplikacji nie można zapisywać (np. Program Files), pokazywane jest tylko powiadomienie. Wyłączone: tylko powiadomienie.',
     usageStatsLabel: 'Wysyłaj anonimowe statystyki użycia',
     usageStatsLead: 'Raz dziennie przy uruchomieniu sprawdzanie aktualizacji wysyła tylko to:',
-    usageStatsSentApp: 'wersję aplikacji, system, typ procesora i język interfejsu',
+    usageStatsSentApp: 'wersję aplikacji i język interfejsu',
     usageStatsSentId: 'losowy identyfikator używany tylko dla tej instalacji',
-    usageStatsSentGpu: 'rodzaj karty graficznej (NVIDIA, AMD, Intel, brak)',
+    usageStatsSentGpu:
+      'rodzaj karty graficznej (NVIDIA, AMD, Intel, brak), a dla NVIDIA przedział jej pamięci (np. 6 GB, 8 GB)',
     usageStatsSentModels:
       'używany model rozpoznawania mowy, sposób tłumaczenia (lokalny, DeepL, OpenAI, Gemini, Claude, własny, MyMemory, brak) i lokalny model tłumaczenia',
-    usageStatsSentJobs:
-      'liczbę udanych i nieudanych zadań od ostatniego razu oraz liczbę wystąpień każdego krótkiego kodu błędu',
-    usageStatsSentTimes: 'liczbę zadań w każdym przedziale czasu (poniżej 1 min, 1-5, 5-20, ponad 20)',
+    usageStatsSentJobs: 'liczbę udanych zadań od ostatniego razu oraz liczbę wystąpień każdego krótkiego kodu błędu',
     usageStatsNever:
       'Nigdy nie są wysyłane: nazwy plików, ścieżki, napisy, klucze API, nazwy modeli w chmurze ani podpowiedzi.',
     usageStatsIpOff:

@@ -10,11 +10,11 @@ const usage = require('../src/main/services/usage-stats');
 function run() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-usage-'));
   try {
-    usage.recordJob(dir, { ok: true, seconds: 30 });
-    usage.recordJob(dir, { ok: true, seconds: 200 });
-    usage.recordJob(dir, { ok: true, seconds: 900 });
-    usage.recordJob(dir, { ok: false, code: 'ENOENT', seconds: 3000 });
-    usage.recordJob(dir, { ok: false, code: 'C:\\Users\\me\\secret movie.mp4', seconds: 5 });
+    usage.recordJob(dir, { ok: true });
+    usage.recordJob(dir, { ok: true });
+    usage.recordJob(dir, { ok: true });
+    usage.recordJob(dir, { ok: false, code: 'ENOENT' });
+    usage.recordJob(dir, { ok: false, code: 'C:\\Users\\me\\secret movie.mp4' });
     const { fields, commit } = usage.collect(
       dir,
       {
@@ -24,21 +24,22 @@ function run() {
         openaiModel: 'gpt-secret-prompt',
       },
       0x1002,
-      false
+      false,
+      8
     );
     assert.deepStrictEqual(fields, {
       gpu: 'amd',
       te: 'local',
       ok: '3',
-      fail: '2',
-      t: '2:1:1:1',
       sm: 'large-v3-turbo',
       lm: 'mt3-1.8b',
       cat: 'ENOENT:1,unknown:1',
     });
     assert.ok(!JSON.stringify(fields).includes('gpt-secret'), 'no cloud model name');
+    assert.ok(!('vram' in fields), 'graphics memory only for NVIDIA');
     commit();
-    assert.deepStrictEqual(usage.readCounters(dir), { ok: 0, fail: 0, codes: {}, time: [0, 0, 0, 0] });
+    assert.deepStrictEqual(usage.readCounters(dir), { ok: 0, codes: {} });
+    assert.strictEqual(usage.collect(dir, {}, 0x10de, true, 5.99).fields.vram, '6', 'a 6 GB card reads 5.99');
 
     assert.strictEqual(usage.gpuClass(0x10de, false), 'nvidia');
     assert.strictEqual(usage.gpuClass(0x8086, false), 'intel');
@@ -53,8 +54,18 @@ function run() {
       ['mymemory', 'mymemory'],
     ])
       assert.strictEqual(usage.translationEngine(selected), expected);
-    assert.deepStrictEqual([59, 60, 299, 300, 1199, 1200].map(usage.timeBucket), [0, 1, 1, 2, 2, 3]);
-    console.log('[UsageStats] counters, buckets, id classes and no personal or cloud fields (ok)');
+    assert.deepStrictEqual([0, 1.9, 3, 6, 7.8, 11, 15.9, 100, null].map(usage.vramStep), [
+      null,
+      2,
+      2,
+      6,
+      8,
+      10,
+      16,
+      48,
+      null,
+    ]);
+    console.log('[UsageStats] counters, memory steps, id classes and no personal or cloud fields (ok)');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

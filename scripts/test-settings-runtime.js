@@ -510,7 +510,7 @@ async function testUpdateCheckUsageCount() {
     const { installId } = JSON.parse(fs.readFileSync(idFile, 'utf8'));
     assert.strictEqual(sent.origin, 'https://wst-update.foliyo.workers.dev');
     assert.strictEqual(sent.pathname, '/v1/update');
-    assert.deepStrictEqual([...sent.searchParams.keys()], ['v', 'os', 'arch', 'lang', 'id']);
+    assert.deepStrictEqual([...sent.searchParams.keys()], ['v', 'lang', 'id'], 'no OS or CPU');
     assert.strictEqual(sent.searchParams.get('lang'), 'ja');
     assert.strictEqual(sent.searchParams.get('id'), installId);
     assert.match(installId, /^[0-9a-f-]{36}$/);

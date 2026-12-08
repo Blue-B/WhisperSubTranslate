@@ -68,8 +68,6 @@ async function fetchFromUpdateWorker(settings, endpoint, userDataDir, now, usage
     }
     const query = new URLSearchParams({
       v: CURRENT_VERSION,
-      os: process.platform,
-      arch: process.arch,
       lang: settings.uiLanguage || systemUiLanguage(),
       id: usage.installId,
       ...(usageFields?.fields || {}),
@@ -178,7 +176,7 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
       return { success: false, error: status === 429 ? 'rate-limited' : status ? `http-${status}` : 'unavailable' };
     }
   });
-  // One finished job for the anonymous daily counts: only ok, a short error code and the duration are kept.
+  // One finished job for the anonymous daily counts: only ok and a short error code are kept.
   ipcMain.handle(C.RECORD_JOB_RESULT, (_event, result) => {
     if (!result || typeof result !== 'object') return false;
     // Statistics off: nothing is counted (otherwise counts would pile up and go out when it is turned back on).
@@ -186,7 +184,6 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     usageStats.recordJob(app.getPath('userData'), {
       ok: !!result.ok,
       code: typeof result.code === 'string' ? result.code : '',
-      seconds: Number(result.seconds),
     });
     return true;
   });
