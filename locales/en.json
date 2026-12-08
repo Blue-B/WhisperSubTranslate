@@ -116,7 +116,7 @@
     "whisper-medium": "Balanced accuracy and speed",
     "whisper-large-v3-turbo": "Large accuracy at 8x the speed, recommended with a graphics card",
     "whisper-large-v3": "Slower than large-v3-turbo but more accurate; timing may drift on long videos (F16 ~3.1GB)",
-    "cohere-transcribe-2": "14 languages, fewer made-up lines in Japanese",
+    "cohere-transcribe-2": "More accurate than Whisper, catches quiet speech. 14 languages only",
     "whisper-large-v2-sync": "Separate engine that fixes subtitles out of sync, downloads about 4.5GB on first use",
     "whisper-large-v2-sync-lite": "Lighter version of the Sync engine, same files"
   },
@@ -333,7 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Fast, accurate sync, best for most videos",
-    "cohere-2": "14 languages only. Fewer made-up lines in Japanese",
+    "cohere-2": "More accurate than Whisper, catches quiet speech. 14 languages only",
     "large-v2-sync": "Fixes subtitles that will not sync. Best for non-English (JA/KO/ZH); English is fine with turbo. Follows device choice. Slow",
     "large-v2-sync-lite": "Same model in int8, lighter. ~3GB VRAM, less lag. Sync quality nearly identical",
     "large-v3": "Slower than large-v3-turbo but more accurate; timing may drift on long videos",
@@ -476,7 +476,7 @@
   },
   "familySyncName": "Sync-focused",
   "familySyncNote": "Use it instead of Standard for videos whose timing drifts badly; less accurate than Standard",
-  "familyCohereNote": "Transcribes 14 languages only. Especially clean Japanese subtitles",
+  "familyCohereNote": "More accurate than Whisper and catches quiet speech. 14 languages only",
   "syncStopLite": "Lite",
   "syncStopFull": "Precise",
   "placeNet": "Internet",

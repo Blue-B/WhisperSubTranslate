@@ -116,7 +116,7 @@
     "whisper-medium": "Równowaga dokładności i szybkości",
     "whisper-large-v3-turbo": "Dokładność Large przy 8x szybkości, polecany z kartą graficzną",
     "whisper-large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy; w długich filmach napisy mogą tracić synchronizację (F16 ~3.1GB)",
-    "cohere-transcribe-2": "14 języków, mniej zmyślonych linii po japońsku",
+    "cohere-transcribe-2": "Dokładniejszy niż Whisper, słyszy cichą mowę. Tylko 14 języków",
     "whisper-large-v2-sync": "Osobny silnik naprawiający napisy bez synchronizacji, przy pierwszym użyciu pobiera ok. 4,5GB",
     "whisper-large-v2-sync-lite": "Lżejsza wersja silnika Sync, te same pliki"
   },
@@ -333,7 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Szybki, dokładna synchronizacja, najlepszy do większości filmów",
-    "cohere-2": "Tylko 14 języków. Mniej zmyślonych linii po japońsku",
+    "cohere-2": "Dokładniejszy niż Whisper, słyszy cichą mowę. Tylko 14 języków",
     "large-v2-sync": "Naprawia napisy bez synchronizacji. Najlepszy dla nieangielskich (JA/KO/ZH); angielski OK z turbo. Wg wyboru urządzenia. Wolny",
     "large-v2-sync-lite": "Ten sam model w int8, lżejszy. ~3GB VRAM, mniej zacięć. Synchronizacja prawie identyczna",
     "large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy; w długich filmach synchronizacja może się rozjechać",
@@ -476,7 +476,7 @@
   },
   "familySyncName": "Pod synchronizację",
   "familySyncNote": "Zamiast Standard dla filmów z mocno przesuniętym czasem; mniej dokładny niż Standard",
-  "familyCohereNote": "Tylko 14 języków. Szczególnie czyste japońskie napisy",
+  "familyCohereNote": "Dokładniejszy niż Whisper i słyszy cichą mowę. Tylko 14 języków",
   "syncStopLite": "Lekki",
   "syncStopFull": "Dokładny",
   "placeNet": "Internet",

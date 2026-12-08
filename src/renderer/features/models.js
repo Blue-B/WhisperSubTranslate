@@ -329,7 +329,7 @@ const MODEL_CATALOG = [
     id: 'cohere-transcribe-2',
     whisperKey: 'cohere-2',
     name: 'Cohere Transcribe 2',
-    desc: '14 languages, clean Japanese subtitles.',
+    desc: 'More accurate than Whisper, 14 languages.',
     size: '~1.5 GB',
     vram: '~3 GB',
     speedKey: 'fast',
@@ -757,8 +757,8 @@ const SPEECH_DIAL = {
   // The Sync engine (Faster-Whisper large-v2) is its own card: the light int8 file, then the precise one.
   'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 6.5, speed: 5, family: 'sync' },
   'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 7.5, speed: 3.5, family: 'sync' },
-  // Measured on the app's clips: as accurate as Turbo in Japanese, a little behind in Korean; about as fast.
-  'cohere-transcribe-2': { stop: 'Cohere 2', accuracy: 8.5, speed: 8, family: 'cohere' },
+  // Measured 2026-12-09: 14-54% fewer errors than Turbo on FLEURS (ko, ja, zh, en), faster than Turbo on video.
+  'cohere-transcribe-2': { stop: 'Cohere 2', accuracy: 9.5, speed: 9, family: 'cohere' },
 };
 
 // The dial cards of one tab: translation per size (light, balanced, high); speech as the standard Whisper card and

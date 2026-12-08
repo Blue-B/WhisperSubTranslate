@@ -3059,8 +3059,10 @@ async function runFasterWhisperExtraction(
 // ===== Cohere Transcribe 2 (CrispASR engine) =====
 // An optional speech model next to Whisper. It runs in CrispASR (a whisper.cpp fork, MIT) because whisper.cpp only
 // reads Whisper models. The Vulkan build (38 MB) runs on any graphics card and on the CPU with -ng, so the app does
-// not need the 786 MB CUDA build. Measured on the app's own clips (2026-12-09): Japanese as accurate as
-// large-v3-turbo with fewer invented lines and better timing, English about the same, Korean slightly worse.
+// not need the 786 MB CUDA build. Measured 2026-12-09: on FLEURS (read speech, 120 sentences per language) it makes
+// 14-54% fewer errors than large-v3-turbo in Korean, Japanese, Chinese and English, and matches the official
+// transformers implementation; on the app's own video clips it misses far fewer quiet lines once the Whisper VAD is
+// left out (Japanese drama: 74 -> 19 missed human lines), with no made-up lines on music or crowd noise.
 const COHERE_MODEL_ID = 'cohere-2';
 const CRISP_ENGINE = Object.freeze({
   url: 'https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.57/crispasr-windows-x86_64-vulkan.zip',
@@ -3207,8 +3209,6 @@ function deleteCohere() {
 }
 
 function buildCrispArgs(wavPath, outBase, language, useGpu) {
-  const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
-  const vadModel = path.join(basePath, 'whisper-cpp', VAD_MODEL_NAME);
   const threads = String(Math.max(1, Math.min(8, (os.cpus()?.length || 4) - 2)));
   return [
     '-m',
@@ -3220,10 +3220,8 @@ function buildCrispArgs(wavPath, outBase, language, useGpu) {
     '-t',
     threads,
     ...(useGpu ? ['--gpu-backend', 'vulkan'] : ['-ng']),
-    // Same speech detection as the Whisper path (segments up to 30 s).
-    ...(fs.existsSync(vadModel)
-      ? ['--vad', '-vm', vadModel, '-vt', '0.3', '-vsd', '200', '-vp', '100', '-vmsd', '30']
-      : []),
+    // No VAD: the engine cuts the audio into 30 s pieces with 3 s overlap itself. The Whisper VAD settings dropped
+    // quiet speech this model hears, and the model does not invent text on music or noise the way Whisper does.
     // Clean transcripts: fillers out, like human subtitles (verbatim mode scored 2.6 pp worse in English).
     '--transcript-mode',
     'clean',

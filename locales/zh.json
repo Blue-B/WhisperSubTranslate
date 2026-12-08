@@ -116,7 +116,7 @@
     "whisper-medium": "准确度与速度平衡",
     "whisper-large-v3-turbo": "Large级准确度，速度快8倍，有显卡时推荐",
     "whisper-large-v3": "比turbo慢但更准确，长视频的字幕时间可能偏移 (F16 约3.1GB)",
-    "cohere-transcribe-2": "14 种语言，日语字幕中错误行更少",
+    "cohere-transcribe-2": "比 Whisper 更准确，小声也能识别。仅支持 14 种语言",
     "whisper-large-v2-sync": "修复字幕不同步的独立引擎，首次使用下载约4.5GB",
     "whisper-large-v2-sync-lite": "Sync 引擎的轻量版，使用相同文件"
   },
@@ -333,7 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "快速同步准确，多数视频最合适",
-    "cohere-2": "仅支持 14 种语言。日语字幕中错误行更少",
+    "cohere-2": "比 Whisper 更准确，小声也能识别。仅支持 14 种语言",
     "large-v2-sync": "用于字幕对不上的视频。对非英语(日/韩/中)最准确，英语用 turbo 即可。遵循设备选择。较慢",
     "large-v2-sync-lite": "与精密相同模型，int8 更轻。显存约3GB，卡顿更少。同步质量几乎相同",
     "large-v3": "比 turbo 慢，但更准确。长视频的时间可能偏移",
@@ -476,7 +476,7 @@
   },
   "familySyncName": "同步专用",
   "familySyncNote": "字幕时间严重不同步的视频才用来代替标准转写，准确度低于标准",
-  "familyCohereNote": "仅支持 14 种语言，日语字幕尤其干净",
+  "familyCohereNote": "比 Whisper 更准确，小声也能识别。仅支持 14 种语言",
   "syncStopLite": "轻量",
   "syncStopFull": "精确",
   "placeNet": "互联网",

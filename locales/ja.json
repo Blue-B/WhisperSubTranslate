@@ -116,7 +116,7 @@
     "whisper-medium": "精度と速度のバランス",
     "whisper-large-v3-turbo": "Large並みの精度で8倍高速、グラフィックカードがあれば推奨",
     "whisper-large-v3": "turboより遅いがより正確、長い動画では同期がずれることがある (F16 約3.1GB)",
-    "cohere-transcribe-2": "14言語対応、日本語字幕で誤った行が少ない",
+    "cohere-transcribe-2": "Whisperより正確で小さな声も拾います。14言語のみ対応",
     "whisper-large-v2-sync": "同期がずれた字幕を直す別エンジン、初回に約4.5GBをダウンロード",
     "whisper-large-v2-sync-lite": "Syncエンジンの軽量版、同じファイルを使用"
   },
@@ -333,7 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "高速で同期正確、ほとんどの動画に最適",
-    "cohere-2": "14言語のみ対応。日本語字幕で誤った行が少ない",
+    "cohere-2": "Whisperより正確で小さな声も拾う。14言語のみ対応",
     "large-v2-sync": "同期が合わない映像の補正用。非英語(日/韓/中)に最も正確、英語はturboで十分。デバイス選択に従う。低速",
     "large-v2-sync-lite": "精密と同じモデルをint8で軽量化。VRAM約3GB、ラグ少。同期品質はほぼ同じ",
     "large-v3": "turboより遅いが、より正確。長い動画では同期がずれることがある",
@@ -476,7 +476,7 @@
   },
   "familySyncName": "同期特化",
   "familySyncNote": "字幕の時間が大きくずれる動画で標準の代わりに使います。正確さは標準より低めです",
-  "familyCohereNote": "14言語のみ対応。日本語の字幕が特にきれいです",
+  "familyCohereNote": "Whisperより正確で、小さな声も拾います。14言語のみ対応",
   "syncStopLite": "ライト",
   "syncStopFull": "精密",
   "placeNet": "インターネット",
