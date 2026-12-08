@@ -641,7 +641,17 @@ function updateModelSelect() {
   modelSelect.replaceChildren();
 
   // 성능 좋은 순서 (위가 더 좋음). large-v2-sync는 별도 엔진(Faster-Whisper-XXL). 장치 선택을 따른다.
-  const ids = ['large-v3-turbo', 'large-v2-sync', 'large-v2-sync-lite', 'large-v3', 'medium', 'small', 'base', 'tiny'];
+  const ids = [
+    'large-v3-turbo',
+    'cohere-2',
+    'large-v2-sync',
+    'large-v2-sync-lite',
+    'large-v3',
+    'medium',
+    'small',
+    'base',
+    'tiny',
+  ];
   const models = ids.map((id) => ({ id, name: getModelDisplayName(currentUiLang, id) }));
 
   const availableGroup = document.createElement('optgroup');
@@ -725,6 +735,7 @@ function updateModelRequirements(modelId) {
     'large-v3-turbo': { vram: '~2GB', ram: '~3GB', speed: 'fast' },
     'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: 'verySlow' },
     'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: 'slow' },
+    'cohere-2': { vram: '~3GB', ram: '~2GB', speed: 'fast' },
   };
 
   const req = requirements[modelId];

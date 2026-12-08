@@ -116,6 +116,7 @@
     "whisper-medium": "정확도와 속도의 균형",
     "whisper-large-v3-turbo": "Large 수준의 정확도에 8배 빠른 속도, 그래픽카드가 있으면 추천",
     "whisper-large-v3": "turbo보다 느리지만 더 정확, 긴 영상에서는 싱크가 밀릴 수 있음 (F16 약 3.1GB)",
+    "cohere-transcribe-2": "14개 언어, 일본어 자막에서 잘못 만든 줄이 적어요",
     "whisper-large-v2-sync": "싱크가 안 맞는 영상을 바로잡는 별도 엔진, 처음 쓸 때 약 4.5GB 받음",
     "whisper-large-v2-sync-lite": "싱크 엔진의 가벼운 버전, 같은 파일 사용"
   },
@@ -285,6 +286,7 @@
     "whisper-medium": "Whisper Medium",
     "whisper-large-v3-turbo": "Whisper Large v3 Turbo",
     "whisper-large-v3": "Whisper Large v3",
+    "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 싱크",
     "whisper-large-v2-sync-lite": "Whisper Large v2 싱크 라이트"
   },
@@ -320,6 +322,7 @@
   "resetPromptHint": "프롬프트를 잘못 수정했을 때 기본값으로 되돌립니다.",
   "modelSelectNames": {
     "large-v3-turbo": "large-v3-turbo (1.6GB), 추천",
+    "cohere-2": "Cohere Transcribe 2 (1.5GB)",
     "large-v2-sync": "large-v2 싱크 (~4.4GB 공유, 싱크 문제 해결용, 매우 느림)",
     "large-v2-sync-lite": "large-v2 싱크 라이트 (~4.4GB 공유, int8, 저사양/저VRAM)",
     "large-v3": "large-v3 (3.1GB)",
@@ -330,6 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "빠르고 싱크 정확, 대부분 영상에 적합",
+    "cohere-2": "14개 언어만 지원. 일본어 자막에서 잘못 만든 줄이 적음",
     "large-v2-sync": "싱크가 안 맞는 영상 교정용. 비영어(일/한/중)에 가장 정확, 영어는 turbo로 충분. 장치 선택 따름. 느림",
     "large-v2-sync-lite": "정밀과 같은 모델을 int8로 가볍게. VRAM 약 3GB, 렉 적음. 싱크 품질은 거의 동일",
     "large-v3": "turbo보다 느리지만 더 정확. 긴 영상에서는 싱크가 밀릴 수 있음",
@@ -472,6 +476,7 @@
   },
   "familySyncName": "싱크 특화",
   "familySyncNote": "자막 시간이 크게 어긋나는 영상에서 기본 대신 써요. 정확도는 기본보다 낮아요",
+  "familyCohereNote": "14개 언어만 받아써요. 일본어 자막이 특히 깔끔해요",
   "syncStopLite": "라이트",
   "syncStopFull": "정밀",
   "placeNet": "인터넷",

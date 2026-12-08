@@ -305,7 +305,7 @@ function _speechSummary() {
   const value = document.getElementById('modelSelect')?.value || '';
   // The friendly catalogue name ("Large v3 Turbo"), not the raw key.
   const names = (I18N[currentUiLang] || I18N.ko).modelNames || {};
-  const friendly = names[`whisper-${value}`];
+  const friendly = names[MODEL_CATALOG.find((m) => m.whisperKey === value)?.id || `whisper-${value}`];
   if (friendly) return friendly.replace(/^Whisper\s*(·\s*)?/, '');
   return value || '-';
 }

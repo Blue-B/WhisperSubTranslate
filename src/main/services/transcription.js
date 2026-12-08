@@ -21,6 +21,7 @@ const {
 const { assertDownloadDiskSpace, assertSyncInstallDiskSpace, getReusablePartialSize } = require('./disk-space');
 const { downloadVerifiedFile, sha256File } = require('./verified-downloader');
 const { isCompleteWavFile, writeFileAtomic } = require('./file-safety');
+const { wordsToCues, cuesToSrt } = require('./word-cues');
 const errLogger = require('./error-logger');
 const speakerDiarization = require('./speaker-diarization');
 const cudaPack = require('./cuda-pack');
@@ -3055,6 +3056,271 @@ async function runFasterWhisperExtraction(
   return finalSrtPath;
 }
 
+// ===== Cohere Transcribe 2 (CrispASR engine) =====
+// An optional speech model next to Whisper. It runs in CrispASR (a whisper.cpp fork, MIT) because whisper.cpp only
+// reads Whisper models. The Vulkan build (38 MB) runs on any graphics card and on the CPU with -ng, so the app does
+// not need the 786 MB CUDA build. Measured on the app's own clips (2026-12-09): Japanese as accurate as
+// large-v3-turbo with fewer invented lines and better timing, English about the same, Korean slightly worse.
+const COHERE_MODEL_ID = 'cohere-2';
+const CRISP_ENGINE = Object.freeze({
+  url: 'https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.57/crispasr-windows-x86_64-vulkan.zip',
+  size: 38090665,
+  sha256: '71170db79c9d0e42f1d652a98eabca19198e5eaceb517201437c9d28a38db568',
+  exe: 'crispasr.exe',
+});
+const COHERE_MODEL = Object.freeze({
+  url: 'https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q5_k.gguf',
+  file: 'cohere-transcribe-2-q5_k.gguf',
+  size: 1517371360,
+  sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
+});
+// The 14 languages the model was trained on; others are refused before the run instead of producing nonsense.
+const COHERE_LANGUAGES = new Set(['en', 'fr', 'de', 'it', 'es', 'pt', 'el', 'nl', 'pl', 'zh', 'ja', 'ko', 'vi', 'ar']);
+let cohereAssetsPromise = null;
+const cohereProgressListeners = new Set();
+
+function isCohereModel(model) {
+  return model === COHERE_MODEL_ID;
+}
+
+function getCrispRootDir() {
+  return path.join(app.getPath('userData'), '_crispasr');
+}
+
+function getCrispExePath() {
+  return findFileNamed(path.join(getCrispRootDir(), 'engine'), CRISP_ENGINE.exe);
+}
+
+function getCohereModelPath() {
+  return path.join(getCrispRootDir(), 'models', COHERE_MODEL.file);
+}
+
+function findFileNamed(dir, name) {
+  if (!fs.existsSync(dir)) return null;
+  const stack = [dir];
+  while (stack.length) {
+    const cur = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch (_e) {
+      continue;
+    }
+    for (const e of entries) {
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) stack.push(full);
+      else if (e.name.toLowerCase() === name) return full;
+    }
+  }
+  return null;
+}
+
+function isCohereInstalled() {
+  return !!getCrispExePath() && hasExpectedSize(getCohereModelPath(), COHERE_MODEL);
+}
+
+// Engine first (small), then the model; one shared promise so the Models page and a job never download twice.
+async function ensureCohereAssets(onProgress) {
+  if (process.platform !== 'win32') throw new Error('Cohere Transcribe is currently available on Windows only.');
+  if (typeof onProgress === 'function') cohereProgressListeners.add(onProgress);
+  const emit = (percent, stage) => {
+    for (const listener of cohereProgressListeners) {
+      try {
+        listener(percent, stage);
+      } catch (_e) {}
+    }
+  };
+  if (!cohereAssetsPromise) {
+    downloadsCancelled = false;
+    cohereAssetsPromise = (async () => {
+      const root = getCrispRootDir();
+      const engineDir = path.join(root, 'engine');
+      fs.mkdirSync(path.join(root, 'models'), { recursive: true });
+      if (!getCrispExePath()) {
+        const zipPath = path.join(root, 'crispasr-vulkan.zip');
+        await downloadFileWithProgress(
+          CRISP_ENGINE.url,
+          `${zipPath}.partial`,
+          'Cohere engine (CrispASR)',
+          (pct) => emit(pct * 0.03),
+          CRISP_ENGINE
+        );
+        fs.renameSync(`${zipPath}.partial`, zipPath);
+        emit(3, 'extracting');
+        await extract7z(zipPath, engineDir);
+        fs.rmSync(zipPath, { force: true });
+        if (!getCrispExePath()) throw new Error(`CrispASR extraction failed (${CRISP_ENGINE.exe} not found)`);
+      }
+      const modelPath = getCohereModelPath();
+      if (!(await hasPinnedHash(modelPath, COHERE_MODEL))) {
+        await downloadFileWithProgress(
+          COHERE_MODEL.url,
+          `${modelPath}.partial`,
+          'Cohere Transcribe 2',
+          (pct) => (pct < 100 ? emit(4 + pct * 0.95) : emit(99, 'verifying')),
+          COHERE_MODEL
+        );
+        fs.renameSync(`${modelPath}.partial`, modelPath);
+      }
+      emit(100);
+      return getCrispExePath();
+    })().finally(() => {
+      cohereAssetsPromise = null;
+      cohereProgressListeners.clear();
+    });
+  }
+  try {
+    return await cohereAssetsPromise;
+  } finally {
+    if (typeof onProgress === 'function') cohereProgressListeners.delete(onProgress);
+  }
+}
+
+async function downloadCohere() {
+  const emit = (percent, stage) =>
+    sendToRenderer('whisper-model-progress', {
+      modelName: COHERE_MODEL_ID,
+      percent: Math.max(0, Math.min(100, Math.round(percent))),
+      ...(stage && { stage }),
+    });
+  try {
+    await ensureCohereAssets(emit);
+    return { success: true };
+  } catch (error) {
+    const cancelled =
+      /cancell?ed/i.test(String(error?.message || '')) ||
+      error?.name === 'CanceledError' ||
+      String(error?.name || '').includes('AbortError');
+    if (cancelled) return { success: false, error: 'cancelled' };
+    sendToRenderer('output-update', `[ERROR] Model download failed: ${error.message}\n`);
+    return { success: false, error: String(error?.message || error) };
+  }
+}
+
+function deleteCohere() {
+  try {
+    fs.rmSync(getCrispRootDir(), { recursive: true, force: true });
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: String(error?.message || error) };
+  }
+}
+
+function buildCrispArgs(wavPath, outBase, language, useGpu) {
+  const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
+  const vadModel = path.join(basePath, 'whisper-cpp', VAD_MODEL_NAME);
+  const threads = String(Math.max(1, Math.min(8, (os.cpus()?.length || 4) - 2)));
+  return [
+    '-m',
+    getCohereModelPath(),
+    '-f',
+    wavPath,
+    '-l',
+    language && language !== 'auto' ? language : 'auto',
+    '-t',
+    threads,
+    ...(useGpu ? ['--gpu-backend', 'vulkan'] : ['-ng']),
+    // Same speech detection as the Whisper path (segments up to 30 s).
+    ...(fs.existsSync(vadModel)
+      ? ['--vad', '-vm', vadModel, '-vt', '0.3', '-vsd', '200', '-vp', '100', '-vmsd', '30']
+      : []),
+    // Clean transcripts: fillers out, like human subtitles (verbatim mode scored 2.6 pp worse in English).
+    '--transcript-mode',
+    'clean',
+    '-ojf',
+    '-of',
+    outBase,
+    '-np',
+  ];
+}
+
+async function runCohereExtraction(filePath, wavPath, language, device, srtOutputOverride = null) {
+  if (isUserStopped) throw new Error('Stopped by user');
+  const lang = String(language || 'auto').toLowerCase();
+  if (lang !== 'auto' && !COHERE_LANGUAGES.has(lang)) {
+    throw new Error(
+      `Cohere Transcribe does not support this language (${lang}). Choose a Whisper model for this file.`
+    );
+  }
+  const exePath = await ensureCohereAssets().catch((error) => {
+    throw isUserStopped ? new Error('Stopped by user') : error;
+  });
+  const outputDir = path.join(getSafeTempDir(), `cohere_out_${Date.now()}`);
+  fs.mkdirSync(outputDir, { recursive: true });
+  const outBase = path.join(outputDir, 'out');
+  const finalSrtPath = srtOutputOverride || srtOutputPathFor(filePath);
+  const durationSec = await getMediaDuration(wavPath).catch(() => 0);
+  const requested = String(device || 'auto').toLowerCase();
+  const attempts = requested === 'cpu' ? [false] : requested === 'auto' ? [true, false] : [true];
+
+  const runOnce = (useGpu) =>
+    new Promise((resolve, reject) => {
+      const args = buildCrispArgs(wavPath, outBase, lang, useGpu);
+      sendToRenderer('output-update', `Starting Cohere Transcribe 2 (${useGpu ? 'GPU' : 'CPU'})\n`);
+      console.log(`[Cohere] ${exePath} ${args.join(' ')}`);
+      const proc = spawn(exePath, args, {
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: path.dirname(exePath),
+      });
+      currentProcess = proc;
+      if (proc?.pid) childProcessIds.add(proc.pid);
+      proc.once('close', () => childProcessIds.delete(proc.pid));
+      proc.once('error', () => childProcessIds.delete(proc.pid));
+      // The engine prints no progress for this model; estimate it from the audio length (measured: GPU about
+      // 1/40 of real time, CPU about 1/15) and stop short of 100 until it finishes.
+      const started = Date.now();
+      const expectedMs = Math.max(20000, durationSec * 1000 * (useGpu ? 0.03 : 0.08));
+      const ticker = setInterval(
+        () => sendExtractionProgress(Math.min(95, ((Date.now() - started) / expectedMs) * 100)),
+        1500
+      );
+      const timeout = setTimeout(() => proc && !proc.killed && proc.kill('SIGKILL'), 3 * 60 * 60 * 1000);
+      let stderrTail = '';
+      proc.stderr.on('data', (d) => {
+        stderrTail = (stderrTail + d.toString('utf8')).slice(-STDERR_TAIL_CHARS);
+      });
+      proc.stdout.on('data', () => {});
+      proc.on('close', (code) => {
+        clearInterval(ticker);
+        clearTimeout(timeout);
+        if (currentProcess === proc) currentProcess = null;
+        if (isUserStopped) return reject(new Error('Stopped by user'));
+        if (code === 0 && fs.existsSync(`${outBase}.json`)) return resolve();
+        const reason = userVisibleWhisperStderr(stderrTail).trim();
+        reject(new Error(`Cohere Transcribe failed (exit ${code})${reason ? `\n${reason}` : ''}`));
+      });
+      proc.on('error', (err) => {
+        clearInterval(ticker);
+        clearTimeout(timeout);
+        if (currentProcess === proc) currentProcess = null;
+        reject(err);
+      });
+    });
+
+  try {
+    for (let i = 0; i < attempts.length; i++) {
+      try {
+        await runOnce(attempts[i]);
+        break;
+      } catch (error) {
+        if (isUserStopped || i === attempts.length - 1) throw error;
+        sendToRenderer('output-update', `GPU run failed (${error.message.split('\n')[0]}). Falling back to CPU...\n`);
+      }
+    }
+    const json = JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8'));
+    const engineLanguage = String(json?.crispasr?.language || '');
+    if (engineLanguage && engineLanguage !== 'auto') detectedLanguage ||= engineLanguage;
+    const cues = wordsToCues(json?.transcription || []);
+    fs.writeFileSync(finalSrtPath, cues.length ? cuesToSrt(cues) : '', 'utf8');
+    sendExtractionProgress(100);
+  } finally {
+    fs.rmSync(outputDir, { recursive: true, force: true });
+  }
+  sendToRenderer('output-update', `SRT saved: ${finalSrtPath}\n`);
+  return finalSrtPath;
+}
+
 // ===== VAD (Voice Activity Detection) =====
 // reduceRepetition 토글이 켜져 있고 silero 모델이 존재하면, 말소리 구간만 처리하도록
 // --vad 인자를 돌려준다. 이것이 무음/음악 구간의 반복·환각을 원천 차단하는 핵심이다.
@@ -3215,6 +3481,23 @@ function extractSingleFileOnce(filePath, model, language, device, srtOutputOverr
             }
           }
           return reject(fwErr);
+        }
+      }
+
+      if (isCohereModel(model)) {
+        const cleanupWav = () => {
+          if (wavPath !== filePath && !wavReused && fs.existsSync(wavPath)) fs.rmSync(wavPath, { force: true });
+        };
+        try {
+          const finalSrtPath = await runCohereExtraction(filePath, wavPath, language, device, srtOutputOverride);
+          if (speakerDashes)
+            await addSpeakerDashes(finalSrtPath, wavPath, await getMediaDuration(wavPath).catch(() => 0));
+          cleanupWav();
+          if (isUserStopped) return reject(new Error('Stopped by user'));
+          return resolve(finalSrtPath);
+        } catch (cohereErr) {
+          cleanupWav();
+          return reject(cohereErr);
         }
       }
 
@@ -3780,6 +4063,8 @@ function isWhisperFallbackEligible(error) {
 
 async function extractSingleFile(filePath, model, language, device, srtOutputOverride = null) {
   await prepareAsciiUserDataDir();
+  // Cohere picks GPU or CPU itself (Vulkan build, CPU fallback), like the sync engine.
+  if (isCohereModel(model)) return extractSingleFileOnce(filePath, model, language, device, srtOutputOverride);
   if (!fs.existsSync(getGgmlModelPath(model))) {
     await migrateLegacyModel(model, getGgmlModelPath(model)).catch((error) => {
       throw isUserStopped ? new Error('Stopped by user') : error;
@@ -3911,10 +4196,14 @@ async function checkModelStatus() {
       available[SYNC_ENGINE_LITE_MODEL_ID] = true;
     }
   } catch (_e) {}
+  try {
+    if (isCohereInstalled()) available[COHERE_MODEL_ID] = true;
+  } catch (_e) {}
   return available;
 }
 
 async function downloadModel(modelName) {
+  if (isCohereModel(modelName)) return downloadCohere();
   try {
     const manifest = GGML_MODEL_MANIFEST[modelName];
     if (!manifest) throw new Error(`Unknown model: ${modelName}`);
@@ -3996,6 +4285,7 @@ function deleteSyncEngine() {
 }
 
 function deleteWhisperModel(modelName) {
+  if (isCohereModel(modelName)) return deleteCohere();
   // 렌더러 인자를 경로에 잇기 전에 알려진 모델 이름만 허용한다('../' 등 차단).
   if (!Object.hasOwn(GGML_MODEL_MANIFEST, modelName)) return { success: false, error: 'Unknown model' };
   try {
@@ -4059,7 +4349,7 @@ function getModelsStorage() {
   const userData = app.getPath('userData');
   // The NVIDIA pack (_cuda) counts too: the page shows all the room the app takes on the drive.
   const mtDir = path.join(userData, 'hy-mt-models');
-  const folders = [dir, mtDir, getFasterWhisperModelsDir(), path.join(userData, '_cuda')];
+  const folders = [dir, mtDir, getFasterWhisperModelsDir(), getCrispRootDir(), path.join(userData, '_cuda')];
   const usedBytes = [...new Set(folders)].reduce((sum, folder) => sum + dirBytes(folder), 0);
   return { dir, mtDir, usedBytes, ...modelsDrive() };
 }

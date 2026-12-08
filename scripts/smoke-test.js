@@ -532,6 +532,35 @@ function runRefactoredLayout() {
   console.log('[RefactoredLayout] entries, IPC contracts, renderer order and package paths are wired (ok)');
 }
 
+// Cohere/CrispASR word timestamps become subtitle cues: a full stop timed as its own word ends the cue before the
+// next sentence, a pause starts a new cue, Japanese words join without spaces and English keeps its spaces.
+function runCohereWordCues() {
+  const { wordsToCues, cuesToSrt } = require('../src/main/services/word-cues');
+  const w = (text, from, to) => ({ text, offsets: { from, to } });
+  const cues = wordsToCues([
+    {
+      text: 'Hi, welcome back. 皆さんこんにちは。',
+      words: [
+        w('Hi', 0, 300),
+        w('welcome', 300, 700),
+        w('back', 700, 1000),
+        w('.', 1000, 1100),
+        w('皆', 1300, 1400),
+        w('さん', 1400, 1500),
+        w('こんにちは', 1500, 2000),
+      ],
+    },
+    { text: 'Long pause.', words: [w('Long', 5000, 5400), w('pause', 5400, 5800)] },
+  ]);
+  assert.deepStrictEqual(
+    cues.map((c) => c.text),
+    ['Hi, welcome back.', '皆さんこんにちは。', 'Long pause.']
+  );
+  assert.strictEqual(cues[0].end, 1200, 'a cue stays 0.2 s past its last word when the next one starts later');
+  assert.match(cuesToSrt(cues), /^1\n00:00:00,000 --> 00:00:01,200\nHi, welcome back\.\n/);
+  console.log('[CohereWordCues] word timestamps become subtitle cues (ok)');
+}
+
 function runE2eUserDataIsolation() {
   const mainEntry = fs.readFileSync(path.join(__dirname, '../src/main/index.js'), 'utf8');
   assert.doesNotMatch(mainEntry, /clearStorageData/, 'running from source must not clear the real Local Storage');
@@ -4928,6 +4957,7 @@ async function run() {
   await runLocalLlamaAutoAfterPack();
   await require('./test-cuda-pack')();
   await runPostinstallDigestGuards();
+  runCohereWordCues();
 
   console.log('Smoke tests passed.');
 }

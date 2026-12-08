@@ -116,6 +116,7 @@
     "whisper-medium": "Balanced accuracy and speed",
     "whisper-large-v3-turbo": "Large accuracy at 8x the speed, recommended with a graphics card",
     "whisper-large-v3": "Slower than large-v3-turbo but more accurate; timing may drift on long videos (F16 ~3.1GB)",
+    "cohere-transcribe-2": "14 languages, fewer made-up lines in Japanese",
     "whisper-large-v2-sync": "Separate engine that fixes subtitles out of sync, downloads about 4.5GB on first use",
     "whisper-large-v2-sync-lite": "Lighter version of the Sync engine, same files"
   },
@@ -285,6 +286,7 @@
     "whisper-medium": "Whisper Medium",
     "whisper-large-v3-turbo": "Whisper Large v3 Turbo",
     "whisper-large-v3": "Whisper Large v3",
+    "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite"
   },
@@ -320,6 +322,7 @@
   "resetPromptHint": "Restores the default prompt if you made a mistake.",
   "modelSelectNames": {
     "large-v3-turbo": "large-v3-turbo (1.6GB), Recommended",
+    "cohere-2": "Cohere Transcribe 2 (1.5GB)",
     "large-v2-sync": "large-v2 Sync (~4.4GB shared, fixes bad sync, very slow)",
     "large-v2-sync-lite": "large-v2 Sync Lite (~4.4GB shared, int8, low VRAM)",
     "large-v3": "large-v3 (3.1GB)",
@@ -330,6 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Fast, accurate sync, best for most videos",
+    "cohere-2": "14 languages only. Fewer made-up lines in Japanese",
     "large-v2-sync": "Fixes subtitles that will not sync. Best for non-English (JA/KO/ZH); English is fine with turbo. Follows device choice. Slow",
     "large-v2-sync-lite": "Same model in int8, lighter. ~3GB VRAM, less lag. Sync quality nearly identical",
     "large-v3": "Slower than large-v3-turbo but more accurate; timing may drift on long videos",
@@ -472,6 +476,7 @@
   },
   "familySyncName": "Sync-focused",
   "familySyncNote": "Use it instead of Standard for videos whose timing drifts badly; less accurate than Standard",
+  "familyCohereNote": "Transcribes 14 languages only. Especially clean Japanese subtitles",
   "syncStopLite": "Lite",
   "syncStopFull": "Precise",
   "placeNet": "Internet",

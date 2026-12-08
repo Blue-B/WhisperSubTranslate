@@ -325,6 +325,18 @@ const MODEL_CATALOG = [
     tag: 'ASR',
   },
   {
+    // Cohere Transcribe 2 (2B, q5_k) in the CrispASR engine; main downloads engine and model under this key.
+    id: 'cohere-transcribe-2',
+    whisperKey: 'cohere-2',
+    name: 'Cohere Transcribe 2',
+    desc: '14 languages, clean Japanese subtitles.',
+    size: '~1.5 GB',
+    vram: '~3 GB',
+    speedKey: 'fast',
+    category: 'asr',
+    tag: 'ASR',
+  },
+  {
     // 싱크 엔진: GGML이 아니라 Faster-Whisper-XXL(GPU 자동). whisperKey 대신 syncEngine 마커 사용.
     id: 'whisper-large-v2-sync',
     whisperKey: null,
@@ -361,7 +373,8 @@ function _wireModelProgress() {
   // Whisper downloads
   if (window.electronAPI?.onWhisperModelProgress) {
     window.electronAPI.onWhisperModelProgress(({ modelName, percent, stage }) => {
-      _updateModelCardProgress(`whisper-${modelName}`, percent, stage);
+      const cardId = MODEL_CATALOG.find((m) => m.whisperKey === modelName)?.id || `whisper-${modelName}`;
+      _updateModelCardProgress(cardId, percent, stage);
       // 정밀/라이트는 같은 다운로드를 공유하므로 진행률을 두 카드에 함께 표시한다.
       if (modelName === 'large-v2-sync') _updateModelCardProgress('whisper-large-v2-sync-lite', percent, stage);
     });
@@ -507,6 +520,7 @@ const MODEL_GROUPS = {
   'whisper-large-v3': 'accurate',
   'whisper-large-v2-sync': 'accurate',
   'whisper-large-v2-sync-lite': 'accurate',
+  'cohere-transcribe-2': 'accurate',
   'hy-mt-mt3-1.8b': 'light',
   'hy-mt-mt3-1.8b-q8': 'light',
   'hy-mt-mt3-7b-q4': 'balanced',
@@ -589,6 +603,8 @@ async function modelFit(m, hw) {
   const sizeGB = _modelSizeGb(m);
   // Free graphics memory right now (less a little that llama.cpp keeps spare) when nvidia-smi tells it.
   const usable = hw.freeVramGB != null ? Math.max(0, hw.freeVramGB - 0.3) : usableVramGB(hw.vramGB);
+  // A shortfall under a quarter GB is inside what the estimate can tell apart; it counts as fitting.
+  const SLACK_GB = 0.25;
   const verdict = judgeModelFit({
     id: m.id,
     vramGB: hw.vramGB,
@@ -596,7 +612,7 @@ async function modelFit(m, hw) {
     needVramGB,
     needRamGB,
     sizeGB,
-    usableGB: usable,
+    usableGB: usable + SLACK_GB,
     freeRamGB: hw.freeRamGB,
   });
   const why = {
@@ -614,7 +630,7 @@ async function modelFit(m, hw) {
     vramUseGB: Math.min(usable, m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1),
     ramUseGB: Math.max(1, sizeGB + 1 - usable),
     // What does not fit in the usable graphics memory (all of it without a graphics card).
-    spillGB: Math.max(0, (m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1) - usable),
+    spillGB: Math.max(0, (m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1) - usable - SLACK_GB),
   };
   return { tone: verdict === 'good' ? 'good' : 'warn', key: FIT_KEYS[verdict], why };
 }
@@ -741,6 +757,8 @@ const SPEECH_DIAL = {
   // The Sync engine (Faster-Whisper large-v2) is its own card: the light int8 file, then the precise one.
   'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 6.5, speed: 5, family: 'sync' },
   'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 7.5, speed: 3.5, family: 'sync' },
+  // Measured on the app's clips: as accurate as Turbo in Japanese, a little behind in Korean; about as fast.
+  'cohere-transcribe-2': { stop: 'Cohere 2', accuracy: 8.5, speed: 8, family: 'cohere' },
 };
 
 // The dial cards of one tab: translation per size (light, balanced, high); speech as the standard Whisper card and
@@ -762,6 +780,7 @@ function modelFamilies(category) {
       .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const families = [
     { group: 'speech', rows: family('speech') },
+    { group: 'cohere', rows: family('cohere') },
     { group: 'sync', rows: family('sync') },
   ].filter((f) => f.rows.length);
   return families;
@@ -867,13 +886,12 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const m = rows[index];
   const fit = fits.get(m.id) || { tone: 'good', key: '' };
   const why = fitWhy(D, fit);
+  const single = rows.length === 1; // one level: no dial, the size sits next to the title
   const title = speech
-    ? group === 'sync'
-      ? D.familySyncName
-      : D.familySpeechName
+    ? { sync: D.familySyncName, cohere: 'Cohere Transcribe 2' }[group] || D.familySpeechName
     : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
-  const engine = speech ? (group === 'sync' ? 'Faster-Whisper' : 'Whisper') : '';
-  const note = speech && group === 'sync' ? D.familySyncNote : '';
+  const engine = speech ? (single ? m.size.replace('~', '') : group === 'sync' ? 'Faster-Whisper' : 'Whisper') : '';
+  const note = speech ? { sync: D.familySyncNote, cohere: D.familyCohereNote }[group] || '' : '';
   const level = (v) => SPEECH_DIAL[v.id] || {};
   const stopLabel = (v) => (speech ? (level(v).stopKey ? D[level(v).stopKey] : level(v).stop) : _quantLabel(v));
   // Only a level that strains this PC says so; a model that runs well shows no verdict at all, its bars say enough.
@@ -908,7 +926,10 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
       ${actions}
-      <div class="quant-dial">
+      ${
+        single
+          ? ''
+          : `<div class="quant-dial">
         <span class="quant-end">${_esc(ends[0])}</span>
         <div class="quant-track" style="--stops:${rows.length}">
           <input type="range" class="quant-range" data-family="${group}" min="0" max="${rows.length - 1}" step="1" value="${index}" style="--pos:${(index / (rows.length - 1)) * 100}%"
@@ -916,7 +937,8 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
           <div class="quant-stops">${stops}</div>
         </div>
         <span class="quant-end">${_esc(ends[1])}</span>
-      </div>
+      </div>`
+      }
       <div class="quant-facts">
         <div class="quant-meters">${speech ? _speechMeters(D, m) : _translationMeters(D, m)}</div>
         ${_placementHtml(D, fit)}
@@ -1036,7 +1058,7 @@ async function _installedModelIds(models) {
 function _modelInUse(tab, models) {
   if (tab === 'asr') {
     const value = document.getElementById('modelSelect')?.value;
-    return models.find((m) => m.category === 'asr' && m.id === `whisper-${value}`) || null;
+    return models.find((m) => m.category === 'asr' && (m.whisperKey === value || m.id === `whisper-${value}`)) || null;
   }
   if (document.getElementById('translationSelect')?.value !== 'local') return null;
   return models.find((m) => m.hyId && m.hyId === getSelectedLocalModelId()) || null;

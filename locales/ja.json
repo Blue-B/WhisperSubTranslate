@@ -116,6 +116,7 @@
     "whisper-medium": "精度と速度のバランス",
     "whisper-large-v3-turbo": "Large並みの精度で8倍高速、グラフィックカードがあれば推奨",
     "whisper-large-v3": "turboより遅いがより正確、長い動画では同期がずれることがある (F16 約3.1GB)",
+    "cohere-transcribe-2": "14言語対応、日本語字幕で誤った行が少ない",
     "whisper-large-v2-sync": "同期がずれた字幕を直す別エンジン、初回に約4.5GBをダウンロード",
     "whisper-large-v2-sync-lite": "Syncエンジンの軽量版、同じファイルを使用"
   },
@@ -285,6 +286,7 @@
     "whisper-medium": "Whisper Medium",
     "whisper-large-v3-turbo": "Whisper Large v3 Turbo",
     "whisper-large-v3": "Whisper Large v3",
+    "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 同期",
     "whisper-large-v2-sync-lite": "Whisper Large v2 同期 ライト"
   },
@@ -320,6 +322,7 @@
   "resetPromptHint": "プロンプトを間違えて編集したとき、デフォルトに戻します。",
   "modelSelectNames": {
     "large-v3-turbo": "large-v3-turbo (1.6GB)、推奨",
+    "cohere-2": "Cohere Transcribe 2 (1.5GB)",
     "large-v2-sync": "large-v2 同期 (~4.4GB共有, 同期ずれ対策, 非常に低速)",
     "large-v2-sync-lite": "large-v2 同期 ライト (~4.4GB共有, int8, 低VRAM)",
     "large-v3": "large-v3 (3.1GB)",
@@ -330,6 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "高速で同期正確、ほとんどの動画に最適",
+    "cohere-2": "14言語のみ対応。日本語字幕で誤った行が少ない",
     "large-v2-sync": "同期が合わない映像の補正用。非英語(日/韓/中)に最も正確、英語はturboで十分。デバイス選択に従う。低速",
     "large-v2-sync-lite": "精密と同じモデルをint8で軽量化。VRAM約3GB、ラグ少。同期品質はほぼ同じ",
     "large-v3": "turboより遅いが、より正確。長い動画では同期がずれることがある",
@@ -472,6 +476,7 @@
   },
   "familySyncName": "同期特化",
   "familySyncNote": "字幕の時間が大きくずれる動画で標準の代わりに使います。正確さは標準より低めです",
+  "familyCohereNote": "14言語のみ対応。日本語の字幕が特にきれいです",
   "syncStopLite": "ライト",
   "syncStopFull": "精密",
   "placeNet": "インターネット",

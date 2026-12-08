@@ -655,7 +655,7 @@ async function _finishWizard() {
   if (!_wiz) return;
   const speech = _catalogEntry(_wiz.picks.speech);
   const translation = _catalogEntry(_wiz.picks.translation); // none for the online-translator pick
-  const speechKey = speech.id.replace(/^whisper-/, '');
+  const speechKey = speech.whisperKey || speech.id.replace(/^whisper-/, '');
   try {
     availableModels = (await window.electronAPI.checkModelStatus()) || availableModels;
   } catch (_e) {

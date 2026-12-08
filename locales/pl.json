@@ -116,6 +116,7 @@
     "whisper-medium": "Równowaga dokładności i szybkości",
     "whisper-large-v3-turbo": "Dokładność Large przy 8x szybkości, polecany z kartą graficzną",
     "whisper-large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy; w długich filmach napisy mogą tracić synchronizację (F16 ~3.1GB)",
+    "cohere-transcribe-2": "14 języków, mniej zmyślonych linii po japońsku",
     "whisper-large-v2-sync": "Osobny silnik naprawiający napisy bez synchronizacji, przy pierwszym użyciu pobiera ok. 4,5GB",
     "whisper-large-v2-sync-lite": "Lżejsza wersja silnika Sync, te same pliki"
   },
@@ -285,6 +286,7 @@
     "whisper-medium": "Whisper Medium",
     "whisper-large-v3-turbo": "Whisper Large v3 Turbo",
     "whisper-large-v3": "Whisper Large v3",
+    "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 Sync",
     "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite"
   },
@@ -320,6 +322,7 @@
   "resetPromptHint": "Przywraca domyślny prompt po błędnej edycji.",
   "modelSelectNames": {
     "large-v3-turbo": "large-v3-turbo (1.6GB), Zalecany",
+    "cohere-2": "Cohere Transcribe 2 (1.5GB)",
     "large-v2-sync": "large-v2 Sync (~4.4GB wspólne, naprawa złej synch., bardzo wolny)",
     "large-v2-sync-lite": "large-v2 Sync Lite (~4.4GB wspólne, int8, niski VRAM)",
     "large-v3": "large-v3 (3.1GB)",
@@ -330,6 +333,7 @@
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Szybki, dokładna synchronizacja, najlepszy do większości filmów",
+    "cohere-2": "Tylko 14 języków. Mniej zmyślonych linii po japońsku",
     "large-v2-sync": "Naprawia napisy bez synchronizacji. Najlepszy dla nieangielskich (JA/KO/ZH); angielski OK z turbo. Wg wyboru urządzenia. Wolny",
     "large-v2-sync-lite": "Ten sam model w int8, lżejszy. ~3GB VRAM, mniej zacięć. Synchronizacja prawie identyczna",
     "large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy; w długich filmach synchronizacja może się rozjechać",
@@ -472,6 +476,7 @@
   },
   "familySyncName": "Pod synchronizację",
   "familySyncNote": "Zamiast Standard dla filmów z mocno przesuniętym czasem; mniej dokładny niż Standard",
+  "familyCohereNote": "Tylko 14 języków. Szczególnie czyste japońskie napisy",
   "syncStopLite": "Lekki",
   "syncStopFull": "Dokładny",
   "placeNet": "Internet",

@@ -122,10 +122,10 @@ async function run() {
   }));
   if (
     speechList.stops !== 8 ||
-    speechList.cards !== 2 ||
+    speechList.cards !== 3 ||
     !speechList.sync ||
     !speechList.fits ||
-    speechList.meters !== 4 ||
+    speechList.meters !== 6 ||
     speechList.places < 2 ||
     !speechList.req
   )
@@ -1268,7 +1268,7 @@ async function run() {
     if (
       page.asr.selected !== 'true' ||
       page.asr.groups.length !== 0 ||
-      page.asr.rows !== 2 ||
+      page.asr.rows !== 3 ||
       page.asr.featured !== 1 ||
       !page.asr.wispy ||
       !page.asr.fits
