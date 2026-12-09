@@ -121,7 +121,7 @@ async function run() {
     req: !!document.querySelector('#wizChoose .model-family .model-row-fit')?.title,
   }));
   if (
-    speechList.stops !== 8 ||
+    speechList.stops !== 10 ||
     speechList.cards !== 3 ||
     !speechList.sync ||
     !speechList.fits ||
@@ -548,39 +548,6 @@ async function run() {
   }
   await w.evaluate(() => hideSettingsView());
   ok('Navigation rail/keyboard and provider tab controls switch visible views');
-
-  // The featured Models row and the line under the local model dropdown name the same speed for each Hy-MT model.
-  const speeds = await w.evaluate(async () => {
-    const lang = window.__E2E_HOOK__.getCurrentUiLang();
-    window.__E2E_HOOK__.setUiLang('ko');
-    const trSelect = document.getElementById('translationSelect');
-    const trBefore = trSelect.value;
-    trSelect.value = 'local';
-    _modelsTab = 'mt';
-    const localSelect = document.getElementById('localModelSelect');
-    const localBefore = localSelect.value;
-    const models = await window.electronAPI.localModelList();
-    const result = [];
-    for (const model of models) {
-      localSelect.value = model.id;
-      await renderModels();
-      result.push({
-        id: model.id,
-        line: model.requirements.speed,
-        card: document.querySelector(`.model-feature[data-card-id="hy-mt-${model.id}"] [data-meta="speed"] b`)
-          ?.textContent,
-      });
-    }
-    localSelect.value = localBefore;
-    trSelect.value = trBefore;
-    _modelsTab = 'asr';
-    window.__E2E_HOOK__.setUiLang(lang);
-    return result;
-  });
-  for (const { id, line, card } of speeds) {
-    if (!card || !line.startsWith(card)) fail(`Model card speed for ${id} is "${card}", the dropdown says "${line}"`);
-  }
-  ok('Hy-MT model cards and the model dropdown agree on speed');
 
   // Hy-MT3 supports Hungarian: switching to local must preserve the selected and saved targets.
   const targets = await w.evaluate(() => {
@@ -1237,7 +1204,8 @@ async function run() {
           groups: [...document.querySelectorAll('.model-group-title')].map((el) => el.textContent.trim()),
           rows: document.querySelectorAll('.model-row').length,
           featured: document.querySelectorAll('.model-feature').length,
-          wispy: document.querySelectorAll('.model-feature .wispy').length,
+          // Each dial level shows by itself whether its file is on this PC.
+          levelStates: document.querySelectorAll('.quant-stop.is-installed, .quant-stop.is-missing').length,
           fits: [...document.querySelectorAll('.model-row-fit')].every((el) => el.title.trim().length > 0),
         };
       }
@@ -1269,19 +1237,19 @@ async function run() {
       page.asr.selected !== 'true' ||
       page.asr.groups.length !== 0 ||
       page.asr.rows !== 3 ||
-      page.asr.featured !== 1 ||
-      !page.asr.wispy ||
+      page.asr.featured !== 0 ||
+      !page.asr.levelStates ||
       !page.asr.fits
     )
       fail(`Speech tab layout wrong: ${JSON.stringify(page.asr)}`);
-    if (page.mt.selected !== 'true' || page.mt.groups.length !== 4 || page.mt.featured !== 1 || page.mt.rows !== 3)
+    if (page.mt.selected !== 'true' || page.mt.groups.length !== 4 || page.mt.featured !== 0 || page.mt.rows !== 3)
       fail(`Translation tab layout wrong: ${JSON.stringify(page.mt)}`);
     if (!page.storage.path || !/\d/.test(page.storage.text))
       fail(`Storage block empty: ${JSON.stringify(page.storage)}`);
     if (page.shadows) fail('Model rows must not have card shadows');
     if (page.folderActions !== 1) fail(`The Models page shows ${page.folderActions} Open folder actions`);
     if (!page.storageRow) fail('The storage block is not its own row on the page grid');
-    ok('Models page: tabs, storage block, featured row and grouped single-row lists on both tabs');
+    ok('Models page: tabs, storage block, per-level installed marks and grouped single-row lists on both tabs');
   }
 
   // Models page details: the model in use is also in the list, tabs paint from the cache at once, one folder per click.
@@ -1299,8 +1267,9 @@ async function run() {
       setView('models');
       _modelsTab = 'asr';
       await renderModels();
-      const inList = !!document.querySelector('.model-group .model-inuse-mark');
-      const feature = !!document.querySelector('.model-feature');
+      // The level in use is marked under its dial stop; no separate top card repeats it.
+      const inList = [...document.querySelectorAll('.model-group .quant-mark')].some((el) => el.textContent.trim());
+      const feature = !document.querySelector('.model-feature');
       document.getElementById('modelsTabTranslation').click(); // renderModels paints from the cache before it awaits
       const instant = !!document.querySelector('#modelsGrid [data-cat="mt"], #modelsGrid .models-note');
       await renderModels();

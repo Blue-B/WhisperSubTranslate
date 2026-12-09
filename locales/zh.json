@@ -118,7 +118,8 @@
     "whisper-large-v3": "比turbo慢但更准确，长视频的字幕时间可能偏移 (F16 约3.1GB)",
     "cohere-transcribe-2": "比 Whisper 更准确，小声也能识别。仅支持 14 种语言",
     "whisper-large-v2-sync": "修复字幕不同步的独立引擎，首次使用下载约4.5GB",
-    "whisper-large-v2-sync-lite": "Sync 引擎的轻量版，使用相同文件"
+    "whisper-large-v2-sync-lite": "Sync 引擎的轻量版，使用相同文件",
+    "cohere-transcribe-2-nano": "Cohere 小型版，轻量快速。仅支持 14 种语言"
   },
   "modelSpeed": {
     "extreme": "极快",
@@ -288,7 +289,8 @@
     "whisper-large-v3": "Whisper Large v3",
     "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 同步",
-    "whisper-large-v2-sync-lite": "Whisper Large v2 同步 轻量"
+    "whisper-large-v2-sync-lite": "Whisper Large v2 同步 轻量",
+    "cohere-transcribe-2-nano": "Cohere Transcribe 2 Nano"
   },
   "trClaude": "Claude（需API密钥）",
   "translationClaudeHtml": "<strong>Claude:</strong> 需用户API密钥<br>擅长<strong>上下文</strong>理解",
@@ -329,7 +331,8 @@
     "medium": "medium (1.5GB)",
     "small": "small (466MB)",
     "base": "base (142MB)",
-    "tiny": "tiny (75MB)"
+    "tiny": "tiny (75MB)",
+    "cohere-2-nano": "Cohere Transcribe 2 Nano (0.34GB)"
   },
   "modelSelectDescs": {
     "large-v3-turbo": "快速同步准确，多数视频最合适",
@@ -340,7 +343,8 @@
     "medium": "高配置PC，不需GPU",
     "small": "中配置PC，速度与精度平衡",
     "base": "低配置PC，快速草稿",
-    "tiny": "超低配置PC，速度优先"
+    "tiny": "超低配置PC，速度优先",
+    "cohere-2-nano": "Cohere 小型版，轻量快速。仅支持 14 种语言"
   },
   "langNames": {
     "ko": "韩语",
@@ -456,16 +460,16 @@
   "meterRough": "模型之间的大致比较",
   "dialFaster": "更快",
   "dialMoreAccurate": "更准确",
-  "familySpeechName": "标准转写",
+  "familySpeechName": "Whisper",
   "modelsGuideTranslation": "模型越大、越往右，翻译越准确",
-  "modelsGuideSpeech": "大多数视频用标准转写就够了",
+  "modelsGuideSpeech": "大多数视频用 Whisper 就够了",
   "familyDesc": {
     "light": "最快最轻，任何电脑都能流畅运行的默认模型",
     "balanced": "翻译比1.8B更自然，但更慢",
     "high": "最准确，适合内存充足的电脑",
     "speech": "把语音转成文字的模型"
   },
-  "wizChooseSpeechSub": "大多数视频用标准转写就够了",
+  "wizChooseSpeechSub": "大多数视频用 Whisper 就够了",
   "wizChooseTrSub": "模型越大、越往右，翻译越准确",
   "fitOnPc": {
     "good": "这台电脑流畅",
@@ -474,7 +478,7 @@
     "short": "这台电脑难以运行"
   },
   "familySyncName": "同步专用",
-  "familySyncNote": "字幕时间严重不同步的视频才用来代替标准转写，准确度低于标准",
+  "familySyncNote": "字幕时间严重不同步的视频才用来代替上面的 Whisper，准确度略低",
   "familyCohereNote": "比 Whisper 更准确，小声也能识别",
   "syncStopLite": "轻量",
   "syncStopFull": "精确",
@@ -692,6 +696,6 @@
   "modelsOnlineBtn": "在设置中选择",
   "pickNeedsDownload": "尚未下载",
   "pickNeedsKey": "需要 API 密钥，点击前往填写",
-  "pickManageModels": "下载和删除模型",
+  "pickManageModels": "管理模型",
   "pickChange": "更改"
 }

@@ -3074,26 +3074,38 @@ async function runFasterWhisperExtraction(
 // 14-54% fewer errors than large-v3-turbo in Korean, Japanese, Chinese and English, and matches the official
 // transformers implementation; on the app's own video clips it misses far fewer quiet lines once the Whisper VAD is
 // left out (Japanese drama: 74 -> 19 missed human lines), with no made-up lines on music or crowd noise.
+// Two sizes on one dial: Nano (456M parameters) and the full 2B model, both q5_k GGUF from the same converter.
 const COHERE_MODEL_ID = 'cohere-2';
+const COHERE_NANO_MODEL_ID = 'cohere-2-nano';
 const CRISP_ENGINE = Object.freeze({
   url: 'https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.57/crispasr-windows-x86_64-vulkan.zip',
   size: 38090665,
   sha256: '71170db79c9d0e42f1d652a98eabca19198e5eaceb517201437c9d28a38db568',
   exe: 'crispasr.exe',
 });
-const COHERE_MODEL = Object.freeze({
-  url: 'https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q5_k.gguf',
-  file: 'cohere-transcribe-2-q5_k.gguf',
-  size: 1517371360,
-  sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
+const COHERE_MODELS = Object.freeze({
+  [COHERE_MODEL_ID]: Object.freeze({
+    label: 'Cohere Transcribe 2',
+    url: 'https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q5_k.gguf',
+    file: 'cohere-transcribe-2-q5_k.gguf',
+    size: 1517371360,
+    sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
+  }),
+  [COHERE_NANO_MODEL_ID]: Object.freeze({
+    label: 'Cohere Transcribe 2 Nano',
+    url: 'https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/e6ea048e799a67d0d41085ccb48d72f34a6aaecb/cohere-transcribe-2-nano-q5_k.gguf',
+    file: 'cohere-transcribe-2-nano-q5_k.gguf',
+    size: 338856000,
+    sha256: '3382370e11f8bc6bf69e98873af20fc8fdb04f30bdc57521640f740405f5acbe',
+  }),
 });
 // The 14 languages the model was trained on; others are refused before the run instead of producing nonsense.
 const COHERE_LANGUAGES = new Set(['en', 'fr', 'de', 'it', 'es', 'pt', 'el', 'nl', 'pl', 'zh', 'ja', 'ko', 'vi', 'ar']);
-let cohereAssetsPromise = null;
-const cohereProgressListeners = new Set();
+const cohereAssetsPromises = new Map(); // model id -> download in progress
+const cohereProgressListeners = new Map(); // model id -> Set of listeners
 
 function isCohereModel(model) {
-  return model === COHERE_MODEL_ID;
+  return Object.hasOwn(COHERE_MODELS, model);
 }
 
 function getCrispRootDir() {
@@ -3104,8 +3116,8 @@ function getCrispExePath() {
   return findFileNamed(path.join(getCrispRootDir(), 'engine'), CRISP_ENGINE.exe);
 }
 
-function getCohereModelPath() {
-  return path.join(getCrispRootDir(), 'models', COHERE_MODEL.file);
+function getCohereModelPath(model = COHERE_MODEL_ID) {
+  return path.join(getCrispRootDir(), 'models', COHERE_MODELS[model].file);
 }
 
 function findFileNamed(dir, name) {
@@ -3128,24 +3140,27 @@ function findFileNamed(dir, name) {
   return null;
 }
 
-function isCohereInstalled() {
-  return !!getCrispExePath() && hasExpectedSize(getCohereModelPath(), COHERE_MODEL);
+function isCohereInstalled(model = COHERE_MODEL_ID) {
+  return !!getCrispExePath() && hasExpectedSize(getCohereModelPath(model), COHERE_MODELS[model]);
 }
 
 // Engine first (small), then the model; one shared promise so the Models page and a job never download twice.
-async function ensureCohereAssets(onProgress) {
+async function ensureCohereAssets(model, onProgress) {
   if (process.platform !== 'win32') throw new Error('Cohere Transcribe is currently available on Windows only.');
-  if (typeof onProgress === 'function') cohereProgressListeners.add(onProgress);
+  const manifest = COHERE_MODELS[model];
+  if (!cohereProgressListeners.has(model)) cohereProgressListeners.set(model, new Set());
+  const listeners = cohereProgressListeners.get(model);
+  if (typeof onProgress === 'function') listeners.add(onProgress);
   const emit = (percent, stage) => {
-    for (const listener of cohereProgressListeners) {
+    for (const listener of listeners) {
       try {
         listener(percent, stage);
       } catch (_e) {}
     }
   };
-  if (!cohereAssetsPromise) {
+  if (!cohereAssetsPromises.has(model)) {
     downloadsCancelled = false;
-    cohereAssetsPromise = (async () => {
+    const promise = (async () => {
       const root = getCrispRootDir();
       const engineDir = path.join(root, 'engine');
       fs.mkdirSync(path.join(root, 'models'), { recursive: true });
@@ -3164,40 +3179,41 @@ async function ensureCohereAssets(onProgress) {
         fs.rmSync(zipPath, { force: true });
         if (!getCrispExePath()) throw new Error(`CrispASR extraction failed (${CRISP_ENGINE.exe} not found)`);
       }
-      const modelPath = getCohereModelPath();
-      if (!(await hasPinnedHash(modelPath, COHERE_MODEL))) {
+      const modelPath = getCohereModelPath(model);
+      if (!(await hasPinnedHash(modelPath, manifest))) {
         await downloadFileWithProgress(
-          COHERE_MODEL.url,
+          manifest.url,
           `${modelPath}.partial`,
-          'Cohere Transcribe 2',
+          manifest.label,
           (pct) => (pct < 100 ? emit(4 + pct * 0.95) : emit(99, 'verifying')),
-          COHERE_MODEL
+          manifest
         );
         fs.renameSync(`${modelPath}.partial`, modelPath);
       }
       emit(100);
       return getCrispExePath();
     })().finally(() => {
-      cohereAssetsPromise = null;
-      cohereProgressListeners.clear();
+      cohereAssetsPromises.delete(model);
+      listeners.clear();
     });
+    cohereAssetsPromises.set(model, promise);
   }
   try {
-    return await cohereAssetsPromise;
+    return await cohereAssetsPromises.get(model);
   } finally {
-    if (typeof onProgress === 'function') cohereProgressListeners.delete(onProgress);
+    if (typeof onProgress === 'function') listeners.delete(onProgress);
   }
 }
 
-async function downloadCohere() {
+async function downloadCohere(model) {
   const emit = (percent, stage) =>
     sendToRenderer('whisper-model-progress', {
-      modelName: COHERE_MODEL_ID,
+      modelName: model,
       percent: Math.max(0, Math.min(100, Math.round(percent))),
       ...(stage && { stage }),
     });
   try {
-    await ensureCohereAssets(emit);
+    await ensureCohereAssets(model, emit);
     return { success: true };
   } catch (error) {
     const cancelled =
@@ -3210,20 +3226,23 @@ async function downloadCohere() {
   }
 }
 
-function deleteCohere() {
+// Removes one size; the engine goes with the last one.
+function deleteCohere(model) {
   try {
-    fs.rmSync(getCrispRootDir(), { recursive: true, force: true });
+    fs.rmSync(getCohereModelPath(model), { force: true });
+    if (!Object.keys(COHERE_MODELS).some((id) => fs.existsSync(getCohereModelPath(id))))
+      fs.rmSync(getCrispRootDir(), { recursive: true, force: true });
     return { success: true };
   } catch (error) {
     return { success: false, error: String(error?.message || error) };
   }
 }
 
-function buildCrispArgs(wavPath, outBase, language, useGpu) {
+function buildCrispArgs(model, wavPath, outBase, language, useGpu) {
   const threads = String(Math.max(1, Math.min(8, (os.cpus()?.length || 4) - 2)));
   return [
     '-m',
-    getCohereModelPath(),
+    getCohereModelPath(model),
     '-f',
     wavPath,
     '-l',
@@ -3243,7 +3262,7 @@ function buildCrispArgs(wavPath, outBase, language, useGpu) {
   ];
 }
 
-async function runCohereExtraction(filePath, wavPath, language, device, srtOutputOverride = null) {
+async function runCohereExtraction(model, filePath, wavPath, language, device, srtOutputOverride = null) {
   if (isUserStopped) throw new Error('Stopped by user');
   const lang = String(language || 'auto').toLowerCase();
   if (lang !== 'auto' && !COHERE_LANGUAGES.has(lang)) {
@@ -3251,7 +3270,7 @@ async function runCohereExtraction(filePath, wavPath, language, device, srtOutpu
       `Cohere Transcribe does not support this language (${lang}). Choose a Whisper model for this file.`
     );
   }
-  const exePath = await ensureCohereAssets().catch((error) => {
+  const exePath = await ensureCohereAssets(model).catch((error) => {
     throw isUserStopped ? new Error('Stopped by user') : error;
   });
   const outputDir = path.join(getSafeTempDir(), `cohere_out_${Date.now()}`);
@@ -3264,7 +3283,7 @@ async function runCohereExtraction(filePath, wavPath, language, device, srtOutpu
 
   const runOnce = (useGpu) =>
     new Promise((resolve, reject) => {
-      const args = buildCrispArgs(wavPath, outBase, lang, useGpu);
+      const args = buildCrispArgs(model, wavPath, outBase, lang, useGpu);
       sendToRenderer('output-update', `Starting Cohere Transcribe 2 (${useGpu ? 'GPU' : 'CPU'})\n`);
       console.log(`[Cohere] ${exePath} ${args.join(' ')}`);
       const proc = spawn(exePath, args, {
@@ -3500,7 +3519,7 @@ function extractSingleFileOnce(filePath, model, language, device, srtOutputOverr
           if (wavPath !== filePath && !wavReused && fs.existsSync(wavPath)) fs.rmSync(wavPath, { force: true });
         };
         try {
-          const finalSrtPath = await runCohereExtraction(filePath, wavPath, language, device, srtOutputOverride);
+          const finalSrtPath = await runCohereExtraction(model, filePath, wavPath, language, device, srtOutputOverride);
           if (speakerDashes)
             await addSpeakerDashes(finalSrtPath, wavPath, await getMediaDuration(wavPath).catch(() => 0));
           cleanupWav();
@@ -4209,13 +4228,13 @@ async function checkModelStatus() {
     }
   } catch (_e) {}
   try {
-    if (isCohereInstalled()) available[COHERE_MODEL_ID] = true;
+    for (const id of Object.keys(COHERE_MODELS)) if (isCohereInstalled(id)) available[id] = true;
   } catch (_e) {}
   return available;
 }
 
 async function downloadModel(modelName) {
-  if (isCohereModel(modelName)) return downloadCohere();
+  if (isCohereModel(modelName)) return downloadCohere(modelName);
   try {
     const manifest = GGML_MODEL_MANIFEST[modelName];
     if (!manifest) throw new Error(`Unknown model: ${modelName}`);
@@ -4297,7 +4316,7 @@ function deleteSyncEngine() {
 }
 
 function deleteWhisperModel(modelName) {
-  if (isCohereModel(modelName)) return deleteCohere();
+  if (isCohereModel(modelName)) return deleteCohere(modelName);
   // 렌더러 인자를 경로에 잇기 전에 알려진 모델 이름만 허용한다('../' 등 차단).
   if (!Object.hasOwn(GGML_MODEL_MANIFEST, modelName)) return { success: false, error: 'Unknown model' };
   try {

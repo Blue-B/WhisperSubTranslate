@@ -645,6 +645,7 @@ function updateModelSelect() {
   const ids = [
     'large-v3-turbo',
     'cohere-2',
+    'cohere-2-nano',
     'large-v2-sync',
     'large-v2-sync-lite',
     'large-v3',
@@ -796,6 +797,7 @@ function updateModelRequirements(modelId) {
     'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: 'verySlow' },
     'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: 'slow' },
     'cohere-2': { vram: '~3GB', ram: '~2GB', speed: 'fast' },
+    'cohere-2-nano': { vram: '~1GB', ram: '~1GB', speed: 'veryFast' },
   };
 
   const req = requirements[modelId];

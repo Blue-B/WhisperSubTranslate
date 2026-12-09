@@ -325,6 +325,18 @@ const MODEL_CATALOG = [
     tag: 'ASR',
   },
   {
+    // Cohere Transcribe 2 Nano (456M, q5_k): the small size on the Cohere dial, same engine.
+    id: 'cohere-transcribe-2-nano',
+    whisperKey: 'cohere-2-nano',
+    name: 'Cohere Transcribe 2 Nano',
+    desc: 'Small Cohere model, 14 languages.',
+    size: '~0.34 GB',
+    vram: '~1 GB',
+    speedKey: 'veryFast',
+    category: 'asr',
+    tag: 'ASR',
+  },
+  {
     // Cohere Transcribe 2 (2B, q5_k) in the CrispASR engine; main downloads engine and model under this key.
     id: 'cohere-transcribe-2',
     whisperKey: 'cohere-2',
@@ -520,6 +532,7 @@ const MODEL_GROUPS = {
   'whisper-large-v3': 'accurate',
   'whisper-large-v2-sync': 'accurate',
   'whisper-large-v2-sync-lite': 'accurate',
+  'cohere-transcribe-2-nano': 'accurate',
   'cohere-transcribe-2': 'accurate',
   'hy-mt-mt3-1.8b': 'light',
   'hy-mt-mt3-1.8b-q8': 'light',
@@ -705,9 +718,11 @@ function _modelDisplayName(D, m) {
   return String((D.modelNames && D.modelNames[m.id]) || m.name).replace(/^Whisper\s*(·\s*)?/, '');
 }
 
-function _modelActionsHtml(D, m, installed) {
+// level: the dial level's name ("Tiny"), so the button says which file of the card it gets or removes.
+function _modelActionsHtml(D, m, installed, level = '') {
+  const of = level ? `${level} ` : '';
   if (installed) {
-    return `<span class="model-installed">${iconSvg('check')}<span>${_esc(D.modelInstalled || 'Installed')}</span></span>
+    return `<span class="model-installed">${iconSvg('check')}<span>${_esc(of + (D.modelInstalled || 'Installed'))}</span></span>
       <button type="button" class="model-quiet" data-model-action="delete" data-model-id="${m.id}">${_esc(D.modelDeleteBtn || 'Delete')}</button>`;
   }
   if (_downloadingModels.has(m.id)) {
@@ -715,7 +730,7 @@ function _modelActionsHtml(D, m, installed) {
       <button type="button" class="model-quiet" data-model-action="cancel-download" data-model-id="${m.id}">${_esc(D.btnCancel || 'Cancel')}</button>`;
   }
   const size = m.size.replace('~', '');
-  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(D.modelGetBtn || 'Get')} ${_esc(size)}</span></button>`;
+  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(of + (D.modelGetBtn || 'Get'))} ${_esc(size)}</span></button>`;
 }
 
 function _modelProgressLine(m) {
@@ -758,7 +773,9 @@ const SPEECH_DIAL = {
   'whisper-large-v2-sync-lite': { stopKey: 'syncStopLite', accuracy: 6.5, speed: 5, family: 'sync' },
   'whisper-large-v2-sync': { stopKey: 'syncStopFull', accuracy: 7.5, speed: 3.5, family: 'sync' },
   // Measured 2026-12-09: 14-54% fewer errors than Turbo on FLEURS (ko, ja, zh, en), faster than Turbo on video.
-  'cohere-transcribe-2': { stop: 'Cohere 2', accuracy: 9.5, speed: 9, family: 'cohere' },
+  // Nano: FLEURS ko, ja, zh, en average 4.91 (Turbo 4.74, Cohere 2 3.60), a fifth of Turbo's size.
+  'cohere-transcribe-2-nano': { stop: 'Nano', accuracy: 8, speed: 10, family: 'cohere' },
+  'cohere-transcribe-2': { stop: '2', accuracy: 9.5, speed: 9, family: 'cohere' },
 };
 
 // The dial cards of one tab: translation per size (light, balanced, high); speech as the standard Whisper card and
@@ -890,7 +907,8 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const title = speech
     ? { sync: D.familySyncName, cohere: 'Cohere Transcribe 2' }[group] || D.familySpeechName
     : _modelDisplayName(D, m).replace(/\s+\S+$/, '');
-  const engine = speech ? (single ? m.size.replace('~', '') : group === 'sync' ? 'Faster-Whisper' : 'Whisper') : '';
+  // The Whisper card is titled Whisper; only the Sync card names its other engine.
+  const engine = speech ? (single ? m.size.replace('~', '') : group === 'sync' ? 'Faster-Whisper' : '') : '';
   const note = speech ? { sync: D.familySyncNote, cohere: D.familyCohereNote }[group] || '' : '';
   const level = (v) => SPEECH_DIAL[v.id] || {};
   const stopLabel = (v) => (speech ? (level(v).stopKey ? D[level(v).stopKey] : level(v).stop) : _quantLabel(v));
@@ -908,12 +926,13 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
           ? opts.notChosen
             ? D.modelRecommendedMark
             : D.modelSelected
-          : installedSet.has(v.id)
-            ? D.modelInstalled
-            : '';
+          : '';
       const vFit = fits.get(v.id);
-      return `<button type="button" class="quant-stop" data-family="${group}" data-index="${i}" aria-pressed="${i === index}">
-          <b>${_esc(stopLabel(v))}${vFit && vFit.tone !== 'good' ? `<i class="quant-fit" data-verdict="${vFit.why?.verdict || 'slow'}" title="${_esc(D[vFit.key] || '')}"></i>` : ''}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+      // Each level says by itself whether its file is on this PC: a check when installed, grey when not.
+      const have = installedSet.has(v.id);
+      const state = opts.selectable ? '' : have ? ' is-installed' : ' is-missing';
+      return `<button type="button" class="quant-stop${state}" data-family="${group}" data-index="${i}" aria-pressed="${i === index}"${opts.selectable ? '' : ` title="${_esc(have ? D.modelInstalled : D.pickNeedsDownload)}"`}>
+          <b>${have && !opts.selectable ? '<i class="quant-have" aria-hidden="true"></i>' : ''}${_esc(stopLabel(v))}${vFit && vFit.tone !== 'good' ? `<i class="quant-fit" data-verdict="${vFit.why?.verdict || 'slow'}" title="${_esc(D[vFit.key] || '')}"></i>` : ''}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
@@ -922,10 +941,10 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   // the inspector's Speech and Translation rows).
   const actions = opts.selectable
     ? ''
-    : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
+    : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id), single ? '' : stopLabel(m))}</div>`;
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc((opts.notChosen ? D.modelRecommendedMark : D.modelSelected) || '')}</span>` : ''}</h3>
+        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}</h3>
         ${note ? `<p class="model-row-note">${_esc(note)}${group === 'cohere' ? ` <span class="lang-count" tabindex="0" data-tip="${_esc(D.cohereLangList)}" aria-label="${_esc(`${D.cohereLangCount}: ${D.cohereLangList}`)}">${_esc(D.cohereLangCount)}</span>` : ''}</p>` : ''}
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
@@ -961,31 +980,6 @@ function _modelNotChosen(m, installedSet) {
     return false;
   }
   return localStorage.getItem(key) === '1';
-}
-
-function _modelFeatureHtml(D, m, installed, notChosen = false) {
-  const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
-  const size = m.size.replace('~', '');
-  // What the app uses now and whether its file is on this PC; Get / Delete live in the cards below.
-  const status = installed
-    ? `<span class="model-state is-installed">${iconSvg('check')}<span>${_esc(D.modelStateInstalled)}</span></span>`
-    : `<span class="model-state">${_esc(D.modelStateNotYet)}</span>`;
-  const action = '';
-  return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}" data-pick="${m.category === 'translation' ? 'translation' : 'speech'}" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
-      ${wispyMarkup('idle', 'wispy-feature')}
-      <div class="model-feature-body">
-        <p class="model-feature-eyebrow">${_esc(notChosen ? D.modelsRecommendedSpeech : m.category === 'translation' ? D.modelsCurrentTranslation : D.modelsCurrentSpeech)}</p>
-        <h2 class="model-feature-name">${_esc(_modelDisplayName(D, m))}${status}</h2>
-        <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
-        <p class="model-facts">
-          <span data-meta="size">${_esc(size)}</span>
-          <span data-meta="vram">${_esc(D.modelMetaVram || 'VRAM')} ${_esc(m.vram.replace('~', ''))}</span>
-          <span data-meta="speed">${_esc(D.modelMetaSpeed || 'Speed')} <b>${_esc(speed)}</b></span>
-        </p>
-      </div>
-      <div class="model-feature-side">${action}<span class="model-feature-change">${_esc(D.pickChange)}<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg></span></div>
-      ${_modelProgressLine(m)}
-    </div>`;
 }
 
 async function updateModelsStorage() {
@@ -1143,18 +1137,10 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
     renderResourceStrip(strip, hw, resourceNeeds(speech?.id, translation?.id, hw));
   }
   let html = '';
+  // Choosing happens in the pick list (the inspector's engine rows); this page only gets and removes files. The level
+  // in use is marked on its card.
   const notChosen = _modelNotChosen(inUse, installedSet);
   const method = document.getElementById('translationSelect')?.value || 'none';
-  if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id), notChosen);
-  else if (tab === 'mt')
-    html += `<div class="model-feature model-feature-empty" data-pick="translation" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
-      <div class="model-feature-body">
-        <p class="model-feature-eyebrow">${_esc(D.modelsCurrentTranslation)}</p>
-        <h2 class="model-feature-name">${_esc(_translationSummary())}</h2>
-        <p class="model-row-desc">${_esc((method === 'none' ? D.modelsTranslationOff : D.modelsOtherEngine) || '')}</p>
-      </div>
-      <div class="model-feature-side"><span class="model-feature-change">${_esc(D.pickChange)}<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg></span></div>
-    </div>`;
   const families = modelFamilies(tab);
   html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {

@@ -3688,23 +3688,6 @@ select.form-input {
   mask: var(--glyph-alert) center / contain no-repeat;
   -webkit-mask: var(--glyph-alert) center / contain no-repeat;
 }
-.models-note {
-  margin: 0 0 4px;
-  color: var(--text-2);
-  font-size: calc(15px * var(--text-scale));
-}
-.model-feature {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
-  padding: 18px 24px;
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-  border: 1px solid var(--card-border);
-  overflow: hidden;
-}
 .model-online {
   display: flex;
   align-items: center;
@@ -3717,75 +3700,6 @@ select.form-input {
 .model-online-text {
   flex: 1;
   min-width: 0;
-}
-.model-feature-eyebrow {
-  margin-bottom: 2px;
-  color: var(--text-2);
-  font-size: calc(13.5px * var(--text-scale));
-  font-weight: 600;
-}
-.model-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: calc(15px * var(--text-scale));
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--accent-text);
-}
-.model-state.is-installed {
-  color: var(--text);
-}
-.model-state .icon {
-  width: 16px;
-  height: 16px;
-}
-.wispy.wispy-feature {
-  --h: 64px;
-  animation: none;
-}
-.model-feature-name {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: calc(23.5px * var(--text-scale));
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.model-inuse {
-  font-size: calc(15.5px * var(--text-scale));
-  font-weight: 650;
-  color: var(--accent-text);
-  letter-spacing: 0;
-}
-.model-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0;
-  margin-top: 8px;
-  font-size: calc(15px * var(--text-scale));
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.model-facts > span {
-  padding: 0 16px;
-  border-left: 1px solid var(--separator);
-}
-.model-facts > span:first-child {
-  padding-left: 0;
-  border-left: 0;
-  color: var(--text);
-  font-weight: 600;
-}
-.model-facts b {
-  color: var(--text);
-  font-weight: 650;
-}
-.model-feature-side .link-btn {
-  color: var(--text-2);
-  font-size: calc(15px * var(--text-scale));
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .model-group-title {
   margin: 20px 0 8px;
@@ -3936,6 +3850,23 @@ select.form-input {
 .quant-stop[aria-pressed='true'] span {
   color: var(--text);
 }
+.quant-stop.is-missing b,
+.quant-stop.is-missing span {
+  color: var(--text-3);
+}
+.quant-stop[aria-pressed='true'].is-missing b {
+  color: var(--text-2);
+}
+.quant-have {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 3px;
+  vertical-align: -1px;
+  background: var(--text);
+  mask: var(--glyph-check) center / contain no-repeat;
+  -webkit-mask: var(--glyph-check) center / contain no-repeat;
+}
 .quant-stop .quant-mark:empty {
   display: none;
 }
@@ -4052,11 +3983,6 @@ select.form-input {
   bottom: 0;
   height: 2px;
   background: var(--separator);
-}
-.model-feature .model-row-progress {
-  left: 24px;
-  right: 24px;
-  bottom: 6px;
 }
 .model-row-progress-fill {
   display: block;
@@ -5648,22 +5574,4 @@ html[data-text-size='xlarge'] .nav-settings .kbd {
   color: var(--text-2);
   font-size: calc(14px * var(--text-scale));
   text-align: left;
-}
-/* The Models page top card opens the same list. */
-.model-feature[data-pick] {
-  cursor: pointer;
-}
-.model-feature[data-pick]:hover {
-  border-color: var(--text-3);
-}
-.model-feature-empty {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.model-feature-change {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-2);
-  font-size: calc(14px * var(--text-scale));
-  font-weight: 600;
 }

@@ -118,7 +118,8 @@
     "whisper-large-v3": "Wolniejszy niż large-v3-turbo, ale dokładniejszy; w długich filmach napisy mogą tracić synchronizację (F16 ~3.1GB)",
     "cohere-transcribe-2": "Dokładniejszy niż Whisper, słyszy cichą mowę. Tylko 14 języków",
     "whisper-large-v2-sync": "Osobny silnik naprawiający napisy bez synchronizacji, przy pierwszym użyciu pobiera ok. 4,5GB",
-    "whisper-large-v2-sync-lite": "Lżejsza wersja silnika Sync, te same pliki"
+    "whisper-large-v2-sync-lite": "Lżejsza wersja silnika Sync, te same pliki",
+    "cohere-transcribe-2-nano": "Mały model Cohere, lekki i szybki. Tylko 14 języków"
   },
   "modelSpeed": {
     "extreme": "Ekstremalna",
@@ -288,7 +289,8 @@
     "whisper-large-v3": "Whisper Large v3",
     "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 Sync",
-    "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite"
+    "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite",
+    "cohere-transcribe-2-nano": "Cohere Transcribe 2 Nano"
   },
   "trClaude": "Claude (Wymagany klucz API)",
   "translationClaudeHtml": "<strong>Claude:</strong> Wymagany klucz API użytkownika<br>Mocna strona: <strong>kontekst</strong>",
@@ -329,7 +331,8 @@
     "medium": "medium (1.5GB)",
     "small": "small (466MB)",
     "base": "base (142MB)",
-    "tiny": "tiny (75MB)"
+    "tiny": "tiny (75MB)",
+    "cohere-2-nano": "Cohere Transcribe 2 Nano (0.34GB)"
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Szybki, dokładna synchronizacja, najlepszy do większości filmów",
@@ -340,7 +343,8 @@
     "medium": "Wydajny PC, bez GPU",
     "small": "Średni PC, balans szybkości i dokładności",
     "base": "Słaby PC, szybkie szkice",
-    "tiny": "Bardzo słaby PC, priorytet szybkości"
+    "tiny": "Bardzo słaby PC, priorytet szybkości",
+    "cohere-2-nano": "Mały model Cohere, lekki i szybki. Tylko 14 języków"
   },
   "langNames": {
     "ko": "Koreański",
@@ -456,16 +460,16 @@
   "meterRough": "Przybliżone porównanie modeli",
   "dialFaster": "Szybciej",
   "dialMoreAccurate": "Dokładniej",
-  "familySpeechName": "Standard",
+  "familySpeechName": "Whisper",
   "modelsGuideTranslation": "Większe modele i dalej w prawo tłumaczą dokładniej",
-  "modelsGuideSpeech": "Standard wystarczy dla większości filmów",
+  "modelsGuideSpeech": "Whisper wystarczy dla większości filmów",
   "familyDesc": {
     "light": "Najszybszy i najlżejszy, domyślny model działający na każdym komputerze",
     "balanced": "Tłumaczy naturalniej niż 1.8B, ale wolniej",
     "high": "Najdokładniejszy, dla komputerów z dużą ilością pamięci",
     "speech": "Zamienia mowę na tekst"
   },
-  "wizChooseSpeechSub": "Standard wystarczy dla większości filmów",
+  "wizChooseSpeechSub": "Whisper wystarczy dla większości filmów",
   "wizChooseTrSub": "Większe modele i dalej w prawo tłumaczą dokładniej",
   "fitOnPc": {
     "good": "Płynnie na tym komputerze",
@@ -474,7 +478,7 @@
     "short": "Za dużo dla tego komputera"
   },
   "familySyncName": "Pod synchronizację",
-  "familySyncNote": "Zamiast Standard dla filmów z mocno przesuniętym czasem; mniej dokładny niż Standard",
+  "familySyncNote": "Używaj zamiast karty Whisper przy filmach z mocno rozjechanym czasem; trochę mniej dokładny",
   "familyCohereNote": "Dokładniejszy niż Whisper i słyszy cichą mowę",
   "syncStopLite": "Lekki",
   "syncStopFull": "Dokładny",
@@ -692,6 +696,6 @@
   "modelsOnlineBtn": "Wybierz w ustawieniach",
   "pickNeedsDownload": "Niepobrany",
   "pickNeedsKey": "Potrzebny klucz API, otwiera pole klucza",
-  "pickManageModels": "Pobieranie i usuwanie modeli",
+  "pickManageModels": "Zarządzaj modelami",
   "pickChange": "Zmień"
 }

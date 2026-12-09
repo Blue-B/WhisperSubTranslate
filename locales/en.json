@@ -118,7 +118,8 @@
     "whisper-large-v3": "Slower than large-v3-turbo but more accurate; timing may drift on long videos (F16 ~3.1GB)",
     "cohere-transcribe-2": "More accurate than Whisper, catches quiet speech. 14 languages only",
     "whisper-large-v2-sync": "Separate engine that fixes subtitles out of sync, downloads about 4.5GB on first use",
-    "whisper-large-v2-sync-lite": "Lighter version of the Sync engine, same files"
+    "whisper-large-v2-sync-lite": "Lighter version of the Sync engine, same files",
+    "cohere-transcribe-2-nano": "Small Cohere model, light and fast. 14 languages only"
   },
   "modelSpeed": {
     "extreme": "Extreme",
@@ -288,7 +289,8 @@
     "whisper-large-v3": "Whisper Large v3",
     "cohere-transcribe-2": "Cohere Transcribe 2",
     "whisper-large-v2-sync": "Whisper Large v2 Sync",
-    "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite"
+    "whisper-large-v2-sync-lite": "Whisper Large v2 Sync Lite",
+    "cohere-transcribe-2-nano": "Cohere Transcribe 2 Nano"
   },
   "trClaude": "Claude (Requires API key)",
   "translationClaudeHtml": "<strong>Claude:</strong> User API key required<br>Strong at <strong>context</strong> understanding",
@@ -329,7 +331,8 @@
     "medium": "medium (1.5GB)",
     "small": "small (466MB)",
     "base": "base (142MB)",
-    "tiny": "tiny (75MB)"
+    "tiny": "tiny (75MB)",
+    "cohere-2-nano": "Cohere Transcribe 2 Nano (0.34GB)"
   },
   "modelSelectDescs": {
     "large-v3-turbo": "Fast, accurate sync, best for most videos",
@@ -340,7 +343,8 @@
     "medium": "High-spec PC, works without GPU",
     "small": "Mid-spec PC, speed/accuracy balance",
     "base": "Low-spec PC, fast draft",
-    "tiny": "Very low-spec PC, speed priority"
+    "tiny": "Very low-spec PC, speed priority",
+    "cohere-2-nano": "Small Cohere model, light and fast. 14 languages only"
   },
   "langNames": {
     "ko": "Korean",
@@ -456,16 +460,16 @@
   "meterRough": "A rough comparison between the models",
   "dialFaster": "Faster",
   "dialMoreAccurate": "More accurate",
-  "familySpeechName": "Standard",
+  "familySpeechName": "Whisper",
   "modelsGuideTranslation": "Larger models, and further right, translate more accurately",
-  "modelsGuideSpeech": "Standard is enough for most videos",
+  "modelsGuideSpeech": "Whisper is enough for most videos",
   "familyDesc": {
     "light": "Fastest and lightest, the default that runs well on any PC",
     "balanced": "Translates more naturally than 1.8B, but slower",
     "high": "The most accurate, for PCs with plenty of memory",
     "speech": "Turns speech into text"
   },
-  "wizChooseSpeechSub": "Standard is enough for most videos",
+  "wizChooseSpeechSub": "Whisper is enough for most videos",
   "wizChooseTrSub": "Larger models, and further right, translate more accurately",
   "fitOnPc": {
     "good": "Smooth on this PC",
@@ -474,7 +478,7 @@
     "short": "Too much for this PC"
   },
   "familySyncName": "Sync-focused",
-  "familySyncNote": "Use it instead of Standard for videos whose timing drifts badly; less accurate than Standard",
+  "familySyncNote": "Use it instead of the Whisper card for videos whose timing drifts badly; a little less accurate",
   "familyCohereNote": "More accurate than Whisper and catches quiet speech",
   "syncStopLite": "Lite",
   "syncStopFull": "Precise",
@@ -692,6 +696,6 @@
   "modelsOnlineBtn": "Choose in Settings",
   "pickNeedsDownload": "Not downloaded",
   "pickNeedsKey": "API key needed, opens the key field",
-  "pickManageModels": "Download and remove models",
+  "pickManageModels": "Manage models",
   "pickChange": "Change"
 }
