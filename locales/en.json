@@ -475,7 +475,7 @@
   },
   "familySyncName": "Sync-focused",
   "familySyncNote": "Use it instead of Standard for videos whose timing drifts badly; less accurate than Standard",
-  "familyCohereNote": "More accurate than Whisper and catches quiet speech. 14 languages only",
+  "familyCohereNote": "More accurate than Whisper and catches quiet speech",
   "syncStopLite": "Lite",
   "syncStopFull": "Precise",
   "placeNet": "Internet",
@@ -663,5 +663,14 @@
   "appDataSize": "{size} in use",
   "appDataPortable": "Using the portable-data folder next to the app",
   "appDataModelsElsewhere": "Speech models: {path}",
-  "batchPartialChip": "Some failed"
+  "batchPartialChip": "Some failed",
+  "cohereLangCount": "14 languages",
+  "cohereLangList": "Korean, English, Japanese, Chinese, Vietnamese, Arabic, French, German, Spanish, Portuguese, Italian, Dutch, Greek, Polish",
+  "errorCohereLanguage": "Cohere Transcribe 2 does not support this language. Switch speech recognition to Whisper",
+  "wizLater": "Download later",
+  "wizLaterTitle": "Start without the models?",
+  "wizLaterSub": "Subtitles cannot be made without the models. You can download them on the Models page, or when you make your first subtitles.",
+  "wizLaterPack": "The NVIDIA acceleration pack is still downloaded now. The graphics card needs it to work fast.",
+  "wizLaterGo": "Start without models",
+  "wizReadyLaterSub": "Download the models on the Models page, or when you make your first subtitles."
 }

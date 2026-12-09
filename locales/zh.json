@@ -475,7 +475,7 @@
   },
   "familySyncName": "同步专用",
   "familySyncNote": "字幕时间严重不同步的视频才用来代替标准转写，准确度低于标准",
-  "familyCohereNote": "比 Whisper 更准确，小声也能识别。仅支持 14 种语言",
+  "familyCohereNote": "比 Whisper 更准确，小声也能识别",
   "syncStopLite": "轻量",
   "syncStopFull": "精确",
   "placeNet": "互联网",
@@ -663,5 +663,14 @@
   "appDataSize": "已用空间 {size}",
   "appDataPortable": "正在使用程序旁边的 portable-data 文件夹",
   "appDataModelsElsewhere": "语音识别模型位置：{path}",
-  "batchPartialChip": "部分失败"
+  "batchPartialChip": "部分失败",
+  "cohereLangCount": "支持 14 种语言",
+  "cohereLangList": "韩语、英语、日语、中文、越南语、阿拉伯语、法语、德语、西班牙语、葡萄牙语、意大利语、荷兰语、希腊语、波兰语",
+  "errorCohereLanguage": "Cohere Transcribe 2 不支持这种语言。请把语音识别换成 Whisper",
+  "wizLater": "稍后下载",
+  "wizLaterTitle": "不下载模型就开始吗?",
+  "wizLaterSub": "没有模型就无法生成字幕。可以在模型页面下载，或在第一次生成字幕时下载。",
+  "wizLaterPack": "NVIDIA 加速组件仍会现在下载。用显卡快速处理需要它。",
+  "wizLaterGo": "不下载模型开始",
+  "wizReadyLaterSub": "可以在模型页面下载模型，或在第一次生成字幕时下载。"
 }

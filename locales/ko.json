@@ -475,7 +475,7 @@
   },
   "familySyncName": "싱크 특화",
   "familySyncNote": "자막 시간이 크게 어긋나는 영상에서 기본 대신 써요. 정확도는 기본보다 낮아요",
-  "familyCohereNote": "Whisper보다 정확하고 작은 목소리도 잘 잡아요. 14개 언어만 지원해요",
+  "familyCohereNote": "Whisper보다 정확하고 작은 목소리도 잘 잡아요",
   "syncStopLite": "라이트",
   "syncStopFull": "정밀",
   "placeNet": "인터넷",
@@ -663,5 +663,14 @@
   "appDataSize": "사용 중인 공간 {size}",
   "appDataPortable": "실행 파일 옆 portable-data 폴더를 쓰는 중이에요",
   "appDataModelsElsewhere": "음성 인식 모델 위치: {path}",
-  "batchPartialChip": "일부 실패"
+  "batchPartialChip": "일부 실패",
+  "cohereLangCount": "14개 언어 지원",
+  "cohereLangList": "한국어, 영어, 일본어, 중국어, 베트남어, 아랍어, 프랑스어, 독일어, 스페인어, 포르투갈어, 이탈리아어, 네덜란드어, 그리스어, 폴란드어",
+  "errorCohereLanguage": "Cohere Transcribe 2는 이 언어를 지원하지 않아요. 음성 인식을 Whisper로 바꿔 주세요",
+  "wizLater": "나중에 받기",
+  "wizLaterTitle": "모델 없이 시작할까요?",
+  "wizLaterSub": "모델이 없으면 자막을 만들 수 없어요. 모델 페이지에서 받거나, 처음 자막을 만들 때 받을 수 있어요.",
+  "wizLaterPack": "NVIDIA 가속 부품은 지금 받아요. 그래픽카드로 빠르게 처리하려면 꼭 필요해요.",
+  "wizLaterGo": "모델 없이 시작",
+  "wizReadyLaterSub": "모델은 모델 페이지에서 받거나, 처음 자막을 만들 때 받을 수 있어요."
 }

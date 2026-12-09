@@ -1893,6 +1893,13 @@ textarea:focus-visible {
 .place-note {
   color: var(--text-3);
 }
+/* "14 languages": hover or focus shows the list (a native tooltip, no extra popup). */
+.lang-count {
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
 .model-row-note {
   margin-top: 2px;
   font-size: calc(13.5px * var(--text-scale));
@@ -4365,6 +4372,15 @@ select.form-input {
   margin: 2px 0 0;
   text-align: left;
   text-wrap: pretty;
+}
+.wiz-later-pack {
+  padding: 14px 16px;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-md, 10px);
+  color: var(--text-2);
+}
+#wizLater {
+  margin-right: auto;
 }
 .sheet-wizard.is-compact .wiz-body {
   margin-top: 18px;

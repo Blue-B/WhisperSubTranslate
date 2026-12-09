@@ -475,7 +475,7 @@
   },
   "familySyncName": "Pod synchronizację",
   "familySyncNote": "Zamiast Standard dla filmów z mocno przesuniętym czasem; mniej dokładny niż Standard",
-  "familyCohereNote": "Dokładniejszy niż Whisper i słyszy cichą mowę. Tylko 14 języków",
+  "familyCohereNote": "Dokładniejszy niż Whisper i słyszy cichą mowę",
   "syncStopLite": "Lekki",
   "syncStopFull": "Dokładny",
   "placeNet": "Internet",
@@ -663,5 +663,14 @@
   "appDataSize": "Zajęte miejsce: {size}",
   "appDataPortable": "Używany jest folder portable-data obok aplikacji",
   "appDataModelsElsewhere": "Modele rozpoznawania mowy: {path}",
-  "batchPartialChip": "Część nieudana"
+  "batchPartialChip": "Część nieudana",
+  "cohereLangCount": "14 języków",
+  "cohereLangList": "koreański, angielski, japoński, chiński, wietnamski, arabski, francuski, niemiecki, hiszpański, portugalski, włoski, niderlandzki, grecki, polski",
+  "errorCohereLanguage": "Cohere Transcribe 2 nie obsługuje tego języka. Zmień rozpoznawanie mowy na Whisper",
+  "wizLater": "Pobierz później",
+  "wizLaterTitle": "Zacząć bez modeli?",
+  "wizLaterSub": "Bez modeli nie da się tworzyć napisów. Możesz je pobrać na stronie Modele albo przy pierwszym tworzeniu napisów.",
+  "wizLaterPack": "Pakiet przyspieszenia NVIDIA pobieramy teraz. Karta graficzna potrzebuje go do szybkiej pracy.",
+  "wizLaterGo": "Zacznij bez modeli",
+  "wizReadyLaterSub": "Modele pobierzesz na stronie Modele albo przy pierwszym tworzeniu napisów."
 }

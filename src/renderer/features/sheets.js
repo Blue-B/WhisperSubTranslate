@@ -210,6 +210,8 @@ function _wizardItems({ forDownload = false } = {}) {
       gb: CUDA_PACK_GB,
     });
   }
+  // "Download later": only the NVIDIA pack is downloaded now (the graphics card needs it); the models wait.
+  if (forDownload && _wiz.modelsLater) return items;
   for (const part of ['speech', 'translation']) {
     if (part === 'translation' && _wiz.picks.translation === WIZ_ONLINE) {
       if (!forDownload)
@@ -238,13 +240,19 @@ function _renderWizardSteps() {
   });
 }
 
-function _wizardChrome({ title, sub, pose, back, next, note = '' }) {
+function _wizardChrome({ title, sub, pose, back, next, later = null, note = '' }) {
   const d = I18N[currentUiLang] || I18N.ko;
   document.getElementById('wizTitle').textContent = title;
   document.getElementById('wizSub').textContent = sub || '';
   setWispyPose(document.getElementById('wizWispy'), pose);
   const backBtn = document.getElementById('wizBack');
   const nextBtn = document.getElementById('wizNext');
+  const laterBtn = document.getElementById('wizLater');
+  laterBtn.hidden = !later;
+  if (later) {
+    laterBtn.textContent = later.label;
+    laterBtn.onclick = later.run;
+  }
   backBtn.hidden = !back;
   nextBtn.hidden = !next;
   if (back) {
@@ -323,6 +331,7 @@ function _wizardPcStep() {
     pose: 'idle',
     back: _wizardLanguageStep,
     next: { label: d.wizStart, run: _wizardDownloadStep },
+    later: { label: d.wizLater, run: _wizardLaterStep },
     note: [
       typeof d.frTotal === 'function' ? d.frTotal(_fmtGb(totalGb)) : _fmtGb(totalGb),
       lowDisk ? d.wizLowDisk(_fmtGb(free), _fmtGb(totalGb)) : '',
@@ -354,6 +363,28 @@ function _wizardPcStep() {
     }
   }
   document.getElementById('wizBody').replaceChildren(hardware, list);
+}
+
+// Step 2, "Download later": says what that means before the setup ends without the models.
+function _wizardLaterStep() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  _wiz.step = 2;
+  _wizardChrome({
+    title: d.wizLaterTitle,
+    sub: d.wizLaterSub,
+    pose: 'idle',
+    back: _wizardPcStep,
+    next: {
+      label: d.wizLaterGo,
+      run: () => {
+        _wiz.modelsLater = true;
+        if (_wizardItems({ forDownload: true }).length) _wizardDownloadStep();
+        else _finishWizard();
+      },
+    },
+  });
+  const hasPack = _wizardItems().some((item) => item.key === 'pack');
+  document.getElementById('wizBody').replaceChildren(...(hasPack ? [_el('p', 'wiz-later-pack', d.wizLaterPack)] : []));
 }
 
 // Step 2b: the models of one part as the Models page shows them: dial cards (speech from fastest to most accurate,
@@ -574,7 +605,12 @@ async function _wizardDownloadStep() {
   _wiz.startFraction = 0;
   try {
     await window.electronAPI.saveApiKeys({
-      firstRunWizard: { step: 'download', speech: _wiz.picks.speech, translation: _wiz.picks.translation },
+      firstRunWizard: {
+        step: 'download',
+        speech: _wiz.picks.speech,
+        translation: _wiz.picks.translation,
+        later: !!_wiz.modelsLater,
+      },
     });
   } catch (_e) {
     /* the setup still runs; it just starts over after a restart */
@@ -641,7 +677,7 @@ function _wizardReadyStep() {
   _wiz.step = 4;
   _wizardChrome({
     title: d.wizReadyTitle,
-    sub: d.wizReadySub,
+    sub: _wiz.modelsLater ? d.wizReadyLaterSub : d.wizReadySub,
     pose: 'done',
     next: { label: d.wizStartBtn, run: _finishWizard },
   });
@@ -739,6 +775,7 @@ async function showFirstRunWizard(resume = null) {
       wiz.picks.translation = resume.translation;
       wiz.picks.translationChosen = resume.translation !== recommended.translation.id;
     }
+    wiz.modelsLater = !!resume.later;
     _wizardDownloadStep();
   } else if (wiz.step === 1) {
     _wizardLanguageStep(); // the Next button waited for the hardware

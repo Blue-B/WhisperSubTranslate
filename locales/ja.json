@@ -475,7 +475,7 @@
   },
   "familySyncName": "同期特化",
   "familySyncNote": "字幕の時間が大きくずれる動画で標準の代わりに使います。正確さは標準より低めです",
-  "familyCohereNote": "Whisperより正確で、小さな声も拾います。14言語のみ対応",
+  "familyCohereNote": "Whisperより正確で、小さな声も拾います",
   "syncStopLite": "ライト",
   "syncStopFull": "精密",
   "placeNet": "インターネット",
@@ -663,5 +663,14 @@
   "appDataSize": "使用中の容量 {size}",
   "appDataPortable": "実行ファイルの隣の portable-data フォルダーを使用中",
   "appDataModelsElsewhere": "音声認識モデルの場所: {path}",
-  "batchPartialChip": "一部失敗"
+  "batchPartialChip": "一部失敗",
+  "cohereLangCount": "14言語に対応",
+  "cohereLangList": "韓国語、英語、日本語、中国語、ベトナム語、アラビア語、フランス語、ドイツ語、スペイン語、ポルトガル語、イタリア語、オランダ語、ギリシャ語、ポーランド語",
+  "errorCohereLanguage": "Cohere Transcribe 2 はこの言語に対応していません。音声認識を Whisper に切り替えてください",
+  "wizLater": "あとでダウンロード",
+  "wizLaterTitle": "モデルなしで始めますか?",
+  "wizLaterSub": "モデルがないと字幕は作れません。モデルページから、または最初に字幕を作るときにダウンロードできます。",
+  "wizLaterPack": "NVIDIA アクセラレーション部品は今ダウンロードします。グラフィックカードで速く処理するのに必要です。",
+  "wizLaterGo": "モデルなしで始める",
+  "wizReadyLaterSub": "モデルはモデルページから、または最初に字幕を作るときにダウンロードできます。"
 }

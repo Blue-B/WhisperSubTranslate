@@ -796,6 +796,8 @@ function getLocalizedError(errorMessage) {
     return lang.errorApiQuotaExceeded;
   }
   // Common failures with a plain-language line; the raw text stays in the details and the log.
+  if (/Cohere Transcribe does not support this language/.test(errorMessage))
+    return lang.errorCohereLanguage || errorMessage;
   if (/Audio conversion failed|ffmpeg/i.test(errorMessage)) return lang.errorAudioConvert || errorMessage;
   if (/ENOENT|no such file|File not found|does not exist/i.test(errorMessage)) {
     return lang.errorFileMissing || errorMessage;
