@@ -895,11 +895,15 @@ function initTranslationSelect() {
   if (!translationSelect || !targetLanguageGroup) return;
   const update = () => {
     const method = translationSelect.value;
-    if (method === 'none') {
-      targetLanguageGroup.style.display = 'none';
+    // Translation off: the target languages stay in view, greyed out; the method is chosen in the Engine group.
+    const off = method === 'none';
+    targetLanguageGroup.classList.toggle('is-off', off);
+    const trigger = document.getElementById('langMsTrigger');
+    if (trigger) trigger.disabled = off;
+    if (off) closeLangPanel();
+    if (off) {
       if (translationStatus) setStatusMarkup(translationStatus, I18N[currentUiLang].translationDisabledHtml);
     } else {
-      targetLanguageGroup.style.display = '';
       if (translationStatus) {
         // 선택한 번역 방법에 따라 다른 메시지 표시
         if (method === 'mymemory') {
@@ -1370,16 +1374,16 @@ function isSaveOriginalOn() {
 // The inspector toggle and the Settings > Output switch show the same saved option.
 function syncSaveOriginalControls() {
   const on = isSaveOriginalOn();
-  for (const id of ['saveOriginalCheck', 'saveOriginalSetting']) {
-    const el = document.getElementById(id);
-    if (el) el.checked = on;
-  }
-  // With translation off the original is the output: no control, just a plain line.
+  // With translation off the original is the only output: the inspector box shows it checked and greyed out.
   const translating = (document.getElementById('translationSelect')?.value || 'none') !== 'none';
-  const row = document.getElementById('inspSaveOriginalRow');
-  const plain = document.getElementById('inspOriginalMade');
-  if (row) row.hidden = !translating;
-  if (plain) plain.hidden = translating;
+  const setting = document.getElementById('saveOriginalSetting');
+  if (setting) setting.checked = on;
+  const box = document.getElementById('saveOriginalCheck');
+  if (box) {
+    box.checked = translating ? on : true;
+    box.disabled = !translating;
+  }
+  document.getElementById('inspSaveOriginalRow')?.classList.toggle('is-off', !translating);
 }
 
 function initSaveOriginal() {

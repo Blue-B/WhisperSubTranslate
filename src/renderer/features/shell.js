@@ -368,9 +368,6 @@ function updateInspectorSummary() {
     deviceValue.replaceChildren(icon, document.createTextNode(device.name));
   }
   renderStageChips();
-  const method = document.getElementById('translationSelect')?.value || 'none';
-  const off = document.getElementById('translationOffRow');
-  if (off) off.style.display = method === 'none' ? '' : 'none';
   if (typeof updateRunKv === 'function') updateRunKv();
 }
 

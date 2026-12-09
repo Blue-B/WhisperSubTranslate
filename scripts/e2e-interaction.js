@@ -1457,16 +1457,19 @@ async function run() {
         sel.dispatchEvent(new Event('change', { bubbles: true }));
       };
       pick('none');
+      // Translation off: both subtitle options stay in view, greyed out; the original box shows checked.
       const off = {
-        rowHidden: document.getElementById('inspSaveOriginalRow').hidden,
-        plainShown: !document.getElementById('inspOriginalMade').hidden,
-        disabledBoxes: document.querySelectorAll('#groupSubtitles input[disabled]').length,
+        rowShown: !document.getElementById('inspSaveOriginalRow').hidden,
+        boxDisabled: document.getElementById('saveOriginalCheck').disabled,
+        boxChecked: document.getElementById('saveOriginalCheck').checked,
+        targetsShown: !!document.getElementById('langMsTrigger').getClientRects().length,
+        targetsDisabled: document.getElementById('langMsTrigger').disabled,
       };
       pick('mymemory');
       const box = document.getElementById('saveOriginalCheck');
       const on = {
         rowShown: !document.getElementById('inspSaveOriginalRow').hidden,
-        plainHidden: document.getElementById('inspOriginalMade').hidden,
+        targetsEnabled: !document.getElementById('langMsTrigger').disabled,
         checked: box.checked,
         enabled: !box.disabled,
       };
@@ -1481,17 +1484,15 @@ async function run() {
       pick('none');
       return { off, on, saved, mirrored, optionOff, restored };
     });
-    if (!original.off.rowHidden || !original.off.plainShown || original.off.disabledBoxes)
+    if (!Object.values(original.off).every(Boolean))
       fail(`Original row without translation wrong: ${JSON.stringify(original.off)}`);
-    if (!original.on.rowShown || !original.on.plainHidden || !original.on.checked || !original.on.enabled)
+    if (!original.on.rowShown || !original.on.targetsEnabled || !original.on.checked || !original.on.enabled)
       fail(`Original toggle with translation wrong: ${JSON.stringify(original.on)}`);
     if (original.saved !== 'false' || original.mirrored !== false || original.optionOff !== false)
       fail(`Original toggle not saved or mirrored: ${JSON.stringify(original)}`);
     if (!original.restored.box || original.restored.stored !== 'true')
       fail('The Settings switch must update the inspector');
-    ok(
-      'Inspector original-subtitles option: plain line without translation, real saved toggle with it, mirrored in Settings'
-    );
+    ok('Inspector subtitle options: greyed out without translation, real saved toggle with it, mirrored in Settings');
   }
 
   // Sending a report: once on success, at most three attempts, cooldown after a failure, clear states, copy highlighted.

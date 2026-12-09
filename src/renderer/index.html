@@ -665,12 +665,7 @@
                     <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
                   </button>
                   <div class="insp-body">
-                    <label class="insp-check" id="inspSaveOriginalRow" hidden>
-                      <span class="insp-label" data-i18n="inspSaveOriginal">원문 자막도 저장</span>
-                      <input type="checkbox" class="check" id="saveOriginalCheck" checked />
-                    </label>
-                    <p class="insp-plain" id="inspOriginalMade" data-i18n="inspOriginalMade">원문 자막을 만들어요</p>
-                    <div id="targetLanguageGroup" style="display: none">
+                    <div id="targetLanguageGroup">
                       <button
                         type="button"
                         id="langMsTrigger"
@@ -732,17 +727,10 @@
                       </div>
                       <p id="targetLangNote" class="helper"></p>
                     </div>
-                    <button
-                      type="button"
-                      class="insp-link"
-                      id="translationOffRow"
-                      data-pick="translation"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                    >
-                      <span class="insp-label" data-i18n="inspTranslationOff">번역은 꺼져 있어요</span>
-                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
-                    </button>
+                    <label class="insp-check" id="inspSaveOriginalRow">
+                      <span class="insp-label" data-i18n="inspSaveOriginal">원문 자막도 저장</span>
+                      <input type="checkbox" class="check" id="saveOriginalCheck" checked />
+                    </label>
                   </div>
                 </section>
 

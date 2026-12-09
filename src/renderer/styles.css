@@ -1299,6 +1299,24 @@ textarea:focus-visible {
 .insp-expand {
   cursor: pointer;
 }
+/* Translation off: the subtitle options stay in place, greyed out (the method is chosen in the Engine group). */
+.is-off .insp-expand,
+.insp-check.is-off {
+  cursor: default;
+}
+.is-off .insp-label,
+.is-off .insp-value,
+.is-off .chev,
+.insp-check.is-off .insp-label {
+  color: var(--text-3);
+}
+.insp-check.is-off .check {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+#targetLanguageGroup.is-off .helper {
+  display: none;
+}
 
 .switch {
   position: relative;
@@ -5001,16 +5019,6 @@ button.wiz-row:hover {
   visibility: hidden;
 }
 
-/* Inspector: with translation off the original subtitles are the output, so a plain line instead of a control. */
-.insp-plain {
-  display: flex;
-  align-items: center;
-  min-height: 38px;
-  padding: 0 2px;
-  color: var(--text-2);
-  border-bottom: 1px solid var(--separator);
-}
-.insp-plain[hidden],
 .insp-check[hidden] {
   display: none;
 }
