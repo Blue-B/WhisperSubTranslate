@@ -3818,8 +3818,8 @@ select.form-input {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .quant-stops {
+  /* Columns are set inline (half, full..., half) so each label sits right under its stop on the slider. */
   display: grid;
-  grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
   margin-top: 6px;
 }
 .quant-stop {
@@ -3837,6 +3837,10 @@ select.form-input {
 }
 .quant-stop:first-child {
   align-items: flex-start;
+}
+.quant-stop:first-child .quant-have {
+  right: auto;
+  left: calc(100% + 3px);
 }
 .quant-stop:last-child {
   align-items: flex-end;
@@ -3857,13 +3861,18 @@ select.form-input {
 .quant-stop[aria-pressed='true'].is-missing b {
   color: var(--text-2);
 }
+.quant-stop b {
+  position: relative;
+}
+/* Installed: a green check beside the name, outside the layout so the name stays under its stop. */
 .quant-have {
-  display: inline-block;
+  position: absolute;
+  right: calc(100% + 3px);
+  top: 50%;
   width: 13px;
   height: 13px;
-  margin-right: 3px;
-  vertical-align: -1px;
-  background: var(--text);
+  transform: translateY(-50%);
+  background: var(--success-text);
   mask: var(--glyph-check) center / contain no-repeat;
   -webkit-mask: var(--glyph-check) center / contain no-repeat;
 }
@@ -3955,6 +3964,7 @@ select.form-input {
 .model-installed .icon {
   width: 16px;
   height: 16px;
+  color: var(--success-text);
 }
 .model-quiet {
   font-size: calc(15px * var(--text-scale));

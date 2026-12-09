@@ -431,8 +431,6 @@ function applyI18n(lang) {
   setText('openFolderLabel', d.openFolderBtn);
   setText('labelModel', d.labelModel);
   setText('labelLanguage', d.labelLanguage);
-  const langInfo = document.getElementById('langStatusInfo');
-  if (langInfo) langInfo.innerText = d.langHelpShort || d.langStatusInfo;
   setText('labelDevice', d.labelDevice);
   setText('labelTranslation', d.labelTranslation);
   setText('labelLocalModel', d.labelLocalModel);

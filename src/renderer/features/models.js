@@ -957,7 +957,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
         <div class="quant-track" style="--stops:${rows.length}">
           <input type="range" class="quant-range" data-family="${group}" min="0" max="${rows.length - 1}" step="1" value="${index}" style="--pos:${(index / (rows.length - 1)) * 100}%"
             aria-label="${_esc(title)}" aria-valuetext="${_esc(`${stopLabel(m)} ${m.size}`)}" />
-          <div class="quant-stops">${stops}</div>
+          <div class="quant-stops" style="grid-template-columns:${rows.length > 2 ? `1fr repeat(${rows.length - 2}, 2fr) 1fr` : '1fr 1fr'}">${stops}</div>
         </div>
         <span class="quant-end">${_esc(ends[1])}</span>
       </div>`

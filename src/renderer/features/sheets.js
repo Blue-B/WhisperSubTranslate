@@ -663,6 +663,8 @@ async function _wizardDownloadStep() {
   const bar = _el('span', 'wiz-total-bar');
   bar.appendChild(Object.assign(_el('i', ''), { id: 'wizTotalFill' }));
   total.append(bar, Object.assign(_el('span', 'wiz-total-text'), { id: 'wizTotalText' }));
+  // One part (only the NVIDIA pack): its own row already shows the progress, so no overall bar under it.
+  total.hidden = _wiz.items.length < 2;
   document.getElementById('wizBody').replaceChildren(list, total);
   _updateWizardProgress();
   clearInterval(_wiz.timer);
