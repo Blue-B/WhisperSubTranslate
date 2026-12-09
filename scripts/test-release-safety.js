@@ -1020,7 +1020,7 @@ async function runAppUpdaterTests() {
     // Install target fallbacks: not Windows, unpacked, portable data inside, not writable.
     const appDir = path.join(dir, 'App folder 앱');
     fs.mkdirSync(appDir);
-    const execPath = path.join(appDir, 'WhisperSubTranslate.exe');
+    const execPath = path.join(appDir, 'Ariora.exe');
     const env = { platform: 'win32', isPackaged: true, execPath, userData: path.join(dir, 'user data') };
     assert.deepStrictEqual(updater.getInstallTarget(env), { appDir });
     assert.strictEqual(updater.getInstallTarget({ ...env, platform: 'linux' }), null);
@@ -1031,17 +1031,14 @@ async function runAppUpdaterTests() {
       const locked = path.join(dir, 'locked');
       fs.mkdirSync(path.join(locked, 'app'), { recursive: true });
       fs.chmodSync(locked, 0o555);
-      assert.strictEqual(
-        updater.getInstallTarget({ ...env, execPath: path.join(locked, 'app', 'WhisperSubTranslate.exe') }),
-        null
-      );
+      assert.strictEqual(updater.getInstallTarget({ ...env, execPath: path.join(locked, 'app', 'Ariora.exe') }), null);
       fs.chmodSync(locked, 0o755);
     }
 
     // A real download: tar archive served as the zip, verified, extracted beside the app folder.
     const content = path.join(dir, 'content');
     fs.mkdirSync(path.join(content, 'resources'), { recursive: true });
-    fs.writeFileSync(path.join(content, 'WhisperSubTranslate.exe'), 'new exe');
+    fs.writeFileSync(path.join(content, 'Ariora.exe'), 'new exe');
     fs.writeFileSync(path.join(content, 'resources', 'app.txt'), 'v2.7.0');
     const archive = path.join(dir, 'release.tar');
     execFileSync('tar', ['-cf', archive, '-C', content, '.']);

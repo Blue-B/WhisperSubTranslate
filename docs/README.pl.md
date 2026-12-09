@@ -1,6 +1,6 @@
 # Ariora
 
-> Ariora do wersji 2.6.0 nazywała się **WhisperSubTranslate**. Ustawienia, modele i historia zostają.
+> Ariora do wersji 2.6.0 nazywała się **WhisperSubTranslate**. Ustawienia, modele i historia zostają: przy pierwszym uruchomieniu folder danych sam przenosi się z `%APPDATA%\WhisperSubTranslate` do `%APPDATA%\Ariora`.
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md) | Polski
 
@@ -30,7 +30,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 
 ### Użytkownicy
 
-Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `WhisperSubTranslate.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
+Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `Ariora.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
 
 #### Nazwy plików wynikowych
 
@@ -40,20 +40,20 @@ Bez tłumaczenia: `video.srt`. Z tłumaczeniem: pierwszy język docelowy to `vid
 
 Przybliżone rozmiary dziesiętne z przypiętych manifestów modeli. Rozmiary ZIP zmierzono na kompilacji 2.6.0. Modele pobiera się osobno; zostaw też miejsce na rozpakowaną aplikację i pliki tymczasowe.
 
-| Pobieranie                  |          Rozmiar |
-| --------------------------- | ---------------: |
-| Windows x64 ZIP (2.6.0)     |          0.26 GB |
-| Pakiet GPU NVIDIA (jednorazowo) |      0.97 GB |
-| `large-v3-turbo` (domyślny) |          1.62 GB |
-| `tiny` / `base`             | 77.7 MB / 148 MB |
-| Hy-MT3 1.8B Q4 (domyślny)   |          1.35 GB |
-| Hy-MT3 1.8B Q8              |          1.91 GB |
-| Hy-MT3 7B Q4                |          4.62 GB |
-| Hy-MT3 7B Q6                |          6.16 GB |
-| Hy-MT3 7B Q8                |          8.73 GB |
-| Hy-MT3 30B-A3B IQ2          |         13.08 GB |
-| Hy-MT3 30B-A3B Q4           |         19.50 GB |
-| Hy-MT3 30B-A3B Q8 | 32.79 GB |
+| Pobieranie                      |          Rozmiar |
+| ------------------------------- | ---------------: |
+| Windows x64 ZIP (2.6.0)         |          0.26 GB |
+| Pakiet GPU NVIDIA (jednorazowo) |          0.97 GB |
+| `large-v3-turbo` (domyślny)     |          1.62 GB |
+| `tiny` / `base`                 | 77.7 MB / 148 MB |
+| Hy-MT3 1.8B Q4 (domyślny)       |          1.35 GB |
+| Hy-MT3 1.8B Q8                  |          1.91 GB |
+| Hy-MT3 7B Q4                    |          4.62 GB |
+| Hy-MT3 7B Q6                    |          6.16 GB |
+| Hy-MT3 7B Q8                    |          8.73 GB |
+| Hy-MT3 30B-A3B IQ2              |         13.08 GB |
+| Hy-MT3 30B-A3B Q4               |         19.50 GB |
+| Hy-MT3 30B-A3B Q8               |         32.79 GB |
 
 Dodatkowe pliki Sync: [Modele rozpoznawania mowy](#modele-rozpoznawania-mowy). Miejsce zapisu: [Przenośny układ danych](#przenośny-układ-danych).
 
@@ -105,7 +105,7 @@ VRAM / RAM w uwagach to wartości zalecane. Rozmiar pobierania nie oznacza zuży
 | Hy-MT3 7B Q8 (lokalny)                  |   Tak   |    Nie    | Darmowy           | ~8,73GB, VRAM 12GB / RAM 16GB, dla kart graficznych 12 GB+                                            |
 | Hy-MT3 30B-A3B IQ2 (lokalny)            |   Tak   |    Nie    | Darmowy           | ~13,1GB, VRAM 16GB / RAM 16GB, największy model                                                       |
 | Hy-MT3 30B-A3B Q4 (lokalny)             |   Tak   |    Nie    | Darmowy           | ~19,5GB, VRAM 24GB / RAM 32GB (Mac: 32GB pamięci)                                                     |
-| Hy-MT3 30B-A3B Q8 (lokalny) | Tak | Nie | Darmowy | ~32,8GB, VRAM 36GB / RAM 48GB, jakość praktycznie jak oryginał |
+| Hy-MT3 30B-A3B Q8 (lokalny)             |   Tak   |    Nie    | Darmowy           | ~32,8GB, VRAM 36GB / RAM 48GB, jakość praktycznie jak oryginał                                        |
 | MyMemory                                |   Nie   |    Nie    | Darmowy           | Obowiązują limity dzienne                                                                             |
 | DeepL                                   |   Nie   |    Tak    | Zależny od planu  | Sprawdź aktualne limity API swojego konta                                                             |
 | OpenAI (wybór modelu)                   |   Nie   |    Tak    | Płatny            | Wybierz lub wpisz model w Ustawieniach                                                                |
@@ -166,14 +166,14 @@ Ustawienia, pliki modeli, logi i historia są zapisywane lokalnie. Tłumaczenie 
 
 **Zgłoszenia błędów (2.6.0).** Po nieudanym zadaniu możesz nacisnąć **Zgłoś problem**. Aplikacja najpierw pokazuje dokładny tekst: wersję aplikacji, system, procesor, GPU/VRAM i RAM, silnik, model i urządzenie, kod i powód błędu oraz ostatnie 200 linii dziennika, w których nazwy plików, ścieżki folderów i tekst napisów zastąpiono `<file>`, `<path>` i `<text>`. Nic nie jest wysyłane, dopóki nie naciśniesz **Wyślij deweloperowi** (jedno zgłoszenie naraz, najwyżej 10 dziennie); możesz też skopiować tekst lub otworzyć wypełnione zgłoszenie na GitHubie. Każde zgłoszenie jest wysyłane z losowym identyfikatorem instalacji, tym samym co w codziennych statystykach użycia, więc można je powiązać z danymi użycia tej instalacji. Serwer przechowuje zgłoszenie przez 30 dni, a do ograniczania liczby wysyłek tylko solony skrót adresu sieciowego (nigdy sam adres), przez dwa dni. Kopiowanie informacji diagnostycznych w Ustawienia > Informacje używa tego samego zasłaniania.
 
-| Dane                    | Lokalizacja                                                                                                                                                                                                                              |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ustawienia i klucze API | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                                                                                                             |
-| Historia zadań          | `%APPDATA%\whispersubtranslate\history.json` (do 200 wpisów)                                                                                                                                                                             |
-| Logi błędów             | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                                                                                                          |
-| Modele                  | `%APPDATA%\whispersubtranslate\_models` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\WhisperSubTranslate-<SID>\_models` dostępnego tylko dla tego konta) |
+| Dane                    | Lokalizacja                                                                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ustawienia i klucze API | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                                |
+| Historia zadań          | `%APPDATA%\Ariora\history.json` (do 200 wpisów)                                                                                                                                                                |
+| Logi błędów             | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                             |
+| Modele                  | `%APPDATA%\Ariora\_models` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Ariora-<SID>\_models` dostępnego tylko dla tego konta) |
 
-Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\whispersubtranslate\hy-mt-models`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
+Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Ariora\hy-mt-models`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
 
 Kopiowanie diagnostyki w Ustawieniach pomija klucze API, ścieżki i treść napisów. Przycisk otwierania lokalizacji logu błędów wskazuje rzeczywisty folder, również w trybie przenośnym. Jeśli log jeszcze nie istnieje, otwiera tylko folder, bez tworzenia pustego pliku. Przed udostępnieniem surowego logu sprawdź, czy nie zawiera prywatnych ścieżek lub treści.
 
@@ -185,7 +185,7 @@ Domyślnie modele, pamięć podręczna i ustawienia znajdują się w `%APPDATA%`
 
 ### Odinstalowanie i porządki
 
-Ariora nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\whispersubtranslate`, a jeśli obok `WhisperSubTranslate.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
+Ariora nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\Ariora`, a jeśli obok `Ariora.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
 
 ## Współtworzenie
 

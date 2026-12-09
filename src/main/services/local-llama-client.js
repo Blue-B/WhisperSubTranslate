@@ -11,7 +11,7 @@ function forkLlamaHost() {
   // The current environment, so the GPU picked in the settings (CUDA_VISIBLE_DEVICES) applies; start() restarts the
   // host when that choice changes.
   const child = utilityProcess.fork(path.join(__dirname, 'local-llama-host.js'), [], {
-    serviceName: 'WhisperSubTranslate local translation',
+    serviceName: 'Ariora local translation',
     env: { ...process.env, WST_USER_DATA: app.getPath('userData') },
     stdio: 'pipe',
   });

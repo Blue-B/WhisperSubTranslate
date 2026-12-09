@@ -18,7 +18,7 @@ const { assertDownloadDiskSpace } = require('./disk-space');
 const { downloadVerifiedFile } = require('./verified-downloader');
 
 const CURRENT_VERSION = require('../../../package.json').version;
-const EXE_NAME = 'WhisperSubTranslate.exe';
+const EXE_NAME = 'Ariora.exe';
 const RELEASE_DOWNLOAD_BASE = 'https://github.com/Blue-B/WhisperSubTranslate/releases/download';
 // github.com answers release downloads with a 302 to this host (checked 2026-12-01).
 const ASSET_HOSTS = new Set(['github.com', 'release-assets.githubusercontent.com']);
@@ -295,7 +295,7 @@ function disable() {
 }
 
 const SWAP_SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
-$Exe = Join-Path $AppDir 'WhisperSubTranslate.exe'
+$Exe = Join-Path $AppDir 'Ariora.exe'
 $Log = "$PSCommandPath.log"
 $script:LastError = ''
 function Write-Log([string]$Text) { try { Add-Content -LiteralPath $Log -Value "$(Get-Date -Format s) $Text" -Encoding UTF8 } catch {} }

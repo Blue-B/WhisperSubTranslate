@@ -223,7 +223,7 @@ const hasWhisperRuntimeLibraries = (cliPath = WHISPER_CLI, libDir = WHISPER_CPP_
 async function fetchPinnedWhisperRelease() {
   return new Promise((resolve, reject) => {
     const options = {
-      headers: { 'User-Agent': 'WhisperSubTranslate-Installer' },
+      headers: { 'User-Agent': 'Ariora-Installer' },
     };
     // CI(릴리스 워크플로)에서 GITHUB_TOKEN이 주어지면 API rate limit을 높인다.
     if (process.env.GITHUB_TOKEN) {
@@ -318,7 +318,7 @@ async function downloadFile(url, destPath) {
       }
 
       let redirected = false;
-      const req = https.get(currentUrl, { headers: { 'User-Agent': 'WhisperSubTranslate-Installer' } }, (res) => {
+      const req = https.get(currentUrl, { headers: { 'User-Agent': 'Ariora-Installer' } }, (res) => {
         // Handle redirect
         if (res.statusCode === 302 || res.statusCode === 301) {
           redirected = true;

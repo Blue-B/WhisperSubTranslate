@@ -191,9 +191,9 @@ function lockAddress(root) {
     .update(process.platform === 'win32' ? normalized.toLowerCase() : normalized)
     .digest('hex')
     .slice(0, 16);
-  if (process.platform === 'win32') return `\\\\.\\pipe\\WhisperSubTranslate-cuda-${key}`;
-  if (process.platform === 'linux') return `\0WhisperSubTranslate-cuda-${key}`;
-  return path.join(require('os').tmpdir(), `WhisperSubTranslate-cuda-${key}.sock`);
+  if (process.platform === 'win32') return `\\\\.\\pipe\\Ariora-cuda-${key}`;
+  if (process.platform === 'linux') return `\0Ariora-cuda-${key}`;
+  return path.join(require('os').tmpdir(), `Ariora-cuda-${key}.sock`);
 }
 
 // Takes the mutex: resolves with an async release function while this process listens on the address, or null when
@@ -739,7 +739,7 @@ function createCudaPack(options) {
         unlock = await acquireLock(root);
         if (!unlock) {
           // Another app window is installing or activating: CUDA stays off, Vulkan/CPU keep working, ask again soon.
-          if (pack.state !== 'waiting') log('another WhisperSubTranslate window is installing the pack; waiting');
+          if (pack.state !== 'waiting') log('another Ariora window is installing the pack; waiting');
           setState('waiting');
           return;
         }

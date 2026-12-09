@@ -1,5 +1,5 @@
 {
-  "name": "whispersubtranslate",
+  "name": "ariora",
   "version": "2.6.0",
   "engines": {
     "node": ">=22.12.0"
@@ -32,9 +32,8 @@
   "license": "GPL-3.0",
   "description": "Ariora: 내 PC에서 돌아가는 AI 자막 추출, 번역 도구 (예전 이름 WhisperSubTranslate)",
   "build": {
-    "appId": "com.whispersubtranslate.app",
+    "appId": "com.ariora.app",
     "productName": "Ariora",
-    "executableName": "WhisperSubTranslate",
     "afterPack": "scripts/afterPack.js",
     "electronFuses": {
       "runAsNode": false,

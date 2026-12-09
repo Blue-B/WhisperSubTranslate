@@ -7,14 +7,9 @@ let mainWindow = null;
 let cleaningUp = false;
 let quitRequested = false;
 
-// The app is called Ariora since 2.6.0. Everything that existing installs depend on keeps the old name: the data folder
-// (settings, models, history), the taskbar identity, the exe and the release file names.
-const LEGACY_NAME = 'WhisperSubTranslate';
-
 try {
-  app.setPath('userData', path.join(app.getPath('appData'), LEGACY_NAME));
   app.setName('Ariora');
-  app.setAppUserModelId('com.whispersubtranslate.app');
+  app.setAppUserModelId('com.ariora.app');
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 } catch (error) {
   console.warn('[App] Failed to apply desktop identity:', error.message);
@@ -32,6 +27,9 @@ try {
   if (portableDirectory) {
     fs.mkdirSync(portableDirectory, { recursive: true });
     app.setPath('userData', portableDirectory);
+  } else {
+    // Moves the WhisperSubTranslate data folder of 2.5.x to Ariora once (services/data-folder.js).
+    app.setPath('userData', require('./services/data-folder').resolveDataFolder(app.getPath('appData')));
   }
 } catch (error) {
   console.warn('[Portable] Failed to redirect userData:', error.message);

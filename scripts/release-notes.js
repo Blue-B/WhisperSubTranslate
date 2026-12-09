@@ -62,7 +62,7 @@ if (fs.existsSync(notesFile)) {
     '',
     '---',
     '',
-    `**Download (Windows portable):** \`${assetName}\` — unzip and run \`WhisperSubTranslate.exe\`.`,
+    `**Download (Windows portable):** \`${assetName}\` — unzip and run \`Ariora.exe\`.`,
   ].join('\n');
   console.error(`[release-notes] built from docs/CHANGELOG.md section [${version}]`);
 }

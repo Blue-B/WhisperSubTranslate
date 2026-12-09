@@ -2,7 +2,7 @@
 
 The packaged Windows app downloads the NVIDIA pack from the GitHub release of the same version. Before that release
 exists (or offline), the first-run setup shows "내려받을 곳에서 가속 파일을 찾지 못했어요" / "Couldn't connect to the
-download address" with *Try again* and *Start without GPU acceleration for now*. The app keeps working on Vulkan/CPU.
+download address" with _Try again_ and _Start without GPU acceleration for now_. The app keeps working on Vulkan/CPU.
 
 To test the real download against a local server:
 

@@ -1,6 +1,6 @@
 # Ariora
 
-> Ariora 在 2.6.0 之前名为 **WhisperSubTranslate**。设置、模型和历史记录会保留。
+> Ariora 在 2.6.0 之前名为 **WhisperSubTranslate**。设置、模型和历史记录会保留：首次启动时，数据文件夹会自动从 `%APPDATA%\WhisperSubTranslate` 移到 `%APPDATA%\Ariora`。
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | 中文 | [Polski](./README.pl.md)
 
@@ -30,7 +30,7 @@
 
 ### 用户
 
-从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `WhisperSubTranslate.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.97GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
+从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `Ariora.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.97GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
 
 #### 输出文件名
 
@@ -40,20 +40,20 @@
 
 以下是固定模型清单中的近似下载大小(十进制单位)。ZIP 大小为 2.6.0 构建的实测值。模型单独下载；还需为解压后的应用和临时文件预留空间。
 
-| 下载项                  |             大小 |
-| ----------------------- | ---------------: |
-| Windows x64 ZIP (2.6.0) |          0.26 GB |
-| NVIDIA GPU 加速包(仅下载一次) |       0.97 GB |
-| `large-v3-turbo` (默认) |          1.62 GB |
-| `tiny` / `base`         | 77.7 MB / 148 MB |
-| Hy-MT3 1.8B Q4 (默认)   |          1.35 GB |
-| Hy-MT3 1.8B Q8          |          1.91 GB |
-| Hy-MT3 7B Q4            |          4.62 GB |
-| Hy-MT3 7B Q6            |          6.16 GB |
-| Hy-MT3 7B Q8            |          8.73 GB |
-| Hy-MT3 30B-A3B IQ2      |         13.08 GB |
-| Hy-MT3 30B-A3B Q4       |         19.50 GB |
-| Hy-MT3 30B-A3B Q8 | 32.79 GB |
+| 下载项                        |             大小 |
+| ----------------------------- | ---------------: |
+| Windows x64 ZIP (2.6.0)       |          0.26 GB |
+| NVIDIA GPU 加速包(仅下载一次) |          0.97 GB |
+| `large-v3-turbo` (默认)       |          1.62 GB |
+| `tiny` / `base`               | 77.7 MB / 148 MB |
+| Hy-MT3 1.8B Q4 (默认)         |          1.35 GB |
+| Hy-MT3 1.8B Q8                |          1.91 GB |
+| Hy-MT3 7B Q4                  |          4.62 GB |
+| Hy-MT3 7B Q6                  |          6.16 GB |
+| Hy-MT3 7B Q8                  |          8.73 GB |
+| Hy-MT3 30B-A3B IQ2            |         13.08 GB |
+| Hy-MT3 30B-A3B Q4             |         19.50 GB |
+| Hy-MT3 30B-A3B Q8             |         32.79 GB |
 
 同步模型下载见[语音识别模型](#语音识别模型)，保存位置见[便携数据布局](#便携数据布局)。
 
@@ -105,7 +105,7 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 | Hy-MT3 7B Q8 (本地)         |  是  |  不需要  | 免费       | 约8.73GB，显存 12GB / 内存 16GB，适用于 12 GB 以上显卡                               |
 | Hy-MT3 30B-A3B IQ2 (本地)   |  是  |  不需要  | 免费       | 约13.1GB，显存 16GB / 内存 16GB，最大的模型                                          |
 | Hy-MT3 30B-A3B Q4 (本地)    |  是  |  不需要  | 免费       | 约19.5GB，显存 24GB / 内存 32GB (Mac：内存 32GB)                                     |
-| Hy-MT3 30B-A3B Q8 (本地) | 是 | 不需要 | 免费 | 约32.8GB，显存 36GB / 内存 48GB，质量接近原始模型 |
+| Hy-MT3 30B-A3B Q8 (本地)    |  是  |  不需要  | 免费       | 约32.8GB，显存 36GB / 内存 48GB，质量接近原始模型                                    |
 | MyMemory                    |  否  |  不需要  | 免费       | 有每日用量限制                                                                       |
 | DeepL                       |  否  |   需要   | 因套餐而异 | 请查看账户当前的 API 限额                                                            |
 | OpenAI (模型可配置)         |  否  |   需要   | 付费       | 在设置中选择或直接输入模型                                                           |
@@ -166,14 +166,14 @@ MyMemory 有每日限额，较长任务可考虑其他引擎。
 
 **错误报告(2.6.0)。** 任务失败后可以点击 **报告问题**。应用会先原样显示将要分享的内容：应用版本、系统、CPU、GPU/显存、内存、所用的引擎、模型和设备、错误代码与原因，以及最近 200 行日志（文件名、文件夹路径和字幕文字已替换为 `<file>`、`<path>`、`<text>`）。只有点击 **发送给开发者** 才会发送（每次一份，每天最多 10 份）；也可以复制内容或打开已预填的 GitHub Issue。每份报告都会附带随机安装 ID，它与每日使用统计用的是同一个 ID，因此报告可以与该安装的使用记录关联。服务器会保留报告 30 天；为了限制发送次数，只保存网络地址的加盐哈希(而不是地址本身)，保存两天。设置 > 关于中的复制诊断信息使用同样的遮盖方式。
 
-| 数据            | 位置                                                                                                                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置与 API 密钥 | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                                                        |
-| 任务历史        | `%APPDATA%\whispersubtranslate\history.json` (最多200条)                                                                                                                            |
-| 错误日志        | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                                                     |
-| 模型            | `%APPDATA%\whispersubtranslate\_models` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\WhisperSubTranslate-<SID>\_models`) |
+| 数据            | 位置                                                                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 设置与 API 密钥 | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                           |
+| 任务历史        | `%APPDATA%\Ariora\history.json` (最多200条)                                                                                                               |
+| 错误日志        | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                        |
+| 模型            | `%APPDATA%\Ariora\_models` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\Ariora-<SID>\_models`) |
 
-本地翻译模型保存在 `%APPDATA%\whispersubtranslate\hy-mt-models`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
+本地翻译模型保存在 `%APPDATA%\Ariora\hy-mt-models`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
 
 设置中的诊断信息复制不包含 API 密钥、路径或字幕内容。打开错误日志位置的按钮会显示实际保存位置，包括便携模式的路径。尚无日志时只打开文件夹，不创建空文件。分享原始日志前，请检查其中是否含有私人路径或内容。
 
@@ -185,7 +185,7 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 ### 卸载与清理
 
-Ariora 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\whispersubtranslate`；如果 `WhisperSubTranslate.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
+Ariora 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\Ariora`；如果 `Ariora.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
 
 ## 贡献
 

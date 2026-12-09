@@ -1,7 +1,7 @@
 'use strict';
 
 // Where the app keeps its data (settings, models, history, logs): Settings > About shows it so users know what to
-// delete for a full cleanup. That is %APPDATA%\whispersubtranslate, or the 'portable-data' folder next to the exe.
+// delete for a full cleanup. That is %APPDATA%\Ariora (moved from WhisperSubTranslate, see data-folder.js), or the 'portable-data' folder next to the exe.
 const fs = require('fs');
 const path = require('path');
 

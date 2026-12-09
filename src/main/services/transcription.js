@@ -1017,9 +1017,7 @@ function getSafeTempDir() {
 
   // 2순위: 사용자별 ASCII 경로(Windows) 또는 OS temp
   const asciiUserData = process.platform === 'win32' ? getAsciiUserDataDir() : null;
-  let fallbackTemp = asciiUserData
-    ? path.join(asciiUserData, 'temp')
-    : path.join(os.tmpdir(), 'WhisperSubTranslate', 'temp');
+  let fallbackTemp = asciiUserData ? path.join(asciiUserData, 'temp') : path.join(os.tmpdir(), 'Ariora', 'temp');
   try {
     fs.mkdirSync(fallbackTemp, { recursive: true });
   } catch (e) {
@@ -1047,7 +1045,7 @@ const ASCII_DIR_SAVE_NAME = 'ascii-user-data-dir.json';
 const RESTRICTED_PUBLIC_DIR_SCRIPT = `try { ${[
   "$ErrorActionPreference = 'Stop'",
   '$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User',
-  "$dir = Join-Path $env:PUBLIC ('WhisperSubTranslate-' + $sid.Value)",
+  "$dir = Join-Path $env:PUBLIC ('Ariora-' + $sid.Value)",
   'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
   '$acl = Get-Acl -LiteralPath $dir',
   'if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { exit 3 }',

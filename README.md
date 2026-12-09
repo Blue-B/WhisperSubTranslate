@@ -1,6 +1,6 @@
 # Ariora
 
-> Ariora was called **WhisperSubTranslate** until 2.6.0. Your settings, models and history carry over.
+> Ariora was called **WhisperSubTranslate** until 2.6.0. Your settings, models and history carry over: on first start the data folder moves from `%APPDATA%\WhisperSubTranslate` to `%APPDATA%\Ariora` by itself.
 
 English | [한국어](./docs/README.ko.md) | [日本語](./docs/README.ja.md) | [中文](./docs/README.zh.md) | [Polski](./docs/README.pl.md)
 
@@ -39,7 +39,7 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 On the release page, choose `WhisperSubTranslate-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. On a PC with an NVIDIA graphics card the app downloads the NVIDIA GPU acceleration pack (about 0.97 GB) once in the background on its first start, checks every file, and keeps it in the user data folder, so app updates do not download it again. Until it is installed, and without an NVIDIA card, transcription and local translation use Vulkan or the CPU. Linux users should follow the source setup below.
 
-1. Extract the **entire ZIP into a new folder**, then run `WhisperSubTranslate.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
+1. Extract the **entire ZIP into a new folder**, then run `Ariora.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
 2. On first start, a short setup asks for the app language, checks this PC and picks a speech model and an offline translation model that fit it (with a graphics card, usually `large-v3-turbo` and Hy-MT3 1.8B Q4). Select a row to pick another model (`tiny`/`base` download less, with lower accuracy) or choose an online translator instead. Keep the internet connected until the downloads finish. Models download once; this is separate from transcription time. A model you skip downloads when a job first needs it.
 3. For a first check, add a short video (about 10–30 seconds) with clear speech: drop it on the window or use **Choose files**. Under **Spoken language**, pick the language heard in the video or leave **Detect automatically**; under **Translate into**, pick the subtitle languages. The **Engine** rows show the speech model, the translation and the device (Auto by default); click one to change it in Settings. For the original subtitles only, set **Settings → Translation → Translation** to **No translation**.
 4. Click **Create subtitles**. The subtitle lines appear on screen while the job runs.
@@ -179,14 +179,14 @@ Settings, model files, logs and history are stored locally. Online translation s
 
 **Error reports (2.6.0).** After a failed job you can press **Report a problem**. The app shows the exact text first: app version, OS, CPU, GPU/VRAM and RAM, the engine, model and device, the error code and reason, and the last 200 log lines with file names, folder paths and subtitle text replaced by `<file>`, `<path>` and `<text>`. Nothing is sent unless you press **Send to the developer** (one report at a time, at most 10 per day); you can also copy the text or open a prefilled GitHub issue. Each report is sent with the random install ID, the same ID as the daily usage check, so a report can be matched to that install's usage rows. The server keeps a report for 30 days; for rate limiting it keeps only a salted hash of the network address (never the address itself), for two days. Settings > About > Copy diagnostics uses the same redaction.
 
-| Data                | Location                                                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings & API keys | `%APPDATA%\whispersubtranslate\translation-config-safe.json`                                                                                                                                                      |
-| Job history         | `%APPDATA%\whispersubtranslate\history.json` (up to 200 entries)                                                                                                                                                  |
-| Error logs          | `%APPDATA%\whispersubtranslate\logs\errors.log`                                                                                                                                                                   |
-| Models              | `%APPDATA%\whispersubtranslate\_models` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\WhisperSubTranslate-<SID>\_models` limited to that account) |
+| Data                | Location                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings & API keys | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                         |
+| Job history         | `%APPDATA%\Ariora\history.json` (up to 200 entries)                                                                                                                                     |
+| Error logs          | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                      |
+| Models              | `%APPDATA%\Ariora\_models` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Ariora-<SID>\_models` limited to that account) |
 
-Local translation models are stored in `%APPDATA%\whispersubtranslate\hy-mt-models`. The paths above are Windows defaults; portable mode redirects the user data folder.
+Local translation models are stored in `%APPDATA%\Ariora\hy-mt-models`. The paths above are Windows defaults; portable mode redirects the user data folder.
 
 In Settings, **Copy diagnostics** omits API keys, paths and subtitle text. **Show error log in folder** reveals the actual log location, including portable mode. If no error log exists, it opens the folder without creating an empty log. Review raw logs for private paths or content before sharing them.
 
@@ -198,7 +198,7 @@ By default models, caches, and settings live under `%APPDATA%` (system SSD). To 
 
 ### Uninstall and cleanup
 
-Ariora has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\whispersubtranslate` by default, or the `portable-data` folder next to `WhisperSubTranslate.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
+Ariora has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\Ariora` by default, or the `portable-data` folder next to `Ariora.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
 
 ## Contributing
 

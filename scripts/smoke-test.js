@@ -3492,9 +3492,9 @@ async function runNonAsciiWindowsModelsDir() {
   const originalExecFileSync = childProcess.execFileSync;
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-nonascii-'));
-  const userData = path.join(root, '홍길동', 'AppData', 'Roaming', 'WhisperSubTranslate');
+  const userData = path.join(root, '홍길동', 'AppData', 'Roaming', 'Ariora');
   const shortDir = path.join(root, 'HONG~1');
-  const restrictedDir = path.join(root, 'WhisperSubTranslate-S-1-5-21-1');
+  const restrictedDir = path.join(root, 'Ariora-S-1-5-21-1');
   fs.mkdirSync(shortDir);
   fs.mkdirSync(restrictedDir);
   const modelsDirWith = async (fake) => {
@@ -4919,6 +4919,7 @@ async function run() {
   require('./test-gpu-info')();
   require('./test-error-report')();
   require('./test-usage-stats')();
+  require('./test-data-folder')();
   await runRetryOn429Case();
   await runThrottleSerialization();
   runCacheKeyConsistency();
