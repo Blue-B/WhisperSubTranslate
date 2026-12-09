@@ -57,7 +57,8 @@ function registerTranscriptionHandlers(ipcMain, transcription) {
         if (saved) send(C.OUTPUT_UPDATE, `Completed: ${path.basename(currentFile)}\n`);
       } catch (error) {
         const message = error?.message || String(error);
-        userStopped = message === 'Stopped by user';
+        // A killed engine can fail with its own message after Stop; the stop flag decides, not the wording.
+        userStopped = message === 'Stopped by user' || !!transcription.isStopped?.();
         failures.push({ source: currentFile, error: message, userStopped });
         if (userStopped) break;
       } finally {

@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-WhisperSubTranslate is GPL-3.0 licensed, but it bundles, downloads, or links to
+Ariora (formerly WhisperSubTranslate) is GPL-3.0 licensed, but it bundles, downloads, or links to
 several third-party components with their own licenses. This document lists
 them for attribution. Each component remains the property of its respective
 copyright holder; their licenses apply to their own code and models, not to
-WhisperSubTranslate itself.
+Ariora itself.
 
 ## Bundled / downloaded at install time
 
@@ -14,6 +14,8 @@ WhisperSubTranslate itself.
 | Silero VAD models | `ggml-silero-v5.1.2.bin`, `ggml-silero-v6.2.0.bin` (~0.9MB each) | MIT (model weights) | [ggml-org/whisper-vad](https://huggingface.co/ggml-org/whisper-vad) |
 | Faster-Whisper-XXL (Sync engine) | `faster-whisper-xxl.exe` archive (~1.4GB, cuBLAS/cuDNN bundled) | MIT (engine license.txt); Reverb diarization models carry a non-commercial limitation and are not used by the app | [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win) |
 | Whisper GGML models | `ggml-*.bin` (tiny…large-v3, downloaded on demand into `_models/`) | MIT | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
+| CrispASR (Cohere Transcribe engine, Windows x64) | `crispasr-windows-x86_64-vulkan.zip` v0.8.57 (downloaded on demand, ~38MB) | MIT | [CrispStrobe/CrispASR](https://github.com/CrispStrobe/CrispASR) |
+| Cohere Transcribe 2 model | `cohere-transcribe-2-q5_k.gguf` (GGUF conversion by cstr, ~1.5GB, downloaded on demand) | Apache-2.0 (Cohere Labs) | [CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0), [cstr/cohere-transcribe-2.0-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF) |
 | Hy-MT3 models | `Hy-MT3-1.8B-Q4_K_M.gguf` / `Hy-MT3-1.8B-Q8_0.gguf` / `Hy-MT3-7B-Q8_0.gguf` / `Hy-MT3-30B-A3B-IQ2.gguf` / `Hy-MT3-30B-A3B-Q4_K_M.gguf` (Tencent); `Hy-MT3-7B-Q4_K_M.gguf` / `Hy-MT3-7B-Q6_K.gguf` (imatrix quantisations of Tencent Hy-MT3-7B by Xylolabs) | Apache-2.0 | [tencent/Hy-MT3-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF), [tencent/Hy-MT3-7B-GGUF](https://huggingface.co/tencent/Hy-MT3-7B-GGUF), [tencent/Hy-MT3-30B-A3B-GGUF](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF), [Xylolabs/Hy-MT3-7B-GGUF](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF), [repo](https://github.com/Tencent-Hunyuan/Hy-MT3) |
 | sherpa-onnx (speaker change marks, experimental, Windows x64) | `sherpa-onnx-offline-speaker-diarization.exe` v2.0.1, extracted from the official `sherpa-onnx-v2.0.1-win-x64-static-MT-Release-no-tts.tar.bz2` (downloaded on demand, ~241MB archive) | Apache-2.0; statically links ONNX Runtime (MIT) | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) |
 | pyannote segmentation-3.0 (ONNX export) | `model.onnx` from `sherpa-onnx-pyannote-segmentation-3-0.tar.bz2` (downloaded on demand) | MIT | [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0), [k2-fsa export](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models) |

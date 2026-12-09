@@ -44,7 +44,7 @@
   "labelModel": "Model",
   "labelLanguage": "Language heard",
   "langStatusInfo": "Recommended: Auto-detect language per file\nFixed: Use the same language for all files",
-  "labelDevice": "Processing Device",
+  "labelDevice": "Processing device",
   "labelTranslation": "Translation",
   "runBtn": "Start Extraction",
   "clearQueueWaiting": "Remove waiting files",
@@ -252,7 +252,7 @@
   "soundTest": "Test",
   "settingsBtn": "Settings",
   "settingsModalTitle": "Settings",
-  "soundSectionTitle": "Notification Sound",
+  "soundSectionTitle": "Notification sound",
   "soundEnabled": "Enable sound",
   "historySectionTitle": "History",
   "historyEnabledLabel": "Record processing history",
@@ -662,5 +662,6 @@
   "appDataHelp": "Deleting the app folder leaves the models here. To remove everything, delete this folder too.",
   "appDataSize": "{size} in use",
   "appDataPortable": "Using the portable-data folder next to the app",
-  "appDataModelsElsewhere": "Speech models: {path}"
+  "appDataModelsElsewhere": "Speech models: {path}",
+  "batchPartialChip": "Some failed"
 }

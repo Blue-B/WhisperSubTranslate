@@ -1443,8 +1443,11 @@ textarea:focus-visible {
 .run-title {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Up to two lines, so a long file name or the batch summary is not cut while there is room below. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   flex: 0 1 auto !important;
 }
 .run-meta {
@@ -4270,6 +4273,22 @@ select.form-input {
   width: min(720px, 100%);
   align-items: stretch;
   padding: 24px 32px 20px;
+}
+/* Only the body scrolls: the steps, title and the Back / Next row stay in view, and no scrollbar runs over the
+   sheet's rounded edge in a short window. */
+.sheet-wizard {
+  overflow: hidden;
+}
+.sheet-wizard > :not(.wiz-body) {
+  flex: none;
+}
+.sheet-wizard .wiz-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-right: -16px;
+  padding-right: 16px;
+  scrollbar-gutter: stable;
 }
 .wiz-steps {
   display: flex;

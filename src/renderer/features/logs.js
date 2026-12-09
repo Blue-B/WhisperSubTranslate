@@ -604,7 +604,7 @@ const LOG_FROM_ENGLISH = [
   },
   {
     re: /^(\S+) run failed, falling back to (\S+)\.\.\.$/,
-    ko: '$1 실행이 실패해 $2로 다시 시도해요',
+    ko: (_m, from, to) => `${from} 실행이 실패해 ${to}${to === 'Vulkan' ? '으로' : '로'} 다시 시도해요`,
     ja: '$1 での実行に失敗したため $2 で再試行します',
     zh: '$1 运行失败，改用 $2 重试',
     pl: 'Uruchomienie na $1 nie powiodło się, ponawiam na $2',

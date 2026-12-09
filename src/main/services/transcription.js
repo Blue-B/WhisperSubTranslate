@@ -3428,6 +3428,8 @@ function extractSingleFileOnce(filePath, model, language, device, srtOutputOverr
         wavReused = !!wavResult.reused;
         // originalWavPath available in wavResult if needed
       } catch (convErr) {
+        // A file ffmpeg cannot decode fails the same way on every device: no CUDA -> Vulkan -> CPU retries.
+        if (convErr && typeof convErr === 'object') convErr.inputError = true;
         return reject(convErr);
       }
 
@@ -4100,7 +4102,8 @@ async function extractSingleFile(filePath, model, language, device, srtOutputOve
       if (candidate === 'cpu' || !isWhisperFallbackEligible(error)) throw error;
       const next = candidates[index + 1];
       if (!next) throw error;
-      const message = `${candidate.toUpperCase()} run failed, falling back to ${next.toUpperCase()}...\n`;
+      const label = (name) => ({ cuda: 'CUDA', vulkan: 'Vulkan', cpu: 'CPU' })[name] || name.toUpperCase();
+      const message = `${label(candidate)} run failed, falling back to ${label(next)}...\n`;
       console.warn(`[Whisper] ${message.trim()} ${error.message}`);
       sendToRenderer('output-update', message);
       await forceMemoryCleanup(candidate, true);

@@ -97,9 +97,9 @@ function _tourPlaceCard(card, hole) {
     x = clampX(hole.left + hole.width / 2 - w / 2);
     y = hole.top - TOUR_GAP - h;
   } else {
-    // A very large area: the card sits inside it, at its bottom right.
+    // A very large area: the card sits inside it, at its top right, clear of the buttons at its centre and bottom.
     x = clampX(hole.left + hole.width - w - 16);
-    y = clampY(hole.top + hole.height - h - 16);
+    y = clampY(hole.top + 16);
   }
   card.style.left = `${Math.round(x)}px`;
   card.style.top = `${Math.round(y)}px`;

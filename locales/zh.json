@@ -662,5 +662,6 @@
   "appDataHelp": "删除应用文件夹后模型仍会保留。如需彻底删除，请把这个文件夹也删掉。",
   "appDataSize": "已用空间 {size}",
   "appDataPortable": "正在使用程序旁边的 portable-data 文件夹",
-  "appDataModelsElsewhere": "语音识别模型位置：{path}"
+  "appDataModelsElsewhere": "语音识别模型位置：{path}",
+  "batchPartialChip": "部分失败"
 }

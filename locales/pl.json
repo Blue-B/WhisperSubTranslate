@@ -662,5 +662,6 @@
   "appDataHelp": "Usunięcie folderu aplikacji nie usuwa modeli. Aby usunąć wszystko, usuń też ten folder.",
   "appDataSize": "Zajęte miejsce: {size}",
   "appDataPortable": "Używany jest folder portable-data obok aplikacji",
-  "appDataModelsElsewhere": "Modele rozpoznawania mowy: {path}"
+  "appDataModelsElsewhere": "Modele rozpoznawania mowy: {path}",
+  "batchPartialChip": "Część nieudana"
 }

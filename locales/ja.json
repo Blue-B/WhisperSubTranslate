@@ -662,5 +662,6 @@
   "appDataHelp": "アプリのフォルダーを消してもモデルは残ります。すべて消すには、このフォルダーも削除してください。",
   "appDataSize": "使用中の容量 {size}",
   "appDataPortable": "実行ファイルの隣の portable-data フォルダーを使用中",
-  "appDataModelsElsewhere": "音声認識モデルの場所: {path}"
+  "appDataModelsElsewhere": "音声認識モデルの場所: {path}",
+  "batchPartialChip": "一部失敗"
 }

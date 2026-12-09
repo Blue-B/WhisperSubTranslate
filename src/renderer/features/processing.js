@@ -92,7 +92,11 @@ function announceBatchEnd() {
 
   const d = I18N[currentUiLang];
   const summary = (title) => {
-    _batchSummary = { title, counts: d.batchSummaryCounts(completedCount, errorCount, skippedCount) };
+    _batchSummary = {
+      title,
+      counts: d.batchSummaryCounts(completedCount, errorCount, skippedCount),
+      failed: errorCount,
+    };
   };
   if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
     showToast(d.allStopped || 'Processing stopped.');

@@ -153,7 +153,13 @@ function initNavigation() {
     setWorkspaceMode('compose');
   });
   document.getElementById('runRetryBtn')?.addEventListener('click', () => {
-    retryQueueItem(selectedRunIndex);
+    if (_batchSummary?.failed) {
+      // From the batch summary: every failed file goes back to the queue.
+      fileQueue.forEach((item, index) => {
+        if (item.status === 'error') retryQueueItem(index);
+      });
+      _batchSummary = null;
+    } else retryQueueItem(selectedRunIndex);
     // Not running: the file is pending again, so go back to the list where Create starts it.
     if (!isProcessing && !translationSessionActive) setWorkspaceMode('compose');
     else renderRunView();
@@ -604,11 +610,14 @@ function renderRunView() {
         : file.status === 'stopped'
           ? ''
           : 'chip-accent';
-  title.className = `chip ${summary ? 'chip-success' : chip}`;
-  if (!active) title.textContent = summary ? d.progressComplete : _runFileSteps(file);
+  // A batch with a failed file says so in the chip too, never a plain "Complete!".
+  title.className = `chip ${summary ? (summary.failed ? 'chip-error' : 'chip-success') : chip}`;
+  if (!active)
+    title.textContent = summary ? (summary.failed ? d.batchPartialChip : d.progressComplete) : _runFileSteps(file);
   document.getElementById('progressContainer').style.display = active || isProcessing ? '' : 'none';
   // Stop belongs to the file that is being worked on; a finished or failed file offers Retry / Remove instead.
-  const failed = !summary && (file.status === 'error' || file.status === 'stopped');
+  // The batch summary offers Retry for its failed files right away; a single file offers it for itself.
+  const failed = summary ? !!summary.failed : file.status === 'error' || file.status === 'stopped';
   // Stop stays reachable while a job runs, also when a finished file is on screen.
   document.getElementById('stopBtn').style.display = active || running ? 'inline-flex' : 'none';
   document.getElementById('runRetryBtn').hidden = !failed;
@@ -616,7 +625,7 @@ function renderRunView() {
   const remove = document.getElementById('runRemoveBtn');
   report.hidden = file.status !== 'error' || summary || !file.lastError;
   document.getElementById('runReportWrap').hidden = report.hidden;
-  remove.hidden = !failed || active;
+  remove.hidden = !failed || active || !!summary;
   document.getElementById('runMore').hidden = remove.hidden;
   if (remove.hidden) closeRunMoreMenu();
   updateReportCoach(!report.hidden && !running);
@@ -729,6 +738,7 @@ function initRunMoreMenu() {
   button.addEventListener('click', (event) => {
     event.stopPropagation();
     if (!menu.hidden) return closeRunMoreMenu();
+    hideReportCoach(); // the open menu would cover the hint
     menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     menu.querySelector('button:not([hidden])')?.focus();
@@ -813,8 +823,16 @@ function renderRecent() {
   const section = document.getElementById('sbRecent');
   const list = document.getElementById('recentList');
   if (!section || !list) return;
+  // A file made again shows once (the newest entry comes first in the history).
+  const seen = new Set();
   const items = (typeof loadHistory === 'function' ? loadHistory() : [])
     .filter((x) => x.status !== 'failed')
+    .filter((x) => {
+      const key = String(x.path || x.name || '').toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, 4);
   section.hidden = items.length === 0 || document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
   list.replaceChildren(
@@ -1243,6 +1261,8 @@ function runStageOf(file) {
 }
 
 function _poseFor(file, stage) {
+  // The summary of a batch with a failed file does not celebrate.
+  if (_batchSummary?.failed && !isProcessing && !translationSessionActive) return 'error';
   if (file.status === 'error') return 'error';
   if (file.status === 'completed') return 'done';
   if (file.dlText) return 'downloading';

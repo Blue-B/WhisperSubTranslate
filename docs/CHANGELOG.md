@@ -2,13 +2,14 @@
 
 All notable changes to Ariora (called WhisperSubTranslate until 2.6.0) are documented here. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.6.0] - 2026-12-04
+## [2.6.0] - Unreleased
 
 Update with a new interface, local translation with Hy-MT3, local translation context, held or repeated vocal sounds, subtitle timing, speaker-change marks, and download integrity.
 
 ### Added
 
-- **New name, Ariora:** the app is now called Ariora, with a new mark (an A whose crossbar is a subtitle line); the ghost stays as the mascot. The exe is now `Ariora.exe`, and on first start the data folder (settings, models, history, logs) moves by itself from `%APPDATA%\WhisperSubTranslate` to `%APPDATA%\Ariora`; if the move is blocked (for example, an older version still open), the old folder keeps working and the move is retried on the next start. Unzip 2.6.0 into a new folder as usual; shortcuts to the old `WhisperSubTranslate.exe` need to be recreated.
+- **New name, Ariora:** the app is now called Ariora; the ghost with the red scarf stays as its mark. The exe is now `Ariora.exe`, and on first start the data folder (settings, models, history, logs) moves by itself from `%APPDATA%\WhisperSubTranslate` to `%APPDATA%\Ariora`; if the move is blocked (for example, an older version still open), the old folder keeps working and the move is retried on the next start. Unzip 2.6.0 into a new folder as usual; shortcuts to the old `WhisperSubTranslate.exe` need to be recreated.
+- **Cohere Transcribe 2 (optional speech model, Windows):** a second speech engine you can pick in the first-run chooser and on the Models page (about 1.5 GB, Apache-2.0, run by the CrispASR engine, MIT). On the public FLEURS test it made fewer errors than Large v3 Turbo in Korean, Japanese, Chinese and English, and it hears quiet speech better. It supports 14 languages; Large v3 Turbo stays the default.
 - **New interface:** the window is redesigned around one page for new subtitles: a sidebar (New subtitles, History, Models, Settings), the files in the middle and an inspector on the right with the spoken language, the languages to translate into, the engine rows (speech recognition, translation, device) and the Create subtitles button. While a job runs, the middle shows the subtitles as they are written, one line at a time, with the Activity log below them; a finished batch shows its counts in the header. Settings is a page with categories and a search field instead of a dialog. The app uses its own fonts (Geist, Geist Mono and a Pretendard Hangul subset, OFL) and one coral accent colour.
 - **Light and dark:** Settings → General → Appearance offers Light (the default), Dark and Match Windows. The choice is applied before the window is drawn, so it does not flash.
 - **First-run setup:** a fresh install opens a four-step setup: interface language (the PC's language is preselected), a check of the graphics card, memory and free space with a speech model and a local translation model picked for this PC and the reason for each pick (every model can be changed, or the translation model replaced by an online translator), one download step for the NVIDIA acceleration files and both models with progress and time left, and a final step. A setup closed during the downloads returns to them at the next start. Users of earlier versions do not see it.
