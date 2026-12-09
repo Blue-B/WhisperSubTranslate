@@ -2918,12 +2918,18 @@ textarea:focus-visible {
     border-color 0.2s var(--ease),
     box-shadow 0.2s var(--ease);
 }
+/* Hover (the whole stage opens the file picker) looks like a file being dragged over it: accent edge, a warm tint,
+   the cards fan out and the ghost listens. */
 .dropzone.is-empty:hover {
-  border-color: var(--stage-border);
+  border-color: var(--accent);
   background:
     radial-gradient(60% 55% at 18% 12%, var(--haze-a), transparent 70%),
     radial-gradient(55% 60% at 86% 20%, var(--haze-b), transparent 70%),
-    radial-gradient(70% 50% at 50% 100%, var(--haze-c), transparent 70%), var(--bg-card);
+    radial-gradient(70% 50% at 50% 100%, var(--haze-c), transparent 70%),
+    color-mix(in srgb, var(--accent) 5%, var(--bg-card));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
+    var(--shadow-card);
 }
 .dropzone.is-empty .drop-empty {
   position: relative;
@@ -4957,25 +4963,31 @@ button.wiz-row:hover {
   border-radius: 4px;
   background: var(--accent);
 }
-#composeView.drag-active .dropzone.is-empty .sub-1 {
-  transform: rotate(-8deg) translate(-14px, -12px);
+#composeView.drag-active .dropzone.is-empty .sub-1,
+.dropzone.is-empty:hover .sub-1 {
+  transform: rotate(-7deg) translate(-14px, 8px);
   border-color: var(--accent);
 }
-#composeView.drag-active .dropzone.is-empty .sub-2 {
+#composeView.drag-active .dropzone.is-empty .sub-2,
+.dropzone.is-empty:hover .sub-2 {
   transform: rotate(-1deg) translate(8px, 4px);
 }
-#composeView.drag-active .dropzone.is-empty .sub-3 {
+#composeView.drag-active .dropzone.is-empty .sub-3,
+.dropzone.is-empty:hover .sub-3 {
   transform: rotate(6deg) translate(22px, 14px);
 }
-#composeView.drag-active .dropzone.is-empty .wispy-stage {
+#composeView.drag-active .dropzone.is-empty .wispy-stage,
+.dropzone.is-empty:hover .wispy-stage {
   animation: none;
   transform: translateY(-8px);
   transition: transform 0.3s var(--ease);
 }
-#composeView.drag-active .dropzone.is-empty .wispy-stage img {
+#composeView.drag-active .dropzone.is-empty .wispy-stage img,
+.dropzone.is-empty:hover .wispy-stage img {
   opacity: 0;
 }
-#composeView.drag-active .dropzone.is-empty .wispy-stage img[data-pose='listening'] {
+#composeView.drag-active .dropzone.is-empty .wispy-stage img[data-pose='listening'],
+.dropzone.is-empty:hover .wispy-stage img[data-pose='listening'] {
   opacity: 1;
 }
 @media (max-height: 780px) {
