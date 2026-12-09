@@ -6,7 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const MODEL_FOLDERS = ['_models', '_faster-whisper', 'hy-mt-models'];
+// models/ since 2.6.0; the older top-level folders are moved there when the app starts.
+const MODEL_FOLDERS = ['models', '_models', '_faster-whisper', 'hy-mt-models'];
 
 // Real folders with hard-linked files: deleting or replacing a file in the copy leaves the source intact.
 function hardLinkTree(source, target) {

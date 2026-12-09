@@ -716,6 +716,57 @@ function updateModelSelect() {
 
   // 모델 목록을 다시 만들면 선택이 바뀥 수 있으므로 싱크 모델 UI 재적용
   updateSyncModelUI();
+  refreshSettingsModelRows();
+}
+
+// Output folder: "Back to the source folder" only when another folder is set (the empty field already says "same
+// folder as the source"); the policy gets one line on what it does.
+function syncOutputControls() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const dir = document.getElementById('outputDirectory');
+  const reset = document.getElementById('resetOutputDirectory');
+  if (dir && reset) reset.hidden = !dir.value;
+  const policy = document.getElementById('outputPolicy')?.value;
+  const help = document.getElementById('outputPolicyHelp');
+  if (help) help.textContent = (d.outputPolicyHelp && d.outputPolicyHelp[policy]) || '';
+}
+
+// Settings > Speech and Translation: the model in use and whether it is on this PC. Choosing happens on the Models
+// page, the same cards as the first-run setup; the selects behind these rows keep the stored choice.
+let _settingsModelRowsWired = false;
+async function refreshSettingsModelRows() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const speechSelect = document.getElementById('modelSelect');
+  const localSelect = document.getElementById('localModelSelect');
+  if (!_settingsModelRowsWired && speechSelect && localSelect) {
+    _settingsModelRowsWired = true;
+    speechSelect.addEventListener('change', () => refreshSettingsModelRows());
+    localSelect.addEventListener('change', () => refreshSettingsModelRows());
+  }
+  const catalog = typeof MODEL_CATALOG !== 'undefined' ? MODEL_CATALOG : [];
+  const state = (installed) => (installed ? d.modelStateInstalled : d.modelStateNotYet);
+  const speechValue = speechSelect?.value || '';
+  const speech = catalog.find(
+    (m) => m.category === 'asr' && (m.whisperKey === speechValue || m.id === `whisper-${speechValue}`)
+  );
+  const speechEl = document.getElementById('settingsSpeechModel');
+  if (speechEl) speechEl.textContent = speech ? _modelDisplayName(d, speech) : speechValue || '-';
+  const speechState = document.getElementById('settingsSpeechModelState');
+  if (speechState) speechState.textContent = speechValue ? state(!!availableModels?.[speechValue]) : '';
+  const local = catalog.find((m) => m.hyId && m.hyId === localSelect?.value);
+  const localEl = document.getElementById('settingsLocalModel');
+  if (localEl) localEl.textContent = local ? _modelDisplayName(d, local) : '-';
+  const localState = document.getElementById('settingsLocalModelState');
+  if (localState && local) {
+    let installed = false;
+    try {
+      const r = await window.electronAPI.localModelStatus(local.hyId);
+      installed = !!(r?.installed || r?.exists);
+    } catch (_e) {
+      /* shown as not downloaded */
+    }
+    localState.textContent = state(installed);
+  }
 }
 
 // 모델별 시스템 요구사항 표시
@@ -1199,14 +1250,17 @@ function initSettingsView() {
     if (!result.canceled && result.filePaths?.[0]) {
       localStorage.setItem('outputDirectory', result.filePaths[0]);
       document.getElementById('outputDirectory').value = result.filePaths[0];
+      syncOutputControls();
     }
   });
   document.getElementById('resetOutputDirectory').addEventListener('click', () => {
     localStorage.removeItem('outputDirectory');
     document.getElementById('outputDirectory').value = '';
+    syncOutputControls();
   });
   document.getElementById('outputPolicy').addEventListener('change', (event) => {
     localStorage.setItem('outputPolicy', event.target.value);
+    syncOutputControls();
   });
   document.getElementById('copyDiagnostics').addEventListener('click', async () => {
     const d = I18N[currentUiLang];
@@ -1440,6 +1494,7 @@ function showSettingsView(category, loadApiKeys = () => window.electronAPI.loadA
     const outputOptions = getOutputOptions();
     document.getElementById('outputDirectory').value = outputOptions.directory;
     document.getElementById('outputPolicy').value = outputOptions.policy;
+    syncOutputControls();
     syncSaveOriginalControls();
     const autoRetryCheckbox = document.getElementById('autoRetryCheckbox');
     if (autoRetryCheckbox) autoRetryCheckbox.checked = localStorage.getItem('autoRetryFailed') === 'true';
@@ -1643,8 +1698,9 @@ function renderEngineCard() {
   if (!section || !select) return;
   const d = I18N[currentUiLang] || I18N.ko;
   const method = select.value;
-  section.hidden = method === 'none';
-  if (method === 'none') return;
+  // Local translation: the model row above already says which model runs on this PC.
+  section.hidden = method === 'none' || method === 'local';
+  if (section.hidden) return;
   const card = document.getElementById('engineCard');
   const art = document.getElementById('engineCardArt');
   const online = method !== 'local';

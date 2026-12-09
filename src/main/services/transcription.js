@@ -23,6 +23,7 @@ const { downloadVerifiedFile, sha256File } = require('./verified-downloader');
 const { isCompleteWavFile, writeFileAtomic } = require('./file-safety');
 const { wordsToCues, cuesToSrt } = require('./word-cues');
 const errLogger = require('./error-logger');
+const { modelDir, migrateModelFolders } = require('./data-folder');
 const speakerDiarization = require('./speaker-diarization');
 const cudaPack = require('./cuda-pack');
 
@@ -2073,13 +2074,24 @@ function convertToWav(inputPath) {
 // ===== GGML Model Path Helper (GGML 모델 경로 헬퍼) =====
 // 쓰기 권한 있는 userData/_models로 고정 (Program Files 권한 문제 회피).
 // 사용자 계정이 한글/일본어/중국어 등 비ASCII면 getAsciiUserDataDir()의 ASCII 경로를 쓴다. (issue #22)
+// A separate ASCII folder (Public\Ariora-<SID>) keeps its own 2.5.x folders (_models, ...); they move once per start
+// like the data folder's.
+const migratedModelBases = new Set();
+function moveOldModelFoldersAt(base) {
+  if (migratedModelBases.has(base)) return;
+  migratedModelBases.add(base);
+  migrateModelFolders(base, app.getPath('userData'));
+}
+
 function getGgmlModelsDir() {
-  const primary = path.join(app.getPath('userData'), '_models');
+  const primary = modelDir(app.getPath('userData'), 'whisper');
   if (process.platform !== 'win32' || isAsciiPath(primary)) {
     return primary;
   }
   const asciiUserData = getAsciiUserDataDir();
-  return asciiUserData ? path.join(asciiUserData, '_models') : primary;
+  if (!asciiUserData) return primary;
+  moveOldModelFoldersAt(asciiUserData);
+  return modelDir(asciiUserData, 'whisper');
 }
 
 // 2.2.2~2.5.x는 비ASCII 계정의 모델을 여기 두었다. 다른 사용자도 쓸 수 있던 폴더다.
@@ -2289,7 +2301,7 @@ function isSyncEngineModel(model) {
 }
 
 function getFasterWhisperRootDir() {
-  return path.join(app.getPath('userData'), '_faster-whisper');
+  return modelDir(app.getPath('userData'), 'sync');
 }
 
 function getFasterWhisperEngineDir() {
@@ -2409,11 +2421,12 @@ async function extract7z(archivePath, destDir) {
 // prepareAsciiUserDataDir()를 먼저 기다려야 한다.
 function getSpeakerDiarizationDirs() {
   const userData = app.getPath('userData');
-  const engineDir = path.join(userData, '_speaker-diarization');
+  const engineDir = modelDir(userData, 'speakers');
   if (process.platform !== 'win32' || isAsciiPath(userData)) return { engineDir, modelDir: engineDir };
   const asciiUserData = getAsciiUserDataDir();
   if (!asciiUserData || asciiUserData.toLowerCase() === LEGACY_PUBLIC_DIR.toLowerCase()) return null;
-  return { engineDir, modelDir: path.join(asciiUserData, '_speaker-diarization') };
+  moveOldModelFoldersAt(asciiUserData);
+  return { engineDir, modelDir: modelDir(asciiUserData, 'speakers') };
 }
 
 const SPEAKER_NO_PRIVATE_DIR = 'no private ASCII folder for the detection models on this Windows account.';
@@ -3084,7 +3097,7 @@ function isCohereModel(model) {
 }
 
 function getCrispRootDir() {
-  return path.join(app.getPath('userData'), '_crispasr');
+  return modelDir(app.getPath('userData'), 'cohere');
 }
 
 function getCrispExePath() {
@@ -4347,7 +4360,7 @@ function getModelsStorage() {
   const dir = getGgmlModelsDir();
   const userData = app.getPath('userData');
   // The NVIDIA pack (_cuda) counts too: the page shows all the room the app takes on the drive.
-  const mtDir = path.join(userData, 'hy-mt-models');
+  const mtDir = modelDir(userData, 'translation');
   const folders = [dir, mtDir, getFasterWhisperModelsDir(), getCrispRootDir(), path.join(userData, '_cuda')];
   const usedBytes = [...new Set(folders)].reduce((sum, folder) => sum + dirBytes(folder), 0);
   return { dir, mtDir, usedBytes, ...modelsDrive() };

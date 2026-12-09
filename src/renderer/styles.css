@@ -3673,8 +3673,31 @@ select.form-input {
   gap: 24px;
   padding: 18px 24px;
   border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--text) 5%, var(--bg-page));
+  background: var(--bg-card);
+  border: 1px solid var(--card-border);
   overflow: hidden;
+}
+.model-feature-eyebrow {
+  margin-bottom: 2px;
+  color: var(--text-2);
+  font-size: calc(13.5px * var(--text-scale));
+  font-weight: 600;
+}
+.model-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--accent-text);
+}
+.model-state.is-installed {
+  color: var(--text);
+}
+.model-state .icon {
+  width: 16px;
+  height: 16px;
 }
 .wispy.wispy-feature {
   --h: 64px;

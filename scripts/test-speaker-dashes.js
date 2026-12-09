@@ -468,19 +468,21 @@ function runInstallDirs() {
       isAsciiPath: (p) => /^[\x00-\x7F]*$/.test(p),
       getAsciiUserDataDir: () => asciiDir,
       LEGACY_PUBLIC_DIR: 'C:\\Users\\Public\\WhisperSubTranslate',
+      modelDir: (base) => path.win32.join(base, 'models', 'speech', 'speakers'),
+      moveOldModelFoldersAt: () => {},
     });
     vm.runInContext(source.slice(start, end), context);
     return JSON.parse(vm.runInContext('JSON.stringify(getSpeakerDiarizationDirs())', context));
   };
   const ascii = 'C:\\Users\\kim\\AppData\\Roaming\\WhisperSubTranslate';
   assert.deepStrictEqual(dirsFor(ascii, null), {
-    engineDir: `${ascii}\\_speaker-diarization`,
-    modelDir: `${ascii}\\_speaker-diarization`,
+    engineDir: `${ascii}\\models\\speech\\speakers`,
+    modelDir: `${ascii}\\models\\speech\\speakers`,
   });
   const korean = 'C:\\Users\\홍길동\\AppData\\Roaming\\WhisperSubTranslate';
   assert.deepStrictEqual(dirsFor(korean, 'C:\\Users\\HONGGI~1\\AppData\\Roaming\\WHISPE~1'), {
-    engineDir: `${korean}\\_speaker-diarization`,
-    modelDir: 'C:\\Users\\HONGGI~1\\AppData\\Roaming\\WHISPE~1\\_speaker-diarization',
+    engineDir: `${korean}\\models\\speech\\speakers`,
+    modelDir: 'C:\\Users\\HONGGI~1\\AppData\\Roaming\\WHISPE~1\\models\\speech\\speakers',
   });
   assert.strictEqual(dirsFor(korean, 'C:\\Users\\Public\\WhisperSubTranslate'), null, 'shared legacy folder');
   assert.strictEqual(dirsFor(korean, 'c:\\users\\public\\whispersubtranslate'), null, 'case-insensitive');

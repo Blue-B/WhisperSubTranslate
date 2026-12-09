@@ -588,9 +588,10 @@ async function acquireTranslateLock(signal = null) {
 
 function getModelsDir() {
   // The utility process has no app object; main passes its userData folder (local-llama-client.js).
-  if (process.type === 'utility') return path.join(process.env.WST_USER_DATA, 'hy-mt-models');
+  const { modelDir } = require('./data-folder');
+  if (process.type === 'utility') return modelDir(process.env.WST_USER_DATA, 'translation');
   const { app } = require('electron');
-  return path.join(app.getPath('userData'), 'hy-mt-models');
+  return modelDir(app.getPath('userData'), 'translation');
 }
 
 function getModelPath(modelId = DEFAULT_MODEL_ID) {

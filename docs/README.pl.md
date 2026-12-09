@@ -133,7 +133,7 @@ MyMemory ma dzienne limity; przy dłuższych zadaniach rozważ inny silnik.
 
 ## Modele rozpoznawania mowy
 
-Modele pobierają się na żądanie do `_models/`. Karty NVIDIA używają CUDA, inne karty ze wsparciem Vulkan (AMD, Intel) używają Vulkan, a CPU jest opcją zapasową. Wybierz rozmiar pasujący do GPU.
+Modele pobierają się na żądanie do `models/speech/`. Karty NVIDIA używają CUDA, inne karty ze wsparciem Vulkan (AMD, Intel) używają Vulkan, a CPU jest opcją zapasową. Wybierz rozmiar pasujący do GPU.
 
 | Model                     | Rozmiar | VRAM   | Szybkość   | Uwagi                                            |
 | ------------------------- | ------- | ------ | ---------- | ------------------------------------------------ |
@@ -166,14 +166,14 @@ Ustawienia, pliki modeli, logi i historia są zapisywane lokalnie. Tłumaczenie 
 
 **Zgłoszenia błędów (2.6.0).** Po nieudanym zadaniu możesz nacisnąć **Zgłoś problem**. Aplikacja najpierw pokazuje dokładny tekst: wersję aplikacji, system, procesor, GPU/VRAM i RAM, silnik, model i urządzenie, kod i powód błędu oraz ostatnie 200 linii dziennika, w których nazwy plików, ścieżki folderów i tekst napisów zastąpiono `<file>`, `<path>` i `<text>`. Nic nie jest wysyłane, dopóki nie naciśniesz **Wyślij deweloperowi** (jedno zgłoszenie naraz, najwyżej 10 dziennie); możesz też skopiować tekst lub otworzyć wypełnione zgłoszenie na GitHubie. Każde zgłoszenie jest wysyłane z losowym identyfikatorem instalacji, tym samym co w codziennych statystykach użycia, więc można je powiązać z danymi użycia tej instalacji. Serwer przechowuje zgłoszenie przez 30 dni, a do ograniczania liczby wysyłek tylko solony skrót adresu sieciowego (nigdy sam adres), przez dwa dni. Kopiowanie informacji diagnostycznych w Ustawienia > Informacje używa tego samego zasłaniania.
 
-| Dane                    | Lokalizacja                                                                                                                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ustawienia i klucze API | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                                |
-| Historia zadań          | `%APPDATA%\Ariora\history.json` (do 200 wpisów)                                                                                                                                                                |
-| Logi błędów             | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                             |
-| Modele                  | `%APPDATA%\Ariora\_models` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Ariora-<SID>\_models` dostępnego tylko dla tego konta) |
+| Dane                    | Lokalizacja                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ustawienia i klucze API | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                                            |
+| Historia zadań          | `%APPDATA%\Ariora\history.json` (do 200 wpisów)                                                                                                                                                                            |
+| Logi błędów             | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                                         |
+| Modele                  | `%APPDATA%\Ariora\models\speech` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Ariora-<SID>\models\speech` dostępnego tylko dla tego konta) |
 
-Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Ariora\hy-mt-models`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
+Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Ariora\models\translation`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
 
 Kopiowanie diagnostyki w Ustawieniach pomija klucze API, ścieżki i treść napisów. Przycisk otwierania lokalizacji logu błędów wskazuje rzeczywisty folder, również w trybie przenośnym. Jeśli log jeszcze nie istnieje, otwiera tylko folder, bez tworzenia pustego pliku. Przed udostępnieniem surowego logu sprawdź, czy nie zawiera prywatnych ścieżek lub treści.
 

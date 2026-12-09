@@ -146,7 +146,7 @@ MyMemory has daily limits; for longer jobs, consider another engine.
 
 ## Speech recognition models
 
-Models download on demand into `_models/`. NVIDIA GPUs use CUDA, other Vulkan-capable GPUs (AMD, Intel) use Vulkan, and CPU is the fallback. Pick a size that fits your GPU.
+Models download on demand into `models/speech/`. NVIDIA GPUs use CUDA, other Vulkan-capable GPUs (AMD, Intel) use Vulkan, and CPU is the fallback. Pick a size that fits your GPU.
 
 | Model                    | Size    | VRAM   | Speed   | Notes                                        |
 | ------------------------ | ------- | ------ | ------- | -------------------------------------------- |
@@ -179,14 +179,14 @@ Settings, model files, logs and history are stored locally. Online translation s
 
 **Error reports (2.6.0).** After a failed job you can press **Report a problem**. The app shows the exact text first: app version, OS, CPU, GPU/VRAM and RAM, the engine, model and device, the error code and reason, and the last 200 log lines with file names, folder paths and subtitle text replaced by `<file>`, `<path>` and `<text>`. Nothing is sent unless you press **Send to the developer** (one report at a time, at most 10 per day); you can also copy the text or open a prefilled GitHub issue. Each report is sent with the random install ID, the same ID as the daily usage check, so a report can be matched to that install's usage rows. The server keeps a report for 30 days; for rate limiting it keeps only a salted hash of the network address (never the address itself), for two days. Settings > About > Copy diagnostics uses the same redaction.
 
-| Data                | Location                                                                                                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings & API keys | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                         |
-| Job history         | `%APPDATA%\Ariora\history.json` (up to 200 entries)                                                                                                                                     |
-| Error logs          | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                      |
-| Models              | `%APPDATA%\Ariora\_models` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Ariora-<SID>\_models` limited to that account) |
+| Data                | Location                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings & API keys | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                     |
+| Job history         | `%APPDATA%\Ariora\history.json` (up to 200 entries)                                                                                                                                                 |
+| Error logs          | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                  |
+| Models              | `%APPDATA%\Ariora\models\speech` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Ariora-<SID>\models\speech` limited to that account) |
 
-Local translation models are stored in `%APPDATA%\Ariora\hy-mt-models`. The paths above are Windows defaults; portable mode redirects the user data folder.
+Local translation models are stored in `%APPDATA%\Ariora\models\translation`. The paths above are Windows defaults; portable mode redirects the user data folder.
 
 In Settings, **Copy diagnostics** omits API keys, paths and subtitle text. **Show error log in folder** reveals the actual log location, including portable mode. If no error log exists, it opens the folder without creating an empty log. Review raw logs for private paths or content before sharing them.
 

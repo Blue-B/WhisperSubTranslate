@@ -1338,16 +1338,16 @@ async function run() {
       noteHidden: document.getElementById('localProcessingNote').hidden,
       statusInGroup: !!document.getElementById('localModelGroup').contains(document.getElementById('localModelStatus')),
       engineRowEmpty: document.getElementById('translationStatus').textContent.trim() === '',
-      cardKind: document.getElementById('engineCard').dataset.kind,
-      cardLine: document.getElementById('engineCardLine').textContent,
-      expectedLocal: I18N[currentUiLang].engineCardLocal,
+      // Local translation: the "Model in use" row says which model runs here, so no engine card under it.
+      cardHidden: document.getElementById('engineCardSection').hidden,
+      modelRow: document.getElementById('settingsLocalModel').textContent.trim(),
     }));
     if (
       !local.noteHidden ||
       !local.statusInGroup ||
       !local.engineRowEmpty ||
-      local.cardKind !== 'local' ||
-      local.cardLine !== local.expectedLocal
+      !local.cardHidden ||
+      !local.modelRow.startsWith('Hy-MT3')
     )
       fail(`Local translation settings wrong: ${JSON.stringify(local)}`);
     await w.selectOption('#localProcessingSelect', 'auto');
@@ -1818,7 +1818,7 @@ async function run() {
     // Settings selects, each on its own page
     const stops = [
       ['general', '#uiLanguageSelect', 'en'],
-      ['transcription', '#modelSelect', 'tiny'],
+      ['transcription', '#sourceLangSelect', 'en'],
       ['transcription', '#deviceSelect', 'cpu'],
       ['translation', '#translationSelect', 'mymemory'],
       ['output', '#outputPolicy', 'skip'],
@@ -1857,10 +1857,10 @@ async function run() {
     if ((await w.inputValue('#localDeviceSelect')) !== 'auto')
       fail('Translation device row did not follow the shared device');
     if (await w.locator('.set-cat[data-cat="gpu"]').count()) fail('The GPU and downloads category must be gone');
-    await w.selectOption('#localModelSelect', 'mt3-7b-q4');
+    await w.selectOption('#localModelSelect', 'mt3-7b-q4', { force: true });
     await w.selectOption('#localProcessingSelect', 'auto');
     await w.selectOption('#localProcessingSelect', 'sequential');
-    await w.selectOption('#localModelSelect', 'mt3-1.8b');
+    await w.selectOption('#localModelSelect', 'mt3-1.8b', { force: true });
     await w.selectOption('#translationSelect', 'mymemory');
     await w.selectOption('#modelSelect', 'large-v3-turbo', { force: true });
     await w.selectOption('#deviceSelect', 'auto', { force: true });

@@ -5,7 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { resolveDataFolder } = require('../src/main/services/data-folder');
+const { resolveDataFolder, migrateModelFolders } = require('../src/main/services/data-folder');
 
 function run() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-data-'));
@@ -49,7 +49,32 @@ function run() {
     } finally {
       console.warn = warn;
     }
-    console.log('[DataFolder] fresh, move with hash paths, both present, failed move (ok)');
+    // 2.5.x model folders move under models/; a half-moved state merges without overwriting; hash paths follow.
+    const base = path.join(root, 'Ariora');
+    fs.mkdirSync(path.join(base, '_models'), { recursive: true });
+    fs.writeFileSync(path.join(base, '_models', 'ggml-tiny.bin'), 'tiny');
+    fs.mkdirSync(path.join(base, 'hy-mt-models'));
+    fs.writeFileSync(path.join(base, 'hy-mt-models', 'a.gguf'), 'new-place-wins');
+    fs.mkdirSync(path.join(base, 'models', 'translation'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'models', 'translation', 'a.gguf'), 'kept');
+    fs.writeFileSync(path.join(base, 'hy-mt-models', 'b.gguf'), 'b');
+    fs.writeFileSync(
+      path.join(base, 'verified-model-files.json'),
+      JSON.stringify({ [path.join(base, '_models', 'ggml-tiny.bin')]: 'k' })
+    );
+    migrateModelFolders(base);
+    assert.strictEqual(
+      fs.readFileSync(path.join(base, 'models', 'speech', 'whisper', 'ggml-tiny.bin'), 'utf8'),
+      'tiny'
+    );
+    assert.ok(!fs.existsSync(path.join(base, '_models')));
+    assert.strictEqual(fs.readFileSync(path.join(base, 'models', 'translation', 'a.gguf'), 'utf8'), 'kept');
+    assert.strictEqual(fs.readFileSync(path.join(base, 'models', 'translation', 'b.gguf'), 'utf8'), 'b');
+    assert.ok(fs.existsSync(path.join(base, 'hy-mt-models', 'a.gguf')), 'a file the new place has is left, not lost');
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(base, 'verified-model-files.json'), 'utf8')), {
+      [path.join(base, 'models', 'speech', 'whisper', 'ggml-tiny.bin')]: 'k',
+    });
+    console.log('[DataFolder] fresh, move with hash paths, both present, failed move, model folders (ok)');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

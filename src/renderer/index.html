@@ -1118,27 +1118,24 @@
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="setSpeechModel">음성 인식 모델</h3>
                   <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label class="row-label" for="modelSelect" id="labelModel">모델 선택</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="modelSelect" class="select"></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
-                      </div>
-                      <div id="modelRequirements" class="row-help"></div>
-                    </div>
-                    <button type="button" class="row row-link" data-open-view="models">
+                    <!-- Models are chosen on the Models page (cards); this row shows the choice and opens it. -->
+                    <button type="button" class="row row-link" data-open-view="models" data-models-page-tab="asr">
                       <div class="row-text">
-                        <span class="row-label" data-i18n="setInstalledModels">설치된 모델</span>
+                        <span class="row-label" id="labelModel">모델 선택</span>
+                        <p class="row-help" id="settingsSpeechModelState"></p>
                       </div>
-                      <span class="row-value mono" id="modelInstalledCount">-</span>
+                      <span class="row-value" id="settingsSpeechModel">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
                     </button>
+                    <div hidden>
+                      <select id="modelSelect" class="select" aria-labelledby="labelModel"></select>
+                      <div id="modelRequirements"></div>
+                      <span id="modelInstalledCount"></span>
+                    </div>
                   </div>
-                  <p id="modelStatus" class="section-note" data-i18n="modelStatusInitial">모델 상태 확인 중...</p>
+                  <p id="modelStatus" class="section-note" data-i18n="modelStatusInitial" hidden>
+                    모델 상태 확인 중...
+                  </p>
                 </section>
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="inspLanguage">영상 속 언어</h3>
@@ -1295,13 +1292,18 @@
                 <section class="set-section" id="localModelGroup" style="display: none">
                   <h3 class="set-heading" data-i18n="setLocalModel">오프라인 번역 모델</h3>
                   <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label for="localModelSelect" class="row-label" id="labelLocalModel">로컬 모델</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="localModelSelect" class="select">
+                    <button type="button" class="row row-link" data-open-view="models" data-models-page-tab="mt">
+                      <div class="row-text">
+                        <span class="row-label" id="labelLocalModel">로컬 모델</span>
+                        <p class="row-help" id="settingsLocalModelState"></p>
+                      </div>
+                      <span class="row-value" id="settingsLocalModel">-</span>
+                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                    </button>
+                    <div hidden>
+                      <div>
+                        <div>
+                          <select id="localModelSelect" class="select" aria-labelledby="labelLocalModel">
                             <option value="mt3-1.8b" data-i18n="localModelMt3_18bLabel">
                               Hy-MT3 1.8B Q4, 빠름 (권장)
                             </option>
@@ -1684,9 +1686,10 @@
                             id="resetOutputDirectory"
                             type="button"
                             class="btn btn-ghost btn-sm"
-                            data-i18n="outputSameFolder"
+                            data-i18n="outputResetToSource"
+                            hidden
                           >
-                            원본 파일 옆
+                            원본 폴더로
                           </button>
                         </div>
                       </div>
@@ -1711,6 +1714,7 @@
                         <label class="row-label" for="outputPolicy" data-i18n="outputPolicyLabel"
                           >같은 이름의 파일이 있을 때</label
                         >
+                        <p class="row-help" id="outputPolicyHelp"></p>
                       </div>
                       <div class="select-wrap select-wide">
                         <select id="outputPolicy" class="select">

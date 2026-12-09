@@ -31,6 +31,8 @@ try {
     // Moves the WhisperSubTranslate data folder of 2.5.x to Ariora once (services/data-folder.js).
     app.setPath('userData', require('./services/data-folder').resolveDataFolder(app.getPath('appData')));
   }
+  // Model folders of 2.5.x (_models, hy-mt-models, ...) move under models/speech and models/translation.
+  require('./services/data-folder').migrateModelFolders(app.getPath('userData'));
 } catch (error) {
   console.warn('[Portable] Failed to redirect userData:', error.message);
 }

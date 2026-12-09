@@ -47,4 +47,63 @@ function resolveDataFolder(appData, fsApi = fs) {
   return current;
 }
 
-module.exports = { resolveDataFolder, DATA_FOLDER, LEGACY_DATA_FOLDER };
+// Model files live under <data>/models, speech and translation apart, each engine in its own folder. Before 2.6.0
+// they were top-level folders named after the engine (_models, _faster-whisper, hy-mt-models, ...).
+const MODEL_DIRS = Object.freeze({
+  whisper: ['models', 'speech', 'whisper'],
+  sync: ['models', 'speech', 'sync'],
+  cohere: ['models', 'speech', 'cohere'],
+  speakers: ['models', 'speech', 'speakers'],
+  translation: ['models', 'translation'],
+});
+const LEGACY_MODEL_DIRS = Object.freeze({
+  whisper: '_models',
+  sync: '_faster-whisper',
+  cohere: '_crispasr',
+  speakers: '_speaker-diarization',
+  translation: 'hy-mt-models',
+});
+
+function modelDir(base, kind) {
+  return path.join(base, ...MODEL_DIRS[kind]);
+}
+
+// Moves an old folder into its new place. When both exist, entries the new folder lacks are moved one by one and
+// the old folder is removed once empty. A failure leaves the files where they are (logged, retried next start).
+function moveFolder(from, to, fsApi) {
+  if (!fsApi.existsSync(from)) return false;
+  try {
+    fsApi.mkdirSync(path.dirname(to), { recursive: true });
+    if (!fsApi.existsSync(to)) {
+      fsApi.renameSync(from, to);
+      return true;
+    }
+    for (const name of fsApi.readdirSync(from)) {
+      if (!fsApi.existsSync(path.join(to, name))) fsApi.renameSync(path.join(from, name), path.join(to, name));
+    }
+    if (!fsApi.readdirSync(from).length) fsApi.rmdirSync(from);
+    return true;
+  } catch (error) {
+    console.warn(`[Data] Could not move ${from} to ${to}: ${error.message}`);
+    return false;
+  }
+}
+
+// Once per start, for the data folder and for a separate ASCII model folder (non-ASCII Windows accounts).
+// verifiedDir: where verified-model-files.json is (the data folder).
+function migrateModelFolders(base, verifiedDir = base, fsApi = fs) {
+  for (const [kind, legacy] of Object.entries(LEGACY_MODEL_DIRS)) {
+    const from = path.join(base, legacy);
+    const to = modelDir(base, kind);
+    if (moveFolder(from, to, fsApi)) rebaseVerifiedFiles(verifiedDir, from, to, fsApi);
+  }
+}
+
+module.exports = {
+  resolveDataFolder,
+  migrateModelFolders,
+  modelDir,
+  DATA_FOLDER,
+  LEGACY_DATA_FOLDER,
+  LEGACY_MODEL_DIRS,
+};

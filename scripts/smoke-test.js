@@ -3249,10 +3249,10 @@ function runHyMt2FilesKept() {
   const electronPath = require.resolve('electron');
   const originalElectron = require.cache[electronPath].exports;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-hy-mt2-'));
-  const dir = path.join(root, 'hy-mt-models');
+  const dir = path.join(root, 'models', 'translation');
   try {
     require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
-    fs.mkdirSync(dir);
+    fs.mkdirSync(dir, { recursive: true });
     for (const name of ['Hy-MT2-1.8B-Q4_K_M.gguf', 'HY-MT2-7B-Q6_K.gguf', 'HY-MT1.5-1.8B-Q4_K_M.gguf'])
       fs.writeFileSync(path.join(dir, name), 'x');
     localTranslator.listModels();
@@ -3532,7 +3532,11 @@ async function runNonAsciiWindowsModelsDir() {
 
     ready();
     const short = await modelsDirWith((file) => (file.startsWith('cmd') ? `${shortDir}\r\n` : fail()));
-    assert.strictEqual(short.dir, path.join(shortDir, '_models'), '8.3 short path of userData must be preferred');
+    assert.strictEqual(
+      short.dir,
+      path.join(shortDir, 'models', 'speech', 'whisper'),
+      '8.3 short path of userData must be preferred'
+    );
     assert.strictEqual(short.again, short.dir);
     assert.strictEqual(short.calls.length, 1, 'the resolved directory must be cached for the session');
     assert.strictEqual(short.calls[0].options.env.WST_DIR, userData, 'the path must reach cmd only through the env');
@@ -3548,7 +3552,7 @@ async function runNonAsciiWindowsModelsDir() {
     );
     assert.strictEqual(
       restricted.dir,
-      path.join(restrictedDir, '_models'),
+      path.join(restrictedDir, 'models', 'speech', 'whisper'),
       'without 8.3 names use the verified folder'
     );
     const ps = restricted.calls[1];
@@ -3566,7 +3570,11 @@ async function runNonAsciiWindowsModelsDir() {
     fresh();
     ready();
     const none = await modelsDirWith(fail);
-    assert.strictEqual(none.dir, path.join(userData, '_models'), 'no ASCII per-user folder keeps the own userData');
+    assert.strictEqual(
+      none.dir,
+      path.join(userData, 'models', 'speech', 'whisper'),
+      'no ASCII per-user folder keeps the own userData'
+    );
     assert.ok(!/Public/i.test(none.dir));
     assert.ok(!fs.existsSync(path.join(userData, 'ascii-user-data-dir.json')), 'a failed lookup is not saved');
     console.log(
@@ -3749,7 +3757,7 @@ async function runSyncModelInstalledCheckHashes() {
     require.cache[electronPath].exports = { app: { getPath: () => root, isPackaged: false } };
     delete require.cache[servicePath];
     const transcription = require(servicePath);
-    const fwRoot = path.join(root, '_faster-whisper');
+    const fwRoot = path.join(root, 'models', 'speech', 'sync');
     const exe = path.join(fwRoot, 'engine', 'Faster-Whisper-XXL', 'faster-whisper-xxl.exe');
     const modelDir = path.join(fwRoot, 'models', 'faster-whisper-large-v2');
     fs.mkdirSync(path.dirname(exe), { recursive: true });

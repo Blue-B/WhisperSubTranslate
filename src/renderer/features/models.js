@@ -905,7 +905,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
           ? D.wizChooseRecommended
           : ''
         : v === inUse
-          ? D.modelInUse
+          ? D.modelSelected
           : installedSet.has(v.id)
             ? D.modelInstalled
             : '';
@@ -916,12 +916,17 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
   const selected = opts.selectable && m.id === opts.pickedId;
+  // The level the dial points at: "Use this" when it is not the selected model, then Get or Installed / Delete.
+  const use =
+    m === inUse
+      ? ''
+      : `<button type="button" class="btn btn-primary btn-sm" data-model-action="use" data-model-id="${m.id}">${_esc(D.modelUseBtn)}</button>`;
   const actions = opts.selectable
     ? ''
-    : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
+    : `<div class="model-row-actions">${use}${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelInUse || '')}</span>` : ''}</h3>
+        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelSelected || '')}</span>` : ''}</h3>
         ${note ? `<p class="model-row-note">${_esc(note)}${group === 'cohere' ? ` <span class="lang-count" tabindex="0" title="${_esc(D.cohereLangList)}">${_esc(D.cohereLangCount)}</span>` : ''}</p>` : ''}
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
@@ -950,13 +955,16 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
 function _modelFeatureHtml(D, m, installed) {
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
   const size = m.size.replace('~', '');
-  const status = installed ? D.modelInUse : D.modelInUseNotYet;
-  // The storage row above the lists has the one Open folder of the page.
-  const action = installed ? '' : `<div class="model-row-actions">${_modelActionsHtml(D, m, false)}</div>`;
+  // What the app uses now and whether its file is on this PC; Get / Delete live in the cards below.
+  const status = installed
+    ? `<span class="model-state is-installed">${iconSvg('check')}<span>${_esc(D.modelStateInstalled)}</span></span>`
+    : `<span class="model-state">${_esc(D.modelStateNotYet)}</span>`;
+  const action = '';
   return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
       ${wispyMarkup('idle', 'wispy-feature')}
       <div class="model-feature-body">
-        <h2 class="model-feature-name">${_esc(_modelDisplayName(D, m))}<span class="model-inuse">${_esc(status)}</span></h2>
+        <p class="model-feature-eyebrow">${_esc(m.category === 'translation' ? D.modelsCurrentTranslation : D.modelsCurrentSpeech)}</p>
+        <h2 class="model-feature-name">${_esc(_modelDisplayName(D, m))}${status}</h2>
         <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
         <p class="model-facts">
           <span data-meta="size">${_esc(size)}</span>
@@ -1177,6 +1185,13 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
     });
   });
 
+  grid.querySelectorAll('[data-model-action="use"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
+      if (m) useCatalogModel(m);
+    });
+  });
+
   grid.querySelector('[data-model-action="delete-hy-mt2"]')?.addEventListener('click', async (event) => {
     if (
       !(await uiConfirm(
@@ -1239,6 +1254,24 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       }
     });
   });
+}
+// Makes a model the one the app uses (the Settings selects stay the stored state). A model not on this PC yet is
+// downloaded when a job first needs it, as after the first-run "Download later".
+function useCatalogModel(m) {
+  const change = (id, value) => {
+    const select = document.getElementById(id);
+    if (!select || ![...select.options].some((o) => o.value === value)) return false;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  };
+  if (m.category === 'translation') {
+    change('translationSelect', 'local');
+    change('localModelSelect', m.hyId);
+  } else {
+    change('modelSelect', m.whisperKey || m.id.replace(/^whisper-/, ''));
+  }
+  renderModels();
 }
 window.renderModels = renderModels;
 window.prefetchModelsData = prefetchModelsData;

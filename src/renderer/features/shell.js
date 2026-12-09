@@ -121,7 +121,11 @@ function initNavigation() {
   });
   document.querySelectorAll('[data-open-view]').forEach((el) => {
     el.addEventListener('click', () => {
-      const go = () => setView(el.dataset.openView);
+      const go = () => {
+        // "Model" rows in Settings open the Models page on the matching tab.
+        if (el.dataset.modelsPageTab) _modelsTab = el.dataset.modelsPageTab;
+        setView(el.dataset.openView);
+      };
       if (currentView() === 'settings') {
         if (requestHideSettingsView()) go();
       } else go();
@@ -241,6 +245,8 @@ function selectSettingsCategory(category) {
 function openSettingsShell(category) {
   if (currentView() !== 'settings') _viewBeforeSettings = currentView();
   if (category) selectSettingsCategory(category);
+  if (typeof refreshSettingsModelRows === 'function') refreshSettingsModelRows();
+  if (typeof syncOutputControls === 'function') syncOutputControls();
   const container = document.getElementById('mainContainer');
   container.setAttribute('data-view', 'settings');
   document.getElementById('appShell').setAttribute('data-view', 'settings');
