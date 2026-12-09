@@ -121,11 +121,7 @@ function initNavigation() {
   });
   document.querySelectorAll('[data-open-view]').forEach((el) => {
     el.addEventListener('click', () => {
-      const go = () => {
-        // "Model" rows in Settings open the Models page on the matching tab.
-        if (el.dataset.modelsPageTab) _modelsTab = el.dataset.modelsPageTab;
-        setView(el.dataset.openView);
-      };
+      const go = () => setView(el.dataset.openView);
       if (currentView() === 'settings') {
         if (requestHideSettingsView()) go();
       } else go();
@@ -1330,3 +1326,280 @@ function spawnConfetti() {
   host.appendChild(layer);
   setTimeout(() => layer.remove(), 1500);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Engine picker: the inspector's Speech / Translation / Device rows, the Models page top card and the Settings model
+// rows open one list right where they were clicked; one click chooses. Get / Delete stay on the Models page.
+// ---------------------------------------------------------------------------------------------------------------
+let _pickList = null;
+
+function closePickList() {
+  if (!_pickList) return;
+  const { box, anchor } = _pickList;
+  _pickList = null;
+  box.remove();
+  anchor?.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('mousedown', _pickOutside, true);
+  document.removeEventListener('keydown', _pickKeydown, true);
+  window.removeEventListener('resize', closePickList);
+}
+
+function _pickOutside(event) {
+  if (_pickList && !_pickList.box.contains(event.target) && !_pickList.anchor?.contains(event.target)) closePickList();
+}
+
+function _pickKeydown(event) {
+  if (!_pickList) return;
+  const items = [..._pickList.box.querySelectorAll('button')];
+  const at = items.indexOf(document.activeElement);
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    const anchor = _pickList.anchor;
+    closePickList();
+    anchor?.focus();
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    items[(at + step + items.length) % items.length]?.focus();
+  }
+}
+
+// groups: [{ label, items: [{ label, meta, tone, selected, onPick }] }]; footer: { label, onPick }.
+function openPickList(anchor, { groups, footer }) {
+  const reopen = _pickList?.anchor === anchor;
+  closePickList();
+  if (reopen) return; // a second click on the same row closes it
+  const box = document.createElement('div');
+  box.className = 'pick-list';
+  box.setAttribute('role', 'listbox');
+  for (const group of groups) {
+    if (!group.items.length) continue;
+    if (group.label) {
+      const label = document.createElement('p');
+      label.className = 'pick-group';
+      label.textContent = group.label;
+      box.appendChild(label);
+    }
+    for (const item of group.items) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pick-item';
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', String(!!item.selected));
+      const text = document.createElement('span');
+      text.className = 'pick-text';
+      const name = document.createElement('span');
+      name.className = 'pick-name';
+      name.textContent = item.label;
+      text.appendChild(name);
+      if (item.meta) {
+        const meta = document.createElement('span');
+        meta.className = 'pick-meta';
+        if (item.tone) meta.dataset.tone = item.tone;
+        meta.textContent = item.meta;
+        text.appendChild(meta);
+      }
+      button.appendChild(text);
+      if (item.selected) {
+        const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        check.setAttribute('class', 'icon pick-check');
+        check.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '#i-check');
+        check.appendChild(use);
+        button.appendChild(check);
+      }
+      button.addEventListener('click', () => {
+        closePickList();
+        item.onPick();
+      });
+      box.appendChild(button);
+    }
+  }
+  if (footer) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pick-footer';
+    button.textContent = footer.label;
+    button.addEventListener('click', () => {
+      closePickList();
+      footer.onPick();
+    });
+    box.appendChild(button);
+  }
+  document.body.appendChild(box);
+  // Under the row, right edges lined up (the inspector sits at the window's right); above it when there is no room.
+  const rect = anchor.getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width, 320), 460);
+  box.style.width = `${width}px`;
+  box.style.left = `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`;
+  const below = window.innerHeight - rect.bottom - 18;
+  const above = rect.top - 18;
+  const height = Math.min(box.scrollHeight, Math.max(below, above));
+  box.style.maxHeight = `${height}px`;
+  box.style.top = `${below >= height ? rect.bottom + 6 : rect.top - height - 6}px`;
+  anchor.setAttribute('aria-expanded', 'true');
+  _pickList = { box, anchor };
+  document.addEventListener('mousedown', _pickOutside, true);
+  document.addEventListener('keydown', _pickKeydown, true);
+  window.addEventListener('resize', closePickList);
+  (box.querySelector('[aria-selected="true"]') || box.querySelector('button'))?.focus();
+}
+
+function _afterEnginePick() {
+  updateInspectorSummary();
+  if (typeof refreshSettingsModelRows === 'function') refreshSettingsModelRows();
+  if (currentView() === 'models' && typeof renderModels === 'function') renderModels();
+}
+
+function _changeSelect(id, value) {
+  const select = document.getElementById(id);
+  if (!select) return;
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function _modelFit(m) {
+  const fit = typeof _modelsData !== 'undefined' ? _modelsData?.fits?.get(m.id) : null;
+  if (!fit || fit.tone === 'good') return '';
+  const d = I18N[currentUiLang] || I18N.ko;
+  return (d.fitOnPc && d.fitOnPc[fit.why?.verdict]) || d[fit.key] || '';
+}
+
+function _speechPickGroups() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const value = document.getElementById('modelSelect')?.value || '';
+  const installed = (m) => !!(availableModels?.[m.whisperKey] || (m.syncEngine && availableModels?.['large-v2-sync']));
+  const notChosen = localStorage.getItem('speechNotChosen') === '1' && !availableModels?.[value];
+  const groupLabel = { speech: d.familySpeechName, cohere: 'Cohere Transcribe 2', sync: d.familySyncName };
+  return modelFamilies('asr').map(({ group, rows }) => ({
+    label: groupLabel[group] || '',
+    items: rows.map((m) => {
+      const key = m.whisperKey || m.id.replace(/^whisper-/, '');
+      const fit = _modelFit(m);
+      const state = installed(m) ? d.modelStateInstalled : `${d.pickNeedsDownload} ${m.size.replace('~', '')}`;
+      const recommended = notChosen && key === value ? `${d.modelRecommendedMark}, ` : '';
+      return {
+        label: _modelDisplayName(d, m),
+        meta: `${recommended}${state}${fit ? `, ${fit}` : ''}`,
+        tone: fit ? 'warn' : installed(m) ? 'ok' : '',
+        selected: key === value && !notChosen,
+        onPick: () => {
+          useCatalogModel(m);
+          _afterEnginePick();
+        },
+      };
+    }),
+  }));
+}
+
+async function _translationPickGroups() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const select = document.getElementById('translationSelect');
+  const method = select?.value || 'none';
+  const localValue = document.getElementById('localModelSelect')?.value;
+  const notChosen = localStorage.getItem('translationNotChosen') === '1';
+  const local = modelFamilies('mt').flatMap((family) => family.rows);
+  const installed = new Map(
+    await Promise.all(
+      local.map(async (m) => {
+        try {
+          const r = await window.electronAPI.localModelStatus(m.hyId);
+          return [m.id, !!(r?.installed || r?.exists)];
+        } catch (_e) {
+          return [m.id, false];
+        }
+      })
+    )
+  );
+  const online = [...(select?.options || [])].filter((o) => !['none', 'local'].includes(o.value));
+  return [
+    {
+      label: '',
+      items: [
+        {
+          label: d.trNone,
+          selected: method === 'none',
+          onPick: () => {
+            _changeSelect('translationSelect', 'none');
+            _afterEnginePick();
+          },
+        },
+      ],
+    },
+    {
+      label: d.trLocal,
+      items: local.map((m) => {
+        const fit = _modelFit(m);
+        const state = installed.get(m.id) ? d.modelStateInstalled : `${d.pickNeedsDownload} ${m.size.replace('~', '')}`;
+        return {
+          label: _modelDisplayName(d, m),
+          meta: `${state}${fit ? `, ${fit}` : ''}`,
+          tone: fit ? 'warn' : installed.get(m.id) ? 'ok' : '',
+          selected: method === 'local' && m.hyId === localValue && !notChosen,
+          onPick: () => {
+            useCatalogModel(m);
+            _afterEnginePick();
+          },
+        };
+      }),
+    },
+    {
+      label: d.modelsOnlineTitle,
+      items: online.map((option) => ({
+        label: option.textContent.replace(/\s*[(（].*$/, ''),
+        // A service without its API key opens the key field instead of choosing it.
+        meta: option.disabled ? d.pickNeedsKey : (option.textContent.match(/[(（](.*)[)）]/) || [])[1] || '',
+        tone: option.disabled ? 'warn' : '',
+        selected: method === option.value,
+        onPick: () => {
+          if (option.disabled) return openSettingsShell('translation');
+          _changeSelect('translationSelect', option.value);
+          localStorage.removeItem('translationNotChosen');
+          _afterEnginePick();
+        },
+      })),
+    },
+  ];
+}
+
+function _devicePickGroups() {
+  const select = document.getElementById('deviceSelect');
+  return [
+    {
+      label: '',
+      items: [...(select?.options || [])].map((option) => ({
+        label: option.textContent,
+        selected: option.value === select.value,
+        onPick: () => {
+          _changeSelect('deviceSelect', option.value);
+          _afterEnginePick();
+        },
+      })),
+    },
+  ];
+}
+
+async function openEnginePicker(kind, anchor) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const modelsFooter = (tab) => ({
+    label: d.pickManageModels,
+    onPick: () => {
+      _modelsTab = tab;
+      if (currentView() === 'settings' && !requestHideSettingsView()) return;
+      setView('models');
+    },
+  });
+  if (kind === 'speech') openPickList(anchor, { groups: _speechPickGroups(), footer: modelsFooter('asr') });
+  else if (kind === 'translation')
+    openPickList(anchor, { groups: await _translationPickGroups(), footer: modelsFooter('mt') });
+  else if (kind === 'device') openPickList(anchor, { groups: _devicePickGroups() });
+}
+
+document.addEventListener('click', (event) => {
+  const trigger = event.target.closest('[data-pick]');
+  if (!trigger || event.target.closest('.pick-list')) return;
+  event.preventDefault();
+  openEnginePicker(trigger.dataset.pick, trigger);
+});

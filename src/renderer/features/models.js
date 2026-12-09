@@ -918,18 +918,15 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
   const selected = opts.selectable && m.id === opts.pickedId;
-  // The level the dial points at: "Use this" when it is not the selected model, then Get or Installed / Delete.
-  const use =
-    m === inUse && !opts.notChosen
-      ? ''
-      : `<button type="button" class="btn btn-primary btn-sm" data-model-action="use" data-model-id="${m.id}">${_esc(D.modelUseBtn)}</button>`;
+  // The level the dial points at: Get, or Installed / Delete. Choosing the model in use is the pick list (top card,
+  // the inspector's Speech and Translation rows).
   const actions = opts.selectable
     ? ''
-    : `<div class="model-row-actions">${use}${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
+    : `<div class="model-row-actions">${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
         <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc((opts.notChosen ? D.modelRecommendedMark : D.modelSelected) || '')}</span>` : ''}</h3>
-        ${note ? `<p class="model-row-note">${_esc(note)}${group === 'cohere' ? ` <span class="lang-count" tabindex="0" title="${_esc(D.cohereLangList)}">${_esc(D.cohereLangCount)}</span>` : ''}</p>` : ''}
+        ${note ? `<p class="model-row-note">${_esc(note)}${group === 'cohere' ? ` <span class="lang-count" tabindex="0" data-tip="${_esc(D.cohereLangList)}" aria-label="${_esc(`${D.cohereLangCount}: ${D.cohereLangList}`)}">${_esc(D.cohereLangCount)}</span>` : ''}</p>` : ''}
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
       ${actions}
@@ -974,7 +971,7 @@ function _modelFeatureHtml(D, m, installed, notChosen = false) {
     ? `<span class="model-state is-installed">${iconSvg('check')}<span>${_esc(D.modelStateInstalled)}</span></span>`
     : `<span class="model-state">${_esc(D.modelStateNotYet)}</span>`;
   const action = '';
-  return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
+  return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}" data-pick="${m.category === 'translation' ? 'translation' : 'speech'}" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
       ${wispyMarkup('idle', 'wispy-feature')}
       <div class="model-feature-body">
         <p class="model-feature-eyebrow">${_esc(notChosen ? D.modelsRecommendedSpeech : m.category === 'translation' ? D.modelsCurrentTranslation : D.modelsCurrentSpeech)}</p>
@@ -986,7 +983,7 @@ function _modelFeatureHtml(D, m, installed, notChosen = false) {
           <span data-meta="speed">${_esc(D.modelMetaSpeed || 'Speed')} <b>${_esc(speed)}</b></span>
         </p>
       </div>
-      <div class="model-feature-side">${action}</div>
+      <div class="model-feature-side">${action}<span class="model-feature-change">${_esc(D.pickChange)}<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg></span></div>
       ${_modelProgressLine(m)}
     </div>`;
 }
@@ -1150,7 +1147,14 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   const method = document.getElementById('translationSelect')?.value || 'none';
   if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id), notChosen);
   else if (tab === 'mt')
-    html += `<p class="models-note">${_esc((method === 'none' ? D.modelsTranslationOff : D.modelsOtherEngine) || '')}</p>`;
+    html += `<div class="model-feature model-feature-empty" data-pick="translation" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+      <div class="model-feature-body">
+        <p class="model-feature-eyebrow">${_esc(D.modelsCurrentTranslation)}</p>
+        <h2 class="model-feature-name">${_esc(_translationSummary())}</h2>
+        <p class="model-row-desc">${_esc((method === 'none' ? D.modelsTranslationOff : D.modelsOtherEngine) || '')}</p>
+      </div>
+      <div class="model-feature-side"><span class="model-feature-change">${_esc(D.pickChange)}<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg></span></div>
+    </div>`;
   const families = modelFamilies(tab);
   html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {
@@ -1220,13 +1224,6 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   });
 
   grid.querySelector('[data-model-action="online"]')?.addEventListener('click', () => openSettingsShell('translation'));
-
-  grid.querySelectorAll('[data-model-action="use"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
-      if (m) useCatalogModel(m);
-    });
-  });
 
   grid.querySelector('[data-model-action="delete-hy-mt2"]')?.addEventListener('click', async (event) => {
     if (
@@ -1309,7 +1306,6 @@ function useCatalogModel(m) {
     change('modelSelect', m.whisperKey || m.id.replace(/^whisper-/, ''));
     localStorage.removeItem('speechNotChosen');
   }
-  renderModels();
 }
 window.renderModels = renderModels;
 window.prefetchModelsData = prefetchModelsData;

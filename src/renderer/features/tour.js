@@ -62,6 +62,53 @@ function _tourProgressSlot() {
   return { left: sidebar.left + 12, top, width: sidebar.width - 24, height };
 }
 
+// Before any file is added the "In progress" list is empty. While the tour points at it, it shows two sample rows
+// drawn like real ones (one translating, one waiting), so the step explains something visible; they go after it.
+function _tourSampleProgress(on) {
+  const section = document.getElementById('sbProgress');
+  const list = document.getElementById('progressFileList');
+  if (!section || !list) return;
+  if (!on) {
+    if (section.dataset.sample) {
+      delete section.dataset.sample;
+      list.replaceChildren();
+      section.hidden = true;
+    }
+    return;
+  }
+  if (!section.hidden || fileQueue.length) return;
+  const samples = [
+    { path: 'interview.mp4', status: 'translating', progress: 42 },
+    { path: 'lecture.mp4', status: 'pending', progress: 0 },
+  ];
+  list.replaceChildren(
+    ...samples.map((file, index) => {
+      const li = document.createElement('li');
+      const row = document.createElement('div');
+      row.className = `sb-file${index === 0 ? ' active' : ''}`;
+      const text = document.createElement('span');
+      text.className = 'sb-file-text';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = _fileLabel(file);
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = _runFileSteps(file);
+      text.append(name, sub);
+      row.append(text, _fileState(file));
+      const line = _fileLine(file);
+      if (line) row.appendChild(line);
+      li.appendChild(row);
+      return li;
+    })
+  );
+  const heading = document.getElementById('sbProgressTitle');
+  const d = I18N[currentUiLang] || I18N.ko;
+  if (heading) heading.textContent = d.sbInProgress;
+  section.dataset.sample = '1';
+  section.hidden = false;
+}
+
 function _tourVisibleSteps() {
   return TOUR_STEPS.map((step, index) => ({ step, index, rect: step.target() })).filter((s) => s.rect);
 }
@@ -117,6 +164,7 @@ function _renderTour() {
     _tour.index = steps[pos].index;
   }
   const { step } = steps[pos];
+  _tourSampleProgress(step.id === 'progress');
   _tourDrawing = true;
   const rect = step.target();
   _tourDrawing = false;
@@ -216,6 +264,7 @@ function endTour() {
   if (!_tour) return;
   const { previousFocus } = _tour;
   _tour = null;
+  _tourSampleProgress(false);
   document.getElementById('tourLayer').hidden = true;
   document.removeEventListener('keydown', _tourKeydown, true);
   window.removeEventListener('resize', _tourResize);

@@ -680,7 +680,6 @@
     "overwrite": "新字幕全部生成后才替换原文件。失败时原字幕保留"
   },
   "modelSelected": "已选择",
-  "modelUseBtn": "使用这个",
   "modelStateInstalled": "已安装",
   "modelStateNotYet": "尚未下载，首次使用时下载",
   "modelsCurrentSpeech": "当前语音识别模型",
@@ -688,7 +687,11 @@
   "modelRecommendedMark": "推荐",
   "modelsRecommendedSpeech": "推荐的语音识别模型，尚未选择",
   "modelNotChosen": "尚未选择",
-  "modelsTranslationOff": "翻译已关闭。在下方选择模型即可在这台电脑上翻译",
+  "modelsTranslationOff": "翻译已关闭。点击选择翻译方式",
   "modelsOnlineTitle": "在线翻译",
-  "modelsOnlineBtn": "在设置中选择"
+  "modelsOnlineBtn": "在设置中选择",
+  "pickNeedsDownload": "尚未下载",
+  "pickNeedsKey": "需要 API 密钥，点击前往填写",
+  "pickManageModels": "下载和删除模型",
+  "pickChange": "更改"
 }

@@ -747,17 +747,38 @@
                     <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
                   </button>
                   <div class="insp-body">
-                    <button type="button" class="insp-link" id="engineRowSpeech" data-open-settings="transcription">
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowSpeech"
+                      data-pick="speech"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
                       <span class="insp-label" data-i18n="inspSpeech">음성 인식</span>
                       <span class="insp-value" id="engineValueSpeech">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
                     </button>
-                    <button type="button" class="insp-link" id="engineRowTranslation" data-open-settings="translation">
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowTranslation"
+                      data-pick="translation"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
                       <span class="insp-label" data-i18n="inspTranslation">번역</span>
                       <span class="insp-value" id="engineValueTranslation">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
                     </button>
-                    <button type="button" class="insp-link" id="engineRowDevice" data-open-settings="transcription">
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowDevice"
+                      data-pick="device"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
                       <span class="insp-label" data-i18n="inspDevice">장치</span>
                       <span class="insp-value" id="engineValueDevice">-</span>
                       <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
@@ -1118,8 +1139,14 @@
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="setSpeechModel">음성 인식 모델</h3>
                   <div class="group">
-                    <!-- Models are chosen on the Models page (cards); this row shows the choice and opens it. -->
-                    <button type="button" class="row row-link" data-open-view="models" data-models-page-tab="asr">
+                    <!-- This row shows the model in use and opens the same pick list as the inspector (shell.js openEnginePicker). -->
+                    <button
+                      type="button"
+                      class="row row-link"
+                      data-pick="speech"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
                       <div class="row-text">
                         <span class="row-label" id="labelModel">모델 선택</span>
                         <p class="row-help" id="settingsSpeechModelState"></p>
@@ -1292,7 +1319,13 @@
                 <section class="set-section" id="localModelGroup" style="display: none">
                   <h3 class="set-heading" data-i18n="setLocalModel">오프라인 번역 모델</h3>
                   <div class="group">
-                    <button type="button" class="row row-link" data-open-view="models" data-models-page-tab="mt">
+                    <button
+                      type="button"
+                      class="row row-link"
+                      data-pick="translation"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
                       <div class="row-text">
                         <span class="row-label" id="labelLocalModel">로컬 모델</span>
                         <p class="row-help" id="settingsLocalModelState"></p>

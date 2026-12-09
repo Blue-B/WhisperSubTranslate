@@ -680,7 +680,6 @@
     "overwrite": "新しい字幕ができあがってから元のファイルを置き換えます。失敗したら元の字幕が残ります"
   },
   "modelSelected": "選択中",
-  "modelUseBtn": "これを使う",
   "modelStateInstalled": "インストール済み",
   "modelStateNotYet": "未ダウンロード、初めて使うときにダウンロード",
   "modelsCurrentSpeech": "使用中の音声認識モデル",
@@ -688,7 +687,11 @@
   "modelRecommendedMark": "おすすめ",
   "modelsRecommendedSpeech": "おすすめの音声認識モデル(まだ選んでいません)",
   "modelNotChosen": "未選択",
-  "modelsTranslationOff": "翻訳はオフです。下でモデルを選ぶと、このPCで翻訳します",
+  "modelsTranslationOff": "翻訳はオフです。押して翻訳方法を選んでください",
   "modelsOnlineTitle": "オンライン翻訳",
-  "modelsOnlineBtn": "設定で選ぶ"
+  "modelsOnlineBtn": "設定で選ぶ",
+  "pickNeedsDownload": "未ダウンロード",
+  "pickNeedsKey": "API キーが必要、押すとキー入力へ",
+  "pickManageModels": "モデルのダウンロードと削除",
+  "pickChange": "変更"
 }

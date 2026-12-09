@@ -680,7 +680,6 @@
     "overwrite": "새 자막이 다 만들어진 뒤에 기존 파일을 바꿔요. 실패하면 기존 자막이 남아요"
   },
   "modelSelected": "선택됨",
-  "modelUseBtn": "이걸로 쓰기",
   "modelStateInstalled": "설치됨",
   "modelStateNotYet": "아직 안 받음, 처음 쓸 때 받아요",
   "modelsCurrentSpeech": "지금 쓰는 음성 인식 모델",
@@ -688,7 +687,11 @@
   "modelRecommendedMark": "추천",
   "modelsRecommendedSpeech": "추천 음성 인식 모델, 아직 고르지 않았어요",
   "modelNotChosen": "아직 고르지 않음",
-  "modelsTranslationOff": "번역은 꺼져 있어요. 아래에서 모델을 고르면 이 PC에서 번역해요",
+  "modelsTranslationOff": "번역은 꺼져 있어요. 눌러서 번역 방법을 고르세요",
   "modelsOnlineTitle": "온라인 번역기",
-  "modelsOnlineBtn": "설정에서 고르기"
+  "modelsOnlineBtn": "설정에서 고르기",
+  "pickNeedsDownload": "아직 안 받음",
+  "pickNeedsKey": "API 키 필요, 누르면 키 입력으로",
+  "pickManageModels": "모델 받기와 지우기",
+  "pickChange": "바꾸기"
 }

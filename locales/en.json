@@ -680,7 +680,6 @@
     "overwrite": "The old file is replaced only after the new subtitles are finished. If it fails, the old subtitles stay"
   },
   "modelSelected": "Selected",
-  "modelUseBtn": "Use this",
   "modelStateInstalled": "Installed",
   "modelStateNotYet": "Not downloaded yet, downloads on first use",
   "modelsCurrentSpeech": "Speech model in use",
@@ -688,7 +687,11 @@
   "modelRecommendedMark": "Recommended",
   "modelsRecommendedSpeech": "Recommended speech model, not chosen yet",
   "modelNotChosen": "Not chosen yet",
-  "modelsTranslationOff": "Translation is off. Pick a model below to translate on this PC",
+  "modelsTranslationOff": "Translation is off. Click to choose how to translate",
   "modelsOnlineTitle": "Online translators",
-  "modelsOnlineBtn": "Choose in Settings"
+  "modelsOnlineBtn": "Choose in Settings",
+  "pickNeedsDownload": "Not downloaded",
+  "pickNeedsKey": "API key needed, opens the key field",
+  "pickManageModels": "Download and remove models",
+  "pickChange": "Change"
 }

@@ -680,7 +680,6 @@
     "overwrite": "Stary plik jest zastępowany dopiero, gdy nowe napisy są gotowe. Przy błędzie stare napisy zostają"
   },
   "modelSelected": "Wybrany",
-  "modelUseBtn": "Użyj",
   "modelStateInstalled": "Zainstalowany",
   "modelStateNotYet": "Jeszcze niepobrany, pobierze się przy pierwszym użyciu",
   "modelsCurrentSpeech": "Używany model mowy",
@@ -688,7 +687,11 @@
   "modelRecommendedMark": "Polecany",
   "modelsRecommendedSpeech": "Polecany model mowy, jeszcze niewybrany",
   "modelNotChosen": "Jeszcze niewybrany",
-  "modelsTranslationOff": "Tłumaczenie jest wyłączone. Wybierz model poniżej, aby tłumaczyć na tym komputerze",
+  "modelsTranslationOff": "Tłumaczenie jest wyłączone. Kliknij, aby wybrać sposób tłumaczenia",
   "modelsOnlineTitle": "Tłumacze online",
-  "modelsOnlineBtn": "Wybierz w ustawieniach"
+  "modelsOnlineBtn": "Wybierz w ustawieniach",
+  "pickNeedsDownload": "Niepobrany",
+  "pickNeedsKey": "Potrzebny klucz API, otwiera pole klucza",
+  "pickManageModels": "Pobieranie i usuwanie modeli",
+  "pickChange": "Zmień"
 }
