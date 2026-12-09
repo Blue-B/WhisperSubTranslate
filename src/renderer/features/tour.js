@@ -3,18 +3,24 @@
 // Back / Next / Skip). It runs once after the first-run setup and again from Settings > General. Finishing or
 // skipping saves 'tourDone'. Users who had the app before the redesign get a one-line offer once instead.
 
-// Each step points at one area. An area that is not on screen (hidden, collapsed, zero size) is skipped.
+// The steps follow the first job: get a speech model (and a translation model when wanted) on the Models page, pick
+// them in the Engine group, add a video, start, watch it run. A step names the view (and Models tab) it is on; the tour
+// switches there. An area that is not on screen (hidden, collapsed, zero size) is skipped.
 const TOUR_STEPS = [
-  { id: 'drop', target: () => _tourVisible('#dropZone') },
-  { id: 'spoken', target: () => _tourVisible('#groupLanguage') },
-  { id: 'targets', target: () => _tourVisible('#groupSubtitles') },
+  { id: 'models', target: () => _tourVisible('#navModels') },
+  { id: 'speech', view: 'models', tab: 'asr', target: () => _tourVisible('#modelsGrid .model-family[data-cat="asr"]') },
+  {
+    id: 'translation',
+    view: 'models',
+    tab: 'mt',
+    target: () => _tourVisible('#modelsGrid .model-family[data-cat="mt"]'),
+  },
   { id: 'engine', target: () => _tourVisible('#groupEngine') },
+  { id: 'drop', target: () => _tourVisible('#dropZone') },
   { id: 'run', target: () => _tourVisible('#runBtn') },
-  { id: 'nav', target: () => _tourVisible('.sb-nav') },
   { id: 'progress', target: () => _tourVisible('#sbProgress') || _tourProgressSlot() },
-  { id: 'gpu', target: () => _tourVisible('#gpuStatusRow') },
-  { id: 'settings', target: () => _tourVisible('.sb-bottom') },
 ];
+const TOUR_WAIT_TRIES = 20; // a Models card that is still being drawn is looked for again, 100 ms apart
 
 const TOUR_PAD = 6; // room between an area and the edge of its cut-out
 const TOUR_GAP = 14; // room between the cut-out and the card
@@ -109,8 +115,28 @@ function _tourSampleProgress(on) {
   section.hidden = false;
 }
 
+// Whether the view (and Models tab) a step is on is the one shown.
+function _tourOnScreen(step) {
+  return (step.view || 'workspace') === currentView() && (!step.tab || step.tab === _modelsTab);
+}
+
+// A step on another view or tab than the one shown counts as there; it is drawn after the switch.
 function _tourVisibleSteps() {
-  return TOUR_STEPS.map((step, index) => ({ step, index, rect: step.target() })).filter((s) => s.rect);
+  return TOUR_STEPS.map((step, index) => ({
+    step,
+    index,
+    rect: _tourOnScreen(step) ? step.target() : {},
+  })).filter((s) => s.rect);
+}
+
+// Shows the view (and Models tab) a step is on.
+function _tourShowView(step) {
+  const view = step.view || 'workspace';
+  if (step.tab && _modelsTab !== step.tab) {
+    _modelsTab = step.tab;
+    if (currentView() === 'models') renderModels();
+  }
+  if (currentView() !== view) setView(view);
 }
 
 function _tourText(step) {
@@ -164,10 +190,20 @@ function _renderTour() {
     _tour.index = steps[pos].index;
   }
   const { step } = steps[pos];
+  _tourShowView(step);
   _tourSampleProgress(step.id === 'progress');
   _tourDrawing = true;
-  const rect = step.target();
+  let rect = step.target();
   _tourDrawing = false;
+  clearTimeout(_tour.wait);
+  if (!rect && step.view && (_tour.tries || 0) < TOUR_WAIT_TRIES) {
+    // The Models page is still drawing its cards: the card waits mid-window and looks again.
+    _tour.tries = (_tour.tries || 0) + 1;
+    _tour.wait = setTimeout(_renderTour, 100);
+    rect = { left: window.innerWidth / 2, top: window.innerHeight / 3, width: 0, height: 0 };
+  } else {
+    _tour.tries = 0;
+  }
   if (!rect) return _tourMove(1);
   const d = I18N[currentUiLang] || I18N.ko;
   // The cut-out keeps its ring inside the window (areas at the window's edge, like Settings at the bottom).
@@ -263,6 +299,7 @@ function startTour() {
 function endTour() {
   if (!_tour) return;
   const { previousFocus } = _tour;
+  clearTimeout(_tour.wait);
   _tour = null;
   _tourSampleProgress(false);
   document.getElementById('tourLayer').hidden = true;

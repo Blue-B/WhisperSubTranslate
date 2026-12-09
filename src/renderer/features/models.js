@@ -799,11 +799,6 @@ function modelFamilies(category) {
   return families;
 }
 
-// One short line over the dial cards: how the dial reads.
-function dialGuideHtml(text) {
-  return `<p class="models-guide">${_esc(text)}</p>`;
-}
-
 function _meterHtml(label, share, words, title = '', over = false) {
   const width = Math.round(Math.max(0.04, Math.min(1, share)) * 100);
   return `<div class="quant-meter"${over ? ' data-over' : ''}${title ? ` title="${_esc(title)}"` : ''}><span class="quant-meter-label">${_esc(label)}</span><span class="quant-meter-bar"><i style="width:${width}%"></i></span><span class="quant-meter-words">${_esc(words)}</span></div>`;
@@ -916,21 +911,15 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   // which levels this PC can run. In the chooser the selected card is outlined instead of a "chosen" word.
   const stops = rows
     .map((v, i) => {
-      const mark = opts.selectable
-        ? v.id === opts.recommendedId
-          ? D.wizChooseRecommended
-          : ''
-        : v === inUse
-          ? opts.notChosen
-            ? D.modelRecommendedMark
-            : D.modelSelected
-          : '';
+      // "Recommended" is a badge of its own (this PC's specs pick it); "Selected" is the plain line under it.
+      const mark = !opts.selectable && v === inUse && !opts.notChosen ? D.modelSelected : '';
+      const rec = v.id === opts.recommendedId ? `<span class="quant-rec">${_esc(D.modelRecommendedMark)}</span>` : '';
       const vFit = fits.get(v.id);
       // Each level says by itself whether its file is on this PC: a check when installed, grey when not.
       const have = installedSet.has(v.id);
       const state = opts.selectable ? '' : have ? ' is-installed' : ' is-missing';
       return `<button type="button" class="quant-stop${state}" data-family="${group}" data-index="${i}" aria-pressed="${i === index}"${opts.selectable ? '' : ` title="${_esc(have ? D.modelInstalled : D.pickNeedsDownload)}"`}>
-          <b>${have && !opts.selectable ? '<i class="quant-have" aria-hidden="true"></i>' : ''}${_esc(stopLabel(v))}${vFit && vFit.tone !== 'good' ? `<i class="quant-fit" data-verdict="${vFit.why?.verdict || 'slow'}" title="${_esc(D[vFit.key] || '')}"></i>` : ''}</b><span>${_esc(v.size.replace('~', ''))}</span><span class="quant-mark">${_esc(mark || '')}</span></button>`;
+          <b>${have && !opts.selectable ? '<i class="quant-have" aria-hidden="true"></i>' : ''}${_esc(stopLabel(v))}${vFit && vFit.tone !== 'good' ? `<i class="quant-fit" data-verdict="${vFit.why?.verdict || 'slow'}" title="${_esc(D[vFit.key] || '')}"></i>` : ''}</b><span>${_esc(v.size.replace('~', ''))}</span>${rec}<span class="quant-mark">${_esc(mark || '')}</span></button>`;
     })
     .join('');
   const ends = speech ? [D.dialFaster, D.dialMoreAccurate] : [D.quantLighter, D.quantMorePrecise];
@@ -1134,14 +1123,16 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   const notChosen = _modelNotChosen(inUse, installedSet);
   const method = document.getElementById('translationSelect')?.value || 'none';
   const families = modelFamilies(tab);
-  html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
+  // The level this PC's graphics memory and RAM suit best (the same rule as the first-run setup), marked on its card.
+  const rec = hw?.vramGB !== undefined ? recommendModels({ vramGB: hw.vramGB, ramGB: hw.ramGB }) : null;
+  const recommendedId = rec ? (tab === 'asr' ? rec.speech.id : rec.translation.id) : null;
   for (const { group, rows } of families) {
     const heading = MODEL_GROUP_KEYS[group]
       ? `<h2 class="model-group-title">${_esc(D[MODEL_GROUP_KEYS[group]])}</h2>`
       : '';
     html += `<section class="model-group">
       ${heading}
-      <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse, { notChosen })}</div>
+      <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse, { notChosen, recommendedId })}</div>
     </section>`;
   }
   // Online translators have no model file; they are chosen (with their API key) in Settings > Translation.

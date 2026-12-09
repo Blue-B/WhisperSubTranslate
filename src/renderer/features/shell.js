@@ -1013,8 +1013,12 @@ function renderGpuStatus() {
     document.getElementById('gpuIconUse').setAttribute('href', `#${state.icon}`);
     document.getElementById('gpuStatusLabel').textContent = state.label;
     const sub = document.getElementById('gpuStatusSub');
-    sub.textContent = state.sub;
-    sub.hidden = !state.sub;
+    // Working normally: one quiet line ("GPU acceleration: NVIDIA RTX 2060"); the two-line card is for news.
+    const plain = state.tone === 'ink' && state.progress === null && !state.retry && !state.note;
+    if (plain && state.sub)
+      document.getElementById('gpuStatusLabel').textContent = (I18N[currentUiLang] || I18N.ko).sbGpuLine(state.sub);
+    sub.textContent = plain ? '' : state.sub;
+    sub.hidden = plain || !state.sub;
     const note = document.getElementById('gpuStatusNote');
     note.textContent = state.note;
     note.hidden = !state.note;
@@ -1388,6 +1392,12 @@ function openPickList(anchor, { groups, footer }) {
       const name = document.createElement('span');
       name.className = 'pick-name';
       name.textContent = item.label;
+      if (item.badge) {
+        const badge = document.createElement('span');
+        badge.className = 'pick-badge';
+        badge.textContent = item.badge;
+        name.appendChild(badge);
+      }
       text.appendChild(name);
       if (item.meta) {
         const meta = document.createElement('span');
@@ -1463,7 +1473,14 @@ function _modelFit(m) {
   return (d.fitOnPc && d.fitOnPc[fit.why?.verdict]) || d[fit.key] || '';
 }
 
-function _speechPickGroups() {
+// The ids this PC's specs recommend (recommend.js, the same rule as the first-run setup), or none when unknown.
+function _recommendedIds(hw) {
+  if (!hw || hw.vramGB === undefined) return {};
+  const rec = recommendModels({ vramGB: hw.vramGB, ramGB: hw.ramGB });
+  return { speech: rec.speech.id, translation: rec.translation.id };
+}
+
+function _speechPickGroups(rec = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   const value = document.getElementById('modelSelect')?.value || '';
   const installed = (m) => !!(availableModels?.[m.whisperKey] || (m.syncEngine && availableModels?.['large-v2-sync']));
@@ -1475,10 +1492,10 @@ function _speechPickGroups() {
       const key = m.whisperKey || m.id.replace(/^whisper-/, '');
       const fit = _modelFit(m);
       const state = installed(m) ? d.modelStateInstalled : `${d.pickNeedsDownload} ${m.size.replace('~', '')}`;
-      const recommended = notChosen && key === value ? `${d.modelRecommendedMark}, ` : '';
       return {
         label: _modelDisplayName(d, m),
-        meta: `${recommended}${state}${fit ? `, ${fit}` : ''}`,
+        badge: m.id === rec.speech ? d.modelRecommendedMark : '',
+        meta: `${state}${fit ? `, ${fit}` : ''}`,
         tone: fit ? 'warn' : installed(m) ? 'ok' : '',
         selected: key === value && !notChosen,
         onPick: () => {
@@ -1490,7 +1507,7 @@ function _speechPickGroups() {
   }));
 }
 
-async function _translationPickGroups() {
+async function _translationPickGroups(rec = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   const select = document.getElementById('translationSelect');
   const method = select?.value || 'none';
@@ -1531,6 +1548,7 @@ async function _translationPickGroups() {
         const state = installed.get(m.id) ? d.modelStateInstalled : `${d.pickNeedsDownload} ${m.size.replace('~', '')}`;
         return {
           label: _modelDisplayName(d, m),
+          badge: m.id === rec.translation ? d.modelRecommendedMark : '',
           meta: `${state}${fit ? `, ${fit}` : ''}`,
           tone: fit ? 'warn' : installed.get(m.id) ? 'ok' : '',
           selected: method === 'local' && m.hyId === localValue && !notChosen,
@@ -1587,9 +1605,10 @@ async function openEnginePicker(kind, anchor) {
       setView('models');
     },
   });
-  if (kind === 'speech') openPickList(anchor, { groups: _speechPickGroups(), footer: modelsFooter('asr') });
+  const rec = kind === 'device' ? {} : _recommendedIds(await readModelsHardware().catch(() => null));
+  if (kind === 'speech') openPickList(anchor, { groups: _speechPickGroups(rec), footer: modelsFooter('asr') });
   else if (kind === 'translation')
-    openPickList(anchor, { groups: await _translationPickGroups(), footer: modelsFooter('mt') });
+    openPickList(anchor, { groups: await _translationPickGroups(rec), footer: modelsFooter('mt') });
   else if (kind === 'device') openPickList(anchor, { groups: _devicePickGroups() });
 }
 

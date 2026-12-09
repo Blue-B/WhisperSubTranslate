@@ -402,7 +402,7 @@ async function _wizardChooseStep(part) {
   };
   _wizardChrome({
     title: part === 'speech' ? d.wizChooseSpeechTitle : d.wizChooseTrTitle,
-    sub: part === 'speech' ? d.wizChooseSpeechSub : d.wizChooseTrSub,
+    sub: '',
     pose: 'idle',
     back: _wizardPcStep,
     next: { label: d.wizPickThis, run: confirm },

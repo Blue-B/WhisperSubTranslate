@@ -3683,20 +3683,7 @@ select.form-input {
   flex-direction: column;
   gap: 8px;
 }
-.wiz-choose .models-guide {
-  margin: 0;
-  padding: 12px 18px 2px;
-}
 /* How to read the dial in one line, with the two glyphs under its levels. */
-.models-guide {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 20px;
-  margin: 4px 0 6px;
-  color: var(--text-2);
-  font-size: calc(14px * var(--text-scale));
-}
 .quant-fit {
   display: inline-block;
   flex: none;
@@ -5059,7 +5046,6 @@ button.wiz-row:hover {
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
   border-radius: var(--r-sm);
 }
 .sb-gpu-icon {
@@ -5607,4 +5593,42 @@ html[data-text-size='xlarge'] .nav-settings .kbd {
   color: var(--text-2);
   font-size: calc(14px * var(--text-scale));
   text-align: left;
+}
+
+/* "Recommended": a small tinted badge, picked from this PC's graphics memory and RAM (recommend.js). */
+.quant-rec,
+.pick-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 650;
+  line-height: 1.5;
+}
+.quant-rec {
+  margin-top: 4px;
+}
+.pick-badge {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+/* The sidebar's engine line is information, not a control. */
+.sb-status.is-plain .sb-gpu-main {
+  cursor: default;
+}
+.sb-status.is-plain .sb-status-label {
+  font-size: calc(12.5px * var(--text-scale));
+  font-weight: 450;
+  color: var(--text-2);
+}
+.sb-status.is-plain .sb-gpu-icon {
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+}
+.quant-stop .quant-rec,
+.quant-stop.is-missing .quant-rec {
+  color: var(--on-accent);
 }

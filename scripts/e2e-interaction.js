@@ -309,7 +309,7 @@ async function run() {
     const total = Number(first.count.split('/')[1]);
     if (
       first.count !== `1/${total}` ||
-      first.step !== 'drop' ||
+      first.step !== 'models' ||
       !first.title ||
       !first.text ||
       !first.wispy ||
@@ -339,22 +339,23 @@ async function run() {
     }));
     if (skipped.open || skipped.done !== '1' || !skipped.layer)
       fail(`Esc did not skip and save the tour: ${JSON.stringify(skipped)}`);
-    // Settings > General > Show the tour again; a hidden area (the sidebar status) is left out; Next to the end.
-    const again = await w.evaluate(() => {
+    // Settings > General > Show the tour again: the first job's path, through the Models page and back, to the end.
+    const again = await w.evaluate(async () => {
       showSettingsView('general');
-      const status = document.getElementById('sbStatus');
-      const wasHidden = status.hidden;
-      status.hidden = true;
       document.getElementById('startTourBtn').click();
       const steps = [];
+      const views = [];
       for (let i = 0; i < 20 && isTourOpen(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
         steps.push(document.getElementById('tourCard').dataset.step);
+        views.push(`${currentView()}${currentView() === 'models' ? `:${_modelsTab}` : ''}`);
         document.getElementById('tourNext').click();
       }
-      status.hidden = wasHidden;
-      return { steps, view: currentView(), open: isTourOpen(), done: localStorage.getItem('tourDone') };
+      return { steps, views, view: currentView(), open: isTourOpen(), done: localStorage.getItem('tourDone') };
     });
-    if (again.steps.includes('gpu') || again.steps[0] !== 'drop' || again.steps.at(-1) !== 'settings')
+    const path = 'models,speech,translation,engine,drop,run,progress';
+    const where = 'workspace,models:asr,models:mt,workspace,workspace,workspace,workspace';
+    if (again.steps.join() !== path || again.views.join() !== where)
       fail(`Tour from Settings wrong: ${JSON.stringify(again)}`);
     if (again.view !== 'workspace' || again.open || again.done !== '1')
       fail(`Tour from Settings did not finish: ${JSON.stringify(again)}`);
