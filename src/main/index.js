@@ -7,8 +7,13 @@ let mainWindow = null;
 let cleaningUp = false;
 let quitRequested = false;
 
+// The app is called Ariora since 2.6.0. Everything that existing installs depend on keeps the old name: the data folder
+// (settings, models, history), the taskbar identity, the exe and the release file names.
+const LEGACY_NAME = 'WhisperSubTranslate';
+
 try {
-  app.setName('WhisperSubTranslate');
+  app.setPath('userData', path.join(app.getPath('appData'), LEGACY_NAME));
+  app.setName('Ariora');
   app.setAppUserModelId('com.whispersubtranslate.app');
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 } catch (error) {

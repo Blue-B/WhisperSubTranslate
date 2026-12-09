@@ -30,10 +30,11 @@
   "keywords": [],
   "author": "Blue-B",
   "license": "GPL-3.0",
-  "description": "Whisper 기반 자막 추출·번역 도구 (whisper.cpp)",
+  "description": "Ariora: 내 PC에서 돌아가는 AI 자막 추출, 번역 도구 (예전 이름 WhisperSubTranslate)",
   "build": {
     "appId": "com.whispersubtranslate.app",
-    "productName": "WhisperSubTranslate",
+    "productName": "Ariora",
+    "executableName": "WhisperSubTranslate",
     "afterPack": "scripts/afterPack.js",
     "electronFuses": {
       "runAsNode": false,
@@ -154,7 +155,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhisperSubTranslate"
+      "shortcutName": "Ariora"
     }
   },
   "devDependencies": {

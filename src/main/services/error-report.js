@@ -138,7 +138,7 @@ function buildErrorReport(input) {
   )
     lines.shift();
   const text = [
-    'WhisperSubTranslate error report',
+    'Ariora error report',
     `App version: ${payload.appVersion}`,
     `OS: ${payload.os}`,
     `CPU: ${payload.cpu}`,

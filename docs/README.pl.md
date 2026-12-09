@@ -1,4 +1,6 @@
-# WhisperSubTranslate
+# Ariora
+
+> Ariora do wersji 2.6.0 nazywała się **WhisperSubTranslate**. Ustawienia, modele i historia zostają.
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md) | Polski
 
@@ -11,7 +13,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="WhisperSubTranslate, główny interfejs" width="100%">
+    <img src="../assets/hero/hero.png" alt="Ariora, główny interfejs" width="100%">
   </picture>
 </p>
 
@@ -183,7 +185,7 @@ Domyślnie modele, pamięć podręczna i ustawienia znajdują się w `%APPDATA%`
 
 ### Odinstalowanie i porządki
 
-WhisperSubTranslate nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\whispersubtranslate`, a jeśli obok `WhisperSubTranslate.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
+Ariora nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\whispersubtranslate`, a jeśli obok `WhisperSubTranslate.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
 
 ## Współtworzenie
 
@@ -199,7 +201,7 @@ projektu.
 
 ## Współtwórcy
 
-Dziękujemy wszystkim, którzy pomagają ulepszać WhisperSubTranslate.
+Dziękujemy wszystkim, którzy pomagają ulepszać Ariora.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

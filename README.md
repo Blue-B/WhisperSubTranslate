@@ -1,4 +1,6 @@
-# WhisperSubTranslate
+# Ariora
+
+> Ariora was called **WhisperSubTranslate** until 2.6.0. Your settings, models and history carry over.
 
 English | [한국어](./docs/README.ko.md) | [日本語](./docs/README.ja.md) | [中文](./docs/README.zh.md) | [Polski](./docs/README.pl.md)
 
@@ -15,7 +17,7 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero/hero-dark.png">
-  <img src="assets/hero/hero.png" alt="WhisperSubTranslate main UI">
+  <img src="assets/hero/hero.png" alt="Ariora main UI">
 </picture>
 
 </details>
@@ -196,7 +198,7 @@ By default models, caches, and settings live under `%APPDATA%` (system SSD). To 
 
 ### Uninstall and cleanup
 
-WhisperSubTranslate has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\whispersubtranslate` by default, or the `portable-data` folder next to `WhisperSubTranslate.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
+Ariora has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\whispersubtranslate` by default, or the `portable-data` folder next to `WhisperSubTranslate.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
 
 ## Contributing
 
@@ -212,7 +214,7 @@ project maintainer.
 
 ## Contributors
 
-Thanks to everyone who helps make WhisperSubTranslate better.
+Thanks to everyone who helps make Ariora better.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

@@ -1,4 +1,4 @@
-// Interpolation / plural helpers for WhisperSubTranslate i18n.
+// Interpolation / plural helpers for Ariora i18n.
 // Merged with locales/<lang>.json by scripts/build-i18n.js to produce locales/i18n.js.
 // Translatable plain strings live in the JSON files; these are dev-managed.
 /* global module */
@@ -87,7 +87,7 @@ module.exports = {
       `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `다른 WhisperSubTranslate 창이 NVIDIA GPU 가속(CUDA)을 설치하고 있어요. 끝날 때까지 기다리는 동안에도 Vulkan/CPU로 계속 쓸 수 있어요`
+        ? `다른 Ariora 창이 NVIDIA GPU 가속(CUDA)을 설치하고 있어요. 끝날 때까지 기다리는 동안에도 Vulkan/CPU로 계속 쓸 수 있어요`
         : reason === 'readonly'
           ? `앱 폴더에 쓸 수 없어 NVIDIA GPU 가속(CUDA)을 설치할 수 없어요. 앱 폴더를 쓸 수 있는 위치(예: 문서 폴더)로 옮긴 뒤 다시 실행하세요. 그동안은 Vulkan/CPU로 실행돼요`
           : reason === 'app-drive'
@@ -196,7 +196,7 @@ module.exports = {
       `Not enough disk space to download v${version} automatically (${gb} GB needed on the app folder's drive)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `Another WhisperSubTranslate window is installing NVIDIA GPU acceleration (CUDA). Waiting for it; Vulkan/CPU remain usable meanwhile`
+        ? `Another Ariora window is installing NVIDIA GPU acceleration (CUDA). Waiting for it; Vulkan/CPU remain usable meanwhile`
         : reason === 'readonly'
           ? `The app folder is read-only, so NVIDIA GPU acceleration (CUDA) cannot be installed. Move the app folder to a writable place (for example a folder in Documents) and start it again. Running on Vulkan/CPU meanwhile`
           : reason === 'app-drive'
@@ -302,7 +302,7 @@ module.exports = {
       `v${version} を自動でダウンロードするディスク容量が足りません (アプリのフォルダーがあるドライブに ${gb}GB 必要)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `別の WhisperSubTranslate ウィンドウが NVIDIA GPU アクセラレーション (CUDA) をインストール中です。完了を待つ間も Vulkan/CPU は引き続き使えます`
+        ? `別の Ariora ウィンドウが NVIDIA GPU アクセラレーション (CUDA) をインストール中です。完了を待つ間も Vulkan/CPU は引き続き使えます`
         : reason === 'readonly'
           ? `アプリのフォルダーが書き込み不可のため、NVIDIA GPU アクセラレーション (CUDA) をインストールできません。アプリのフォルダーを書き込み可能な場所(例: ドキュメント内)に移動して再起動してください。それまでは Vulkan/CPU で実行します`
           : reason === 'app-drive'
@@ -405,7 +405,7 @@ module.exports = {
     updateNoSpace: (version, gb) => `磁盘空间不足，无法自动下载 v${version}（应用文件夹所在的驱动器需要 ${gb}GB）`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `另一个 WhisperSubTranslate 窗口正在安装 NVIDIA GPU 加速（CUDA）。等待期间仍可使用 Vulkan/CPU`
+        ? `另一个 Ariora 窗口正在安装 NVIDIA GPU 加速（CUDA）。等待期间仍可使用 Vulkan/CPU`
         : reason === 'readonly'
           ? `应用文件夹不可写，无法安装 NVIDIA GPU 加速（CUDA）。请把应用文件夹移到可写的位置（例如“文档”中的文件夹）后重新启动。期间使用 Vulkan/CPU 运行`
           : reason === 'app-drive'
@@ -515,7 +515,7 @@ module.exports = {
       `Za mało miejsca na dysku, aby automatycznie pobrać v${version} (potrzeba ${gb} GB na dysku z folderem aplikacji)`,
     cudaPackStatus: (state, percent, gb, reason) =>
       state === 'waiting'
-        ? `Inne okno WhisperSubTranslate instaluje przyspieszenie GPU NVIDIA (CUDA). Czekam na nie; w międzyczasie nadal działa Vulkan/CPU`
+        ? `Inne okno Ariora instaluje przyspieszenie GPU NVIDIA (CUDA). Czekam na nie; w międzyczasie nadal działa Vulkan/CPU`
         : reason === 'readonly'
           ? `Folder aplikacji jest tylko do odczytu, więc nie można zainstalować przyspieszenia GPU NVIDIA (CUDA). Przenieś folder aplikacji w miejsce z możliwością zapisu (np. folder w Dokumentach) i uruchom ją ponownie. W międzyczasie działa Vulkan/CPU`
           : reason === 'app-drive'

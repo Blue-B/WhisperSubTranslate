@@ -1,4 +1,6 @@
-# WhisperSubTranslate
+# Ariora
+
+> Ariora는 2.6.0 전까지 **WhisperSubTranslate**라는 이름이었습니다. 설정, 모델, 기록은 그대로 이어집니다.
 
 [English](../README.md) | 한국어 | [日本語](./README.ja.md) | [中文](./README.zh.md) | [Polski](./README.pl.md)
 
@@ -15,7 +17,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-  <img src="../assets/hero/hero.png" alt="WhisperSubTranslate 메인 화면">
+  <img src="../assets/hero/hero.png" alt="Ariora 메인 화면">
 </picture>
 
 </details>
@@ -134,7 +136,7 @@ Tencent Hy-MT3 모델을 한 번 다운로드해 자막을 오프라인으로 �
 
 ### 번역 품질 (오프라인 엔진)
 
-로컬 엔진은 Tencent Hy-MT3입니다(기본 1.8B, 선택 7B·30B-A3B). Tencent의 [Hy-MT3 보고서](https://arxiv.org/abs/2611.27673)에 표준 기계번역 벤치마크 결과가 있으며, 이는 모델 자체의 결과이고 WhisperSubTranslate 앱을 측정한 것은 아닙니다.
+로컬 엔진은 Tencent Hy-MT3입니다(기본 1.8B, 선택 7B·30B-A3B). Tencent의 [Hy-MT3 보고서](https://arxiv.org/abs/2611.27673)에 표준 기계번역 벤치마크 결과가 있으며, 이는 모델 자체의 결과이고 Ariora 앱을 측정한 것은 아닙니다.
 
 ![Tencent Hy-MT3 공식 벤치마크 결과](../assets/hy-mt3-benchmark.ko.png)
 
@@ -196,7 +198,7 @@ API 키는 사용 가능한 경우 OS 보안 저장소를 이용합니다 (위 L
 
 ### 삭제와 정리
 
-WhisperSubTranslate는 설치 프로그램이 없습니다. 앱을 지우려면 압축을 푼 폴더를 지우세요. 모델, 설정, 기록, 로그는 그 폴더가 아니라 앱 데이터 폴더에 있습니다. 기본은 `%APPDATA%\whispersubtranslate`이고, `WhisperSubTranslate.exe` 옆에 `portable-data` 폴더가 있으면 그 폴더입니다. **설정 → 정보 → 앱 데이터 위치**에서 실제 경로, 차지하는 용량, **폴더 열기** 버튼을 볼 수 있습니다. 앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 앱 데이터 폴더도 지우세요. 이름에 ASCII가 아닌 글자가 있는 Windows 계정에서는 음성 인식 모델이 따로 있는 폴더에 있을 수 있으며(위 표 참고), 같은 줄에 그 위치도 표시합니다.
+Ariora는 설치 프로그램이 없습니다. 앱을 지우려면 압축을 푼 폴더를 지우세요. 모델, 설정, 기록, 로그는 그 폴더가 아니라 앱 데이터 폴더에 있습니다. 기본은 `%APPDATA%\whispersubtranslate`이고, `WhisperSubTranslate.exe` 옆에 `portable-data` 폴더가 있으면 그 폴더입니다. **설정 → 정보 → 앱 데이터 위치**에서 실제 경로, 차지하는 용량, **폴더 열기** 버튼을 볼 수 있습니다. 앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 앱 데이터 폴더도 지우세요. 이름에 ASCII가 아닌 글자가 있는 Windows 계정에서는 음성 인식 모델이 따로 있는 폴더에 있을 수 있으며(위 표 참고), 같은 줄에 그 위치도 표시합니다.
 
 ## 기여
 
@@ -210,7 +212,7 @@ UI 언어나 번역 대상 추가는 [번역 가이드](./TRANSLATION.md)를 참
 
 ## 기여자
 
-WhisperSubTranslate를 함께 만들어주는 모든 분께 감사합니다.
+Ariora를 함께 만들어주는 모든 분께 감사합니다.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

@@ -1,4 +1,6 @@
-# WhisperSubTranslate
+# Ariora
+
+> Ariora 在 2.6.0 之前名为 **WhisperSubTranslate**。设置、模型和历史记录会保留。
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | 中文 | [Polski](./README.pl.md)
 
@@ -11,7 +13,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="WhisperSubTranslate 主界面" width="100%">
+    <img src="../assets/hero/hero.png" alt="Ariora 主界面" width="100%">
   </picture>
 </p>
 
@@ -121,7 +123,7 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 ### 翻译质量 (离线引擎)
 
-本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 WhisperSubTranslate 应用的测量。
+本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 Ariora 应用的测量。
 
 ![Tencent Hy-MT3 官方基准结果](../assets/hy-mt3-benchmark.zh.png)
 
@@ -183,7 +185,7 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 ### 卸载与清理
 
-WhisperSubTranslate 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\whispersubtranslate`；如果 `WhisperSubTranslate.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
+Ariora 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\whispersubtranslate`；如果 `WhisperSubTranslate.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
 
 ## 贡献
 
@@ -197,7 +199,7 @@ WhisperSubTranslate 没有安装程序：要删除应用，删除解压出来的
 
 ## 贡献者
 
-感谢所有让 WhisperSubTranslate 变得更好的人。
+感谢所有让 Ariora 变得更好的人。
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

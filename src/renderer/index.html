@@ -8,7 +8,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'"
     />
     <meta name="color-scheme" content="light dark" />
-    <title>WhisperSubTranslate</title>
+    <title>Ariora</title>
     <!-- Runs before the first paint so the saved appearance never flashes. -->
     <script src="theme-init.js"></script>
     <link rel="icon" type="image/png" sizes="256x256" href="../../assets/app-icon-256.png" />
@@ -19,7 +19,7 @@
     <!-- Icons: Lucide (ISC), 1.5px stroke, drawn with <svg class="icon"><use href="#i-name" /></svg> -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
       <defs>
-        <!-- App mark: full artwork and the simplified variant for 16-32 px (assets/logo-mark*.svg) -->
+        <!-- Ariora mark: an A whose crossbar is a subtitle line; full and 16-32 px variants (assets/logo-mark*.svg) -->
         <symbol id="logo-mark-sm" viewBox="0 0 1024 1024">
           <path
             d="M932.0 512.0 L931.9 609.8 L931.8 641.1 L931.5 663.7 L931.1 682.2 L930.6 698.0 L929.9 712.0 L929.2 724.6 L928.3 736.1 L927.3 746.7 L926.2 756.6 L925.0 765.9 L923.7 774.6 L922.2 782.8 L920.6 790.6 L918.9 798.0 L917.1 805.1 L915.1 811.8 L913.1 818.2 L910.8 824.4 L908.5 830.3 L906.1 836.0 L903.5 841.4 L900.7 846.6 L897.9 851.6 L894.9 856.4 L891.7 861.0 L888.4 865.4 L885.0 869.6 L881.4 873.7 L877.6 877.6 L873.7 881.4 L869.6 885.0 L865.4 888.4 L861.0 891.7 L856.4 894.9 L851.6 897.9 L846.6 900.7 L841.4 903.5 L836.0 906.1 L830.3 908.5 L824.4 910.8 L818.2 913.1 L811.8 915.1 L805.1 917.1 L798.0 918.9 L790.6 920.6 L782.8 922.2 L774.6 923.7 L765.9 925.0 L756.6 926.2 L746.7 927.3 L736.1 928.3 L724.6 929.2 L712.0 929.9 L698.0 930.6 L682.2 931.1 L663.7 931.5 L641.1 931.8 L609.8 931.9 L512.0 932.0 L414.2 931.9 L382.9 931.8 L360.3 931.5 L341.8 931.1 L326.0 930.6 L312.0 929.9 L299.4 929.2 L287.9 928.3 L277.3 927.3 L267.4 926.2 L258.1 925.0 L249.4 923.7 L241.2 922.2 L233.4 920.6 L226.0 918.9 L218.9 917.1 L212.2 915.1 L205.8 913.1 L199.6 910.8 L193.7 908.5 L188.0 906.1 L182.6 903.5 L177.4 900.7 L172.4 897.9 L167.6 894.9 L163.0 891.7 L158.6 888.4 L154.4 885.0 L150.3 881.4 L146.4 877.6 L142.6 873.7 L139.0 869.6 L135.6 865.4 L132.3 861.0 L129.1 856.4 L126.1 851.6 L123.3 846.6 L120.5 841.4 L117.9 836.0 L115.5 830.3 L113.2 824.4 L110.9 818.2 L108.9 811.8 L106.9 805.1 L105.1 798.0 L103.4 790.6 L101.8 782.8 L100.3 774.6 L99.0 765.9 L97.8 756.6 L96.7 746.7 L95.7 736.1 L94.8 724.6 L94.1 712.0 L93.4 698.0 L92.9 682.2 L92.5 663.7 L92.2 641.1 L92.1 609.8 L92.0 512.0 L92.1 414.2 L92.2 382.9 L92.5 360.3 L92.9 341.8 L93.4 326.0 L94.1 312.0 L94.8 299.4 L95.7 287.9 L96.7 277.3 L97.8 267.4 L99.0 258.1 L100.3 249.4 L101.8 241.2 L103.4 233.4 L105.1 226.0 L106.9 218.9 L108.9 212.2 L110.9 205.8 L113.2 199.6 L115.5 193.7 L117.9 188.0 L120.5 182.6 L123.3 177.4 L126.1 172.4 L129.1 167.6 L132.3 163.0 L135.6 158.6 L139.0 154.4 L142.6 150.3 L146.4 146.4 L150.3 142.6 L154.4 139.0 L158.6 135.6 L163.0 132.3 L167.6 129.1 L172.4 126.1 L177.4 123.3 L182.6 120.5 L188.0 117.9 L193.7 115.5 L199.6 113.2 L205.8 110.9 L212.2 108.9 L218.9 106.9 L226.0 105.1 L233.4 103.4 L241.2 101.8 L249.4 100.3 L258.1 99.0 L267.4 97.8 L277.3 96.7 L287.9 95.7 L299.4 94.8 L312.0 94.1 L326.0 93.4 L341.8 92.9 L360.3 92.5 L382.9 92.2 L414.2 92.1 L512.0 92.0 L609.8 92.1 L641.1 92.2 L663.7 92.5 L682.2 92.9 L698.0 93.4 L712.0 94.1 L724.6 94.8 L736.1 95.7 L746.7 96.7 L756.6 97.8 L765.9 99.0 L774.6 100.3 L782.8 101.8 L790.6 103.4 L798.0 105.1 L805.1 106.9 L811.8 108.9 L818.2 110.9 L824.4 113.2 L830.3 115.5 L836.0 117.9 L841.4 120.5 L846.6 123.3 L851.6 126.1 L856.4 129.1 L861.0 132.3 L865.4 135.6 L869.6 139.0 L873.7 142.6 L877.6 146.4 L881.4 150.3 L885.0 154.4 L888.4 158.6 L891.7 163.0 L894.9 167.6 L897.9 172.4 L900.7 177.4 L903.5 182.6 L906.1 188.0 L908.5 193.7 L910.8 199.6 L913.1 205.8 L915.1 212.2 L917.1 218.9 L918.9 226.0 L920.6 233.4 L922.2 241.2 L923.7 249.4 L925.0 258.1 L926.2 267.4 L927.3 277.3 L928.3 287.9 L929.2 299.4 L929.9 312.0 L930.6 326.0 L931.1 341.8 L931.5 360.3 L931.8 382.9 L931.9 414.2Z"
@@ -27,23 +27,10 @@
             stroke="#E6DDD2"
             stroke-width="3"
           />
-          <g transform="translate(0,-6)" stroke-linejoin="round" stroke-linecap="round">
-            <path
-              d="M312 424 C312 306 396 220 512 220 C628 220 712 306 712 424 C712 500 746 560 758 636 C764 668 752 684 736 684 A76 40 0 0 1 584 684 A76 40 0 0 1 432 684 A76 40 0 0 1 280 684 C264 684 258 668 266 636 C278 560 312 500 312 424 Z"
-              fill="#FFFDF9"
-              stroke="#18181B"
-              stroke-width="34"
-            />
-            <path
-              d="M292 480 Q512 580 732 480 L740 570 Q512 676 284 570 Z"
-              fill="#F0533B"
-              stroke="#18181B"
-              stroke-width="34"
-            />
-            <ellipse cx="450" cy="362" rx="30" ry="46" fill="#18181B" />
-            <ellipse cx="574" cy="362" rx="30" ry="46" fill="#18181B" />
-            <rect x="318" y="770" width="388" height="76" rx="38" fill="#F0533B" />
+          <g fill="none" stroke="#18181B" stroke-width="120" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M300 776 L512 250 L724 776" />
           </g>
+          <rect x="352" y="562" width="320" height="88" rx="44" fill="#F0533B" />
         </symbol>
         <symbol id="logo-mark" viewBox="0 0 1024 1024">
           <path
@@ -52,30 +39,10 @@
             stroke="#E6DDD2"
             stroke-width="3"
           />
-          <g transform="translate(0,-4)" stroke-linejoin="round" stroke-linecap="round">
-            <path
-              d="M318 420 C318 310 400 226 512 226 C624 226 706 310 706 420 C706 500 740 560 752 640 C758 672 748 690 734 690 A74 36 0 0 1 586 690 A74 36 0 0 1 438 690 A74 36 0 0 1 290 690 C276 690 266 672 272 640 C284 560 318 500 318 420 Z"
-              fill="#FFFDF9"
-              stroke="#18181B"
-              stroke-width="20"
-            />
-            <path d="M640 594 L714 564 L744 640 L682 668 Z" fill="#F0533B" stroke="#18181B" stroke-width="20" />
-            <path
-              d="M300 470 Q512 562 724 470 L732 540 Q512 644 292 540 Z"
-              fill="#F0533B"
-              stroke="#18181B"
-              stroke-width="20"
-            />
-            <ellipse cx="452" cy="366" rx="21" ry="33" fill="#18181B" />
-            <ellipse cx="572" cy="366" rx="21" ry="33" fill="#18181B" />
-            <path
-              d="M480 410 L544 410 Q544 464 512 466 Q480 464 480 410 Z"
-              fill="#18181B"
-              stroke="#18181B"
-              stroke-width="6"
-            />
-            <rect x="332" y="770" width="360" height="56" rx="28" fill="#F0533B" />
+          <g fill="none" stroke="#18181B" stroke-width="96" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M300 776 L512 250 L724 776" />
           </g>
+          <rect x="352" y="562" width="320" height="76" rx="38" fill="#F0533B" />
         </symbol>
 
         <symbol id="i-audio-waveform" viewBox="0 0 24 24">
@@ -335,7 +302,7 @@
       <aside class="sidebar" id="sidebar">
         <div class="sb-brand">
           <svg class="logo-mark logo-sb" aria-hidden="true"><use href="#logo-mark-sm" /></svg>
-          <span class="sb-name">WhisperSubTranslate</span>
+          <span class="sb-name">Ariora</span>
         </div>
 
         <nav class="sb-nav" aria-label="Navigation">
@@ -1802,7 +1769,7 @@
                   <div class="group about-card">
                     <svg class="logo-mark logo-lg" aria-hidden="true"><use href="#logo-mark" /></svg>
                     <div class="about-text">
-                      <p class="about-name">WhisperSubTranslate</p>
+                      <p class="about-name">Ariora</p>
                       <p class="helper">
                         <span data-i18n="aboutVersion">버전</span>
                         <span id="versionBadge" class="version-badge mono">v2.6.0</span>

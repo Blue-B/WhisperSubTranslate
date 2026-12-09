@@ -1,4 +1,6 @@
-# WhisperSubTranslate
+# Ariora
+
+> Ariora は 2.6.0 まで **WhisperSubTranslate** という名前でした。設定、モデル、履歴はそのまま引き継がれます。
 
 [English](../README.md) | [한국어](./README.ko.md) | 日本語 | [中文](./README.zh.md) | [Polski](./README.pl.md)
 
@@ -11,7 +13,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="WhisperSubTranslate メイン画面" width="100%">
+    <img src="../assets/hero/hero.png" alt="Ariora メイン画面" width="100%">
   </picture>
 </p>
 
@@ -121,7 +123,7 @@ Tencent Hy-MT3 モデルを一度ダウンロードして字幕をオフライ�
 
 ### 翻訳品質 (オフラインエンジン)
 
-ローカルエンジンは Tencent Hy-MT3 です(既定 1.8B、オプション 7B・30B-A3B)。Tencent の [Hy-MT3 レポート](https://arxiv.org/abs/2611.27673) に標準的な機械翻訳ベンチマークの結果があります。これはモデル自体の結果で、WhisperSubTranslate アプリを測定したものではありません。
+ローカルエンジンは Tencent Hy-MT3 です(既定 1.8B、オプション 7B・30B-A3B)。Tencent の [Hy-MT3 レポート](https://arxiv.org/abs/2611.27673) に標準的な機械翻訳ベンチマークの結果があります。これはモデル自体の結果で、Ariora アプリを測定したものではありません。
 
 ![Tencent Hy-MT3 公式ベンチマーク結果](../assets/hy-mt3-benchmark.ja.png)
 
@@ -183,7 +185,7 @@ API キーは利用可能な場合に OS のセキュア保存を使います (�
 
 ### アンインストールと後片付け
 
-WhisperSubTranslate にはインストーラーがありません。アプリを削除するには、展開したフォルダーを削除してください。モデル、設定、履歴、ログはそのフォルダーではなくアプリのデータフォルダーにあります。既定は `%APPDATA%\whispersubtranslate` で、`WhisperSubTranslate.exe` の隣に `portable-data` フォルダーがあればそのフォルダーです。**設定 → 情報 → アプリのデータの場所**で、実際のパス、使用中の容量、**フォルダーを開く**ボタンを確認できます。アプリのフォルダーを消してもモデルは残ります。すべて消すには、アプリのデータフォルダーも削除してください。名前に ASCII 以外の文字を含む Windows アカウントでは、音声認識モデルが別のフォルダーにあることがあり（上の表を参照）、同じ行にその場所も表示されます。
+Ariora にはインストーラーがありません。アプリを削除するには、展開したフォルダーを削除してください。モデル、設定、履歴、ログはそのフォルダーではなくアプリのデータフォルダーにあります。既定は `%APPDATA%\whispersubtranslate` で、`WhisperSubTranslate.exe` の隣に `portable-data` フォルダーがあればそのフォルダーです。**設定 → 情報 → アプリのデータの場所**で、実際のパス、使用中の容量、**フォルダーを開く**ボタンを確認できます。アプリのフォルダーを消してもモデルは残ります。すべて消すには、アプリのデータフォルダーも削除してください。名前に ASCII 以外の文字を含む Windows アカウントでは、音声認識モデルが別のフォルダーにあることがあり（上の表を参照）、同じ行にその場所も表示されます。
 
 ## 貢献
 
@@ -197,7 +199,7 @@ UI 言語または翻訳対象の追加は [翻訳ガイド](./TRANSLATION.md) �
 
 ## 貢献者
 
-WhisperSubTranslate をより良くしてくれるすべての方に感謝します。
+Ariora をより良くしてくれるすべての方に感謝します。
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>
