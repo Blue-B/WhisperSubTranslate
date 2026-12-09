@@ -739,6 +739,10 @@ function initRunMoreMenu() {
     if (!menu.hidden) return closeRunMoreMenu();
     hideReportCoach(); // the open menu would cover the hint
     menu.hidden = false;
+    // Under the ⋯ button, right edges lined up, kept inside the window (fixed, so no panel edge cuts it off).
+    const rect = button.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(rect.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${rect.bottom + 6}px`;
     button.setAttribute('aria-expanded', 'true');
     menu.querySelector('button:not([hidden])')?.focus();
   });
@@ -751,6 +755,7 @@ function initRunMoreMenu() {
       button.focus();
     }
   });
+  window.addEventListener('resize', () => closeRunMoreMenu());
 }
 
 function closeLanguageMenu() {
@@ -769,6 +774,10 @@ function initLanguageMenu() {
     if (!open) return closeLanguageMenu();
     renderLanguageMenu();
     menu.hidden = false;
+    // Above the globe button, right edges lined up, kept inside the window.
+    const rect = button.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(rect.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 8)}px`;
     button.setAttribute('aria-expanded', 'true');
     menu.querySelector('[aria-checked="true"]')?.focus();
   });
@@ -781,6 +790,7 @@ function initLanguageMenu() {
       button.focus();
     }
   });
+  window.addEventListener('resize', () => closeLanguageMenu());
 }
 
 // The sample subtitle cards on the empty stage: one line in the interface language and two in other languages.

@@ -441,16 +441,17 @@ textarea:focus-visible {
   border-radius: inherit;
   transition: width 0.3s var(--ease);
 }
+/* Unknown length: the whole bar breathes softly instead of a block running across it. */
 .thin-progress.indeterminate > div {
-  width: 40%;
-  animation: slide 1.4s var(--ease) infinite;
+  width: 100%;
+  animation: breathe 1.6s ease-in-out infinite alternate;
 }
-@keyframes slide {
+@keyframes breathe {
   from {
-    transform: translateX(-100%);
+    opacity: 0.25;
   }
   to {
-    transform: translateX(250%);
+    opacity: 0.85;
   }
 }
 
@@ -1072,6 +1073,9 @@ textarea:focus-visible {
   padding: 0 2px;
   border-bottom: 1px solid var(--separator);
 }
+.insp-row {
+  padding-block: 6px; /* the select inside keeps a little room from the line under it */
+}
 .insp-body > :last-child:is(.insp-row, .insp-check, .insp-link) {
   border-bottom: 0;
 }
@@ -1411,8 +1415,8 @@ textarea:focus-visible {
 
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  gap: 2px;
+  padding: 4px;
+  gap: 4px;
   background: var(--bg-sunken);
   border: 1px solid var(--separator);
   border-radius: var(--r-md);
@@ -1421,8 +1425,8 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 12px;
   border-radius: 6px;
   color: var(--text-2);
   font-weight: 500;
@@ -1608,14 +1612,10 @@ textarea:focus-visible {
   position: relative;
   overflow: hidden;
 }
-.cue-skeleton .sk::after,
-.sk-shimmer::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent);
-  transform: translateX(-100%);
-  animation: shimmer 1.6s var(--ease) infinite;
+/* Placeholder lines breathe softly while the text is on its way (no sweep running across them). */
+.cue-skeleton .sk,
+.sk-shimmer {
+  animation: breathe-soft 1.6s ease-in-out infinite alternate;
 }
 .cue-tr.is-pending {
   height: 10px;
@@ -1624,9 +1624,12 @@ textarea:focus-visible {
   border-radius: var(--r-pill);
   background: var(--bg-sunken);
 }
-@keyframes shimmer {
+@keyframes breathe-soft {
+  from {
+    opacity: 1;
+  }
   to {
-    transform: translateX(100%);
+    opacity: 0.55;
   }
 }
 .doc-error-details summary {
@@ -4554,7 +4557,7 @@ button.wiz-row:hover {
 }
 .place-bar .place-net,
 .place-key .place-net {
-  background: repeating-linear-gradient(135deg, var(--text-3) 0 4px, transparent 4px 7px);
+  background: color-mix(in srgb, var(--text-3) 28%, transparent);
   box-shadow: inset 0 0 0 1px var(--text-3);
 }
 .wiz-choose .wiz-row[aria-checked='true'] {
@@ -4653,10 +4656,9 @@ button.wiz-row:hover {
   background: var(--bg-hover);
   color: var(--text);
 }
+/* Fixed to the window (placed over the globe button by shell.js) so no panel edge can cut it off. */
 .sb-lang-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
+  position: fixed;
   z-index: 60;
   min-width: 160px;
   padding: 6px;
@@ -5144,10 +5146,9 @@ button.wiz-row:hover {
   padding: 0;
   justify-content: center;
 }
+/* Fixed to the window (placed under the ⋯ button by shell.js) so no panel edge can cut it off. */
 .run-more-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  position: fixed;
   z-index: 60;
   min-width: 180px;
   padding: 6px;
