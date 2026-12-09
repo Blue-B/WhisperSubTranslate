@@ -45,7 +45,7 @@
   "labelLanguage": "Język mówiony",
   "langStatusInfo": "Zalecane: Automatyczne wykrywanie języka dla każdego pliku\nStały: Użyj tego samego języka dla wszystkich plików",
   "labelDevice": "Urządzenie",
-  "labelTranslation": "Tłumaczenie",
+  "labelTranslation": "Sposób tłumaczenia",
   "runBtn": "Rozpocznij ekstrakcję",
   "clearQueueWaiting": "Usuń oczekujące pliki",
   "selectFileBtn": "Wybierz pliki",
@@ -191,7 +191,7 @@
   "trDeepL": "DeepL (wymagany klucz API)",
   "trChatGPT": "OpenAI (Wymagany klucz API)",
   "trGemini": "Gemini (Darmowy: ~250 napisów/dzień, Płatny: opłata za użycie)",
-  "trLocal": "Local, Offline (Hy-MT3)",
+  "trLocal": "Na tym komputerze (Hy-MT3)",
   "localModelInstalledHtml": "&#10003; Model Hy-MT zainstalowany",
   "localModelDownloadingHtml": "Pobieranie Hy-MT...",
   "localModelMissingHtml": "Model Hy-MT nie zainstalowany — auto-pobiera się przy starcie",
@@ -684,5 +684,11 @@
   "modelStateInstalled": "Zainstalowany",
   "modelStateNotYet": "Jeszcze niepobrany, pobierze się przy pierwszym użyciu",
   "modelsCurrentSpeech": "Używany model mowy",
-  "modelsCurrentTranslation": "Używany model tłumaczenia"
+  "modelsCurrentTranslation": "Używany model tłumaczenia",
+  "modelRecommendedMark": "Polecany",
+  "modelsRecommendedSpeech": "Polecany model mowy, jeszcze niewybrany",
+  "modelNotChosen": "Jeszcze niewybrany",
+  "modelsTranslationOff": "Tłumaczenie jest wyłączone. Wybierz model poniżej, aby tłumaczyć na tym komputerze",
+  "modelsOnlineTitle": "Tłumacze online",
+  "modelsOnlineBtn": "Wybierz w ustawieniach"
 }

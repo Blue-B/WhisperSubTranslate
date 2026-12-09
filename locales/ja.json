@@ -45,7 +45,7 @@
   "labelLanguage": "話している言語",
   "langStatusInfo": "推奨: ファイルごとに自動検出\n固定: すべてのファイルで同じ言語を使用",
   "labelDevice": "処理デバイス",
-  "labelTranslation": "翻訳設定",
+  "labelTranslation": "翻訳方法",
   "runBtn": "抽出開始",
   "clearQueueWaiting": "待機ファイルを削除",
   "selectFileBtn": "ファイルを選ぶ",
@@ -191,7 +191,7 @@
   "trDeepL": "DeepL（APIキー必要）",
   "trChatGPT": "OpenAI（APIキー必要）",
   "trGemini": "Gemini（無料: 1日約250字幕、有料: 従量課金）",
-  "trLocal": "Local・オフライン (Hy-MT3)",
+  "trLocal": "このPCで翻訳 (Hy-MT3)",
   "localModelInstalledHtml": "&#10003; Hy-MTモデルインストール済み",
   "localModelDownloadingHtml": "Hy-MT ダウンロード中...",
   "localModelMissingHtml": "Hy-MTモデル未インストール — 開始時に自動ダウンロード",
@@ -684,5 +684,11 @@
   "modelStateInstalled": "インストール済み",
   "modelStateNotYet": "未ダウンロード、初めて使うときにダウンロード",
   "modelsCurrentSpeech": "使用中の音声認識モデル",
-  "modelsCurrentTranslation": "使用中の翻訳モデル"
+  "modelsCurrentTranslation": "使用中の翻訳モデル",
+  "modelRecommendedMark": "おすすめ",
+  "modelsRecommendedSpeech": "おすすめの音声認識モデル(まだ選んでいません)",
+  "modelNotChosen": "未選択",
+  "modelsTranslationOff": "翻訳はオフです。下でモデルを選ぶと、このPCで翻訳します",
+  "modelsOnlineTitle": "オンライン翻訳",
+  "modelsOnlineBtn": "設定で選ぶ"
 }

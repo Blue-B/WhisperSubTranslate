@@ -45,7 +45,7 @@
   "labelLanguage": "Language heard",
   "langStatusInfo": "Recommended: Auto-detect language per file\nFixed: Use the same language for all files",
   "labelDevice": "Processing device",
-  "labelTranslation": "Translation",
+  "labelTranslation": "Translation method",
   "runBtn": "Start Extraction",
   "clearQueueWaiting": "Remove waiting files",
   "selectFileBtn": "Choose files",
@@ -191,7 +191,7 @@
   "trDeepL": "DeepL (API key required)",
   "trChatGPT": "OpenAI (Requires API key)",
   "trGemini": "Gemini (Free: ~250 subs/day, Paid: pay-as-you-go)",
-  "trLocal": "Local, Offline (Hy-MT3)",
+  "trLocal": "On this PC (Hy-MT3)",
   "localModelInstalledHtml": "&#10003; Hy-MT model installed",
   "localModelDownloadingHtml": "Downloading Hy-MT...",
   "localModelMissingHtml": "Hy-MT model not installed — auto-downloads on start",
@@ -684,5 +684,11 @@
   "modelStateInstalled": "Installed",
   "modelStateNotYet": "Not downloaded yet, downloads on first use",
   "modelsCurrentSpeech": "Speech model in use",
-  "modelsCurrentTranslation": "Translation model in use"
+  "modelsCurrentTranslation": "Translation model in use",
+  "modelRecommendedMark": "Recommended",
+  "modelsRecommendedSpeech": "Recommended speech model, not chosen yet",
+  "modelNotChosen": "Not chosen yet",
+  "modelsTranslationOff": "Translation is off. Pick a model below to translate on this PC",
+  "modelsOnlineTitle": "Online translators",
+  "modelsOnlineBtn": "Choose in Settings"
 }

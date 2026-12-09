@@ -59,7 +59,8 @@ function renderCudaPackStatus(lang = currentUiLang) {
   if (!box) return;
   const status = _cudaPackStatus;
   if (typeof renderGpuStatus === 'function') renderGpuStatus();
-  const shown = !!status?.enabled && !['inactive', 'missing'].includes(status.state);
+  // Installed is the normal state of an NVIDIA PC: the row shows only while the pack is on its way or needs a look.
+  const shown = !!status?.enabled && !['inactive', 'missing', 'active'].includes(status.state);
   box.style.display = shown ? '' : 'none';
   if (!shown) return;
   const l = I18N[lang] || I18N.ko;
@@ -749,10 +750,18 @@ async function refreshSettingsModelRows() {
   const speech = catalog.find(
     (m) => m.category === 'asr' && (m.whisperKey === speechValue || m.id === `whisper-${speechValue}`)
   );
+  const speechInstalled = !!availableModels?.[speechValue];
+  const speechName = speech ? _modelDisplayName(d, speech) : speechValue || '-';
+  const notChosen = !speechInstalled && localStorage.getItem('speechNotChosen') === '1';
   const speechEl = document.getElementById('settingsSpeechModel');
-  if (speechEl) speechEl.textContent = speech ? _modelDisplayName(d, speech) : speechValue || '-';
+  if (speechEl) speechEl.textContent = notChosen ? d.modelNotChosen : speechName;
   const speechState = document.getElementById('settingsSpeechModelState');
-  if (speechState) speechState.textContent = speechValue ? state(!!availableModels?.[speechValue]) : '';
+  if (speechState)
+    speechState.textContent = notChosen
+      ? `${d.modelRecommendedMark}: ${speechName}`
+      : speechValue
+        ? state(speechInstalled)
+        : '';
   const local = catalog.find((m) => m.hyId && m.hyId === localSelect?.value);
   const localEl = document.getElementById('settingsLocalModel');
   if (localEl) localEl.textContent = local ? _modelDisplayName(d, local) : '-';

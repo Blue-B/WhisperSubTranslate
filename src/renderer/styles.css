@@ -3677,6 +3677,19 @@ select.form-input {
   border: 1px solid var(--card-border);
   overflow: hidden;
 }
+.model-online {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--card-border);
+}
+.model-online-text {
+  flex: 1;
+  min-width: 0;
+}
 .model-feature-eyebrow {
   margin-bottom: 2px;
   color: var(--text-2);

@@ -905,7 +905,9 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
           ? D.wizChooseRecommended
           : ''
         : v === inUse
-          ? D.modelSelected
+          ? opts.notChosen
+            ? D.modelRecommendedMark
+            : D.modelSelected
           : installedSet.has(v.id)
             ? D.modelInstalled
             : '';
@@ -918,7 +920,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
   const selected = opts.selectable && m.id === opts.pickedId;
   // The level the dial points at: "Use this" when it is not the selected model, then Get or Installed / Delete.
   const use =
-    m === inUse
+    m === inUse && !opts.notChosen
       ? ''
       : `<button type="button" class="btn btn-primary btn-sm" data-model-action="use" data-model-id="${m.id}">${_esc(D.modelUseBtn)}</button>`;
   const actions = opts.selectable
@@ -926,7 +928,7 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
     : `<div class="model-row-actions">${use}${_modelActionsHtml(D, m, installedSet.has(m.id))}</div>`;
   return `<div class="model-row model-family${opts.selectable ? ' is-selectable' : ''}" data-card-id="${m.id}" data-cat="${speech ? 'asr' : 'mt'}"${opts.selectable ? ` role="radio" aria-checked="${selected}"` : ''}>
       <div class="model-row-info">
-        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc(D.modelSelected || '')}</span>` : ''}</h3>
+        <h3 class="model-row-name">${_esc(title)}${engine ? `<span class="model-row-engine">${engine}</span>` : ''}${rows.includes(inUse) ? `<span class="model-inuse-mark">${_esc((opts.notChosen ? D.modelRecommendedMark : D.modelSelected) || '')}</span>` : ''}</h3>
         ${note ? `<p class="model-row-note">${_esc(note)}${group === 'cohere' ? ` <span class="lang-count" tabindex="0" title="${_esc(D.cohereLangList)}">${_esc(D.cohereLangCount)}</span>` : ''}</p>` : ''}
       </div>
       <div class="model-row-fit" data-meta="fit" data-tone="${fit.tone}" title="${_esc([why, _requirementText(D, m)].filter(Boolean).join('\n'))}">${verdict ? `<span class="fit-dot"></span><span>${_esc(verdict)}</span>` : ''}</div>
@@ -952,7 +954,19 @@ function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) 
     </div>`;
 }
 
-function _modelFeatureHtml(D, m, installed) {
+// After the first-run "Download later" the app keeps a recommended model so a job can ask for it, but nothing was
+// chosen: shown as Recommended, not Selected, until the user picks a model (Use this) or its file is downloaded.
+function _modelNotChosen(m, installedSet) {
+  if (!m) return false;
+  const key = m.category === 'translation' ? 'translationNotChosen' : 'speechNotChosen';
+  if (installedSet.has(m.id)) {
+    localStorage.removeItem(key); // downloaded: from now on it is the chosen model
+    return false;
+  }
+  return localStorage.getItem(key) === '1';
+}
+
+function _modelFeatureHtml(D, m, installed, notChosen = false) {
   const speed = (D.modelSpeed && D.modelSpeed[m.speedKey]) || m.speedKey;
   const size = m.size.replace('~', '');
   // What the app uses now and whether its file is on this PC; Get / Delete live in the cards below.
@@ -963,7 +977,7 @@ function _modelFeatureHtml(D, m, installed) {
   return `<div class="model-feature" data-card-id="${m.id}" data-cat="${m.category === 'translation' ? 'mt' : 'asr'}">
       ${wispyMarkup('idle', 'wispy-feature')}
       <div class="model-feature-body">
-        <p class="model-feature-eyebrow">${_esc(m.category === 'translation' ? D.modelsCurrentTranslation : D.modelsCurrentSpeech)}</p>
+        <p class="model-feature-eyebrow">${_esc(notChosen ? D.modelsRecommendedSpeech : m.category === 'translation' ? D.modelsCurrentTranslation : D.modelsCurrentSpeech)}</p>
         <h2 class="model-feature-name">${_esc(_modelDisplayName(D, m))}${status}</h2>
         <p class="model-row-desc">${_esc((D.modelDescriptions && D.modelDescriptions[m.id]) || m.desc)}</p>
         <p class="model-facts">
@@ -1132,8 +1146,11 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
     renderResourceStrip(strip, hw, resourceNeeds(speech?.id, translation?.id, hw));
   }
   let html = '';
-  if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id));
-  else if (tab === 'mt') html += `<p class="models-note">${_esc(D.modelsOtherEngine || '')}</p>`;
+  const notChosen = _modelNotChosen(inUse, installedSet);
+  const method = document.getElementById('translationSelect')?.value || 'none';
+  if (inUse) html += _modelFeatureHtml(D, inUse, installedSet.has(inUse.id), notChosen);
+  else if (tab === 'mt')
+    html += `<p class="models-note">${_esc((method === 'none' ? D.modelsTranslationOff : D.modelsOtherEngine) || '')}</p>`;
   const families = modelFamilies(tab);
   html += dialGuideHtml(tab === 'asr' ? D.modelsGuideSpeech : D.modelsGuideTranslation);
   for (const { group, rows } of families) {
@@ -1142,7 +1159,24 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       : '';
     html += `<section class="model-group">
       ${heading}
-      <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse)}</div>
+      <div class="model-list">${_modelFamilyHtml(D, group, rows, installedSet, fits, inUse, { notChosen })}</div>
+    </section>`;
+  }
+  // Online translators have no model file; they are chosen (with their API key) in Settings > Translation.
+  if (tab === 'mt') {
+    const onlineInUse = !['none', 'local'].includes(method);
+    const engine = onlineInUse
+      ? document.getElementById('translationSelect').selectedOptions[0]?.textContent || ''
+      : '';
+    html += `<section class="model-group">
+      <h2 class="model-group-title">${_esc(D.modelsOnlineTitle)}</h2>
+      <div class="model-online">
+        <div class="model-online-text">
+          <h3 class="model-row-name">${_esc(D.wizOnlineName)}${onlineInUse ? `<span class="model-inuse-mark">${_esc(D.modelSelected)}</span>` : ''}</h3>
+          <p class="model-row-note">${_esc(onlineInUse ? engine : D.wizOnlineReason)}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-model-action="online">${_esc(D.modelsOnlineBtn)}</button>
+      </div>
     </section>`;
   }
 
@@ -1184,6 +1218,8 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       await downloadCatalogModel(m);
     });
   });
+
+  grid.querySelector('[data-model-action="online"]')?.addEventListener('click', () => openSettingsShell('translation'));
 
   grid.querySelectorAll('[data-model-action="use"]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1268,8 +1304,10 @@ function useCatalogModel(m) {
   if (m.category === 'translation') {
     change('translationSelect', 'local');
     change('localModelSelect', m.hyId);
+    localStorage.removeItem('translationNotChosen');
   } else {
     change('modelSelect', m.whisperKey || m.id.replace(/^whisper-/, ''));
+    localStorage.removeItem('speechNotChosen');
   }
   renderModels();
 }

@@ -45,7 +45,7 @@
   "labelLanguage": "说话的语言",
   "langStatusInfo": "推荐: 每个文件自动检测\n固定: 所有文件使用同一种语言",
   "labelDevice": "处理设备",
-  "labelTranslation": "翻译设置",
+  "labelTranslation": "翻译方式",
   "runBtn": "开始提取",
   "clearQueueWaiting": "删除等待文件",
   "selectFileBtn": "选择文件",
@@ -191,7 +191,7 @@
   "trDeepL": "DeepL（需要 API 密钥）",
   "trChatGPT": "OpenAI（需API密钥）",
   "trGemini": "Gemini（免费: 每日约250字幕，付费: 按用量计费）",
-  "trLocal": "Local，离线（Hy-MT3）",
+  "trLocal": "在这台电脑上翻译 (Hy-MT3)",
   "localModelInstalledHtml": "&#10003; Hy-MT模型已安装",
   "localModelDownloadingHtml": "正在下载 Hy-MT...",
   "localModelMissingHtml": "Hy-MT模型未安装 — 启动时自动下载",
@@ -684,5 +684,11 @@
   "modelStateInstalled": "已安装",
   "modelStateNotYet": "尚未下载，首次使用时下载",
   "modelsCurrentSpeech": "当前语音识别模型",
-  "modelsCurrentTranslation": "当前翻译模型"
+  "modelsCurrentTranslation": "当前翻译模型",
+  "modelRecommendedMark": "推荐",
+  "modelsRecommendedSpeech": "推荐的语音识别模型，尚未选择",
+  "modelNotChosen": "尚未选择",
+  "modelsTranslationOff": "翻译已关闭。在下方选择模型即可在这台电脑上翻译",
+  "modelsOnlineTitle": "在线翻译",
+  "modelsOnlineBtn": "在设置中选择"
 }
