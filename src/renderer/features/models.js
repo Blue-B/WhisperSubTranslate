@@ -726,7 +726,7 @@ function _modelActionsHtml(D, m, installed, level = '') {
       <button type="button" class="model-quiet" data-model-action="cancel-download" data-model-id="${m.id}">${_esc(D.btnCancel || 'Cancel')}</button>`;
   }
   const size = m.size.replace('~', '');
-  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(of + (D.modelGetBtn || 'Get'))} ${_esc(size)}</span></button>`;
+  return `<button type="button" class="btn btn-secondary btn-sm model-get" data-model-action="download" data-model-id="${m.id}">${iconSvg('download')}<span>${_esc(level ? D.modelGetLevel(level, size) : `${D.modelGetBtn || 'Get'} ${size}`)}</span></button>`;
 }
 
 function _modelProgressLine(m) {

@@ -24,12 +24,12 @@ Ariora itself.
 
 ## Fonts and icons (bundled into the app, `src/renderer/`)
 
-| Component                            | Version / artifact                                                                                                    | License                                      | Source                                                              |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| Geist (Latin UI font)                | `fonts/Geist-Variable.woff2` v1.9                                                                                     | SIL OFL 1.1 (`fonts/LICENSE-Geist.txt`)      | [vercel/geist-font](https://github.com/vercel/geist-font)           |
-| Geist Mono (timecodes, sizes)        | `fonts/GeistMono-Variable.woff2` v1.9                                                                                 | SIL OFL 1.1 (`fonts/LICENSE-Geist.txt`)      | [vercel/geist-font](https://github.com/vercel/geist-font)           |
-| Pretendard Variable (Korean UI font) | `fonts/PretendardVariable-Hangul.woff2` v1.3.9, subset to Hangul syllables, compatibility jamo and common punctuation | SIL OFL 1.1 (`fonts/LICENSE-Pretendard.txt`) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) |
-| Lucide (line icons)                  | selected icons inlined as an SVG sprite in `index.html`                                                               | ISC                                          | [lucide-icons/lucide](https://github.com/lucide-icons/lucide)       |
+| Component                            | Version / artifact                                                                                                    | License                                      | Source                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
+| Figtree (Latin UI font)              | `fonts/Figtree-latin.woff2`, `fonts/Figtree-latin-ext.woff2` (variable 300-900, Google Fonts subsets)                 | OFL-1.1                                      | [erikdkennedy/figtree](https://github.com/erikdkennedy/figtree)           |
+| Red Hat Mono (timecodes, sizes)      | `fonts/RedHatMono-latin.woff2`, `fonts/RedHatMono-latin-ext.woff2` (variable 300-700, Google Fonts subsets)           | OFL-1.1                                      | [RedHatOfficial/RedHatFont](https://github.com/RedHatOfficial/RedHatFont) |
+| Pretendard Variable (Korean UI font) | `fonts/PretendardVariable-Hangul.woff2` v1.3.9, subset to Hangul syllables, compatibility jamo and common punctuation | SIL OFL 1.1 (`fonts/LICENSE-Pretendard.txt`) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard)       |
+| Lucide (line icons)                  | selected icons inlined as an SVG sprite in `index.html`                                                               | ISC                                          | [lucide-icons/lucide](https://github.com/lucide-icons/lucide)             |
 
 Japanese and Chinese text uses the system fonts (Yu Gothic UI, Microsoft YaHei UI).
 

@@ -1,7 +1,7 @@
 /* ==========================================================================
    Ariora — design system v6
    One token set per theme (light is the default). Rules:
-   - One accent (coral). White text sits on --accent-strong (4.6:1); the lighter --accent is for fills,
+   - One accent (coral). White text sits on --accent-strong (4.7:1); the lighter --accent is for fills,
      rings and markers only. Small accent-coloured text uses --accent-text.
    - Radius scale: 6px (keys, tiny tags) · 8px (inputs, buttons) · 12px (panels, groups, sheets).
      Pills (999px) only for status chips, switches and progress tracks.
@@ -10,18 +10,44 @@
    ========================================================================== */
 
 @font-face {
-  font-family: 'Geist';
-  src: url('fonts/Geist-Variable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('fonts/Figtree-latin.woff2') format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Geist Mono';
-  src: url('fonts/GeistMono-Variable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('fonts/Figtree-latin-ext.woff2') format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Red Hat Mono';
+  src: url('fonts/RedHatMono-latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Red Hat Mono';
+  src: url('fonts/RedHatMono-latin-ext.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: 'Pretendard Variable';
@@ -42,13 +68,13 @@
   --bg-hover: rgba(24, 24, 27, 0.05);
   --bg-selected: #ffffff;
   --text: #18181b;
-  --text-2: #696972;
-  --text-3: #9a9aa4;
+  --text-2: #5f5f68;
+  --text-3: #6e6e78;
   --separator: #e4e4e7;
   --border: #d4d4d8;
   --accent: #f0533b;
-  --accent-strong: #d9432b;
-  --accent-strong-hover: #c93a24;
+  --accent-strong: #d23d26;
+  --accent-strong-hover: #c03822;
   --accent-text: #c23a25;
   --accent-tint: #fdeeeb;
   --on-accent: #ffffff;
@@ -78,12 +104,12 @@
   --bg-selected: #2a2b31;
   --text: #f4f4f5;
   --text-2: #a1a1aa;
-  --text-3: #71717a;
+  --text-3: #8e8e97;
   --separator: #2e2f35;
   --border: #3d3e46;
   --accent: #f0533b;
-  --accent-strong: #d9432b;
-  --accent-strong-hover: #e5503a;
+  --accent-strong: #d23d26;
+  --accent-strong-hover: #c03822;
   --accent-text: #ff7a63;
   --accent-tint: #2c1c1a;
   --on-accent: #ffffff;
@@ -103,8 +129,9 @@
 }
 
 :root {
-  --font-sans: 'Geist', 'Pretendard Variable', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-sans:
+    'Figtree', 'Pretendard Variable', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Red Hat Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
@@ -153,10 +180,10 @@ body {
 }
 :lang(ja) body,
 html[lang='ja'] body {
-  font-family: 'Geist', 'Yu Gothic UI', 'Pretendard Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Figtree', 'Yu Gothic UI', 'Pretendard Variable', 'Segoe UI', system-ui, sans-serif;
 }
 html[lang='zh'] body {
-  font-family: 'Geist', 'Microsoft YaHei UI', 'Pretendard Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Figtree', 'Microsoft YaHei UI', 'Pretendard Variable', 'Segoe UI', system-ui, sans-serif;
 }
 h1,
 h2,
@@ -286,8 +313,8 @@ textarea:focus-visible {
 }
 .kbd-on-accent {
   color: var(--on-accent);
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 /* ---- Buttons ---- */
