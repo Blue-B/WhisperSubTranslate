@@ -1026,15 +1026,19 @@ function renderGpuStatus() {
     const retry = document.getElementById('gpuRetryBtn');
     retry.hidden = !state.retry;
     retry.textContent = (I18N[currentUiLang] || I18N.ko).cudaPackRetry;
-    document.getElementById('gpuStatusOpen').title = (I18N[currentUiLang] || I18N.ko).sbGpuOpenTitle;
   }
   refreshStatusVisibility();
 }
 
 function refreshStatusVisibility() {
-  const gpu = !document.getElementById('gpuStatusRow').hidden;
+  const row = document.getElementById('gpuStatusRow');
+  const gpu = !row.hidden;
   const downloads = document.getElementById('downloadStatusList').children.length > 0;
-  document.getElementById('sbStatus').hidden = !(gpu || downloads);
+  const box = document.getElementById('sbStatus');
+  box.hidden = !(gpu || downloads);
+  // Just the engine line (no download, nothing to fix): a plain note, not a card.
+  const busy = !document.getElementById('gpuProgress').hidden || !document.getElementById('gpuRetryBtn').hidden;
+  box.classList.toggle('is-plain', gpu && !downloads && !busy && row.dataset.tone !== 'coral');
 }
 
 // One row per running model download, fed by the same progress events the Models page uses.
@@ -1072,11 +1076,6 @@ function renderDownloadStatus() {
 }
 
 function initSidebarStatus() {
-  // The row opens the device setting in Settings > Speech recognition.
-  document.getElementById('gpuStatusOpen')?.addEventListener('click', () => {
-    showSettingsView('transcription');
-    setTimeout(() => document.getElementById('deviceSelect')?.scrollIntoView({ block: 'center' }), 50);
-  });
   document.getElementById('deviceSelect')?.addEventListener('change', () => renderGpuStatus());
   document.getElementById('gpuRetryBtn')?.addEventListener('click', async () => {
     applyCudaPackStatus(await window.electronAPI.retryCudaPack());

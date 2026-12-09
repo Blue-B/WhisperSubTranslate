@@ -585,8 +585,6 @@ async function readModelsHardware() {
     const fit = await window.electronAPI.localModelFit('mt3-1.8b');
     hw.vramGB = fit?.vramGB || null;
     hw.ramGB = fit?.ramGB || null;
-    hw.freeVramGB = fit?.freeVramGB ?? null;
-    hw.freeRamGB = fit?.freeRamGB ?? null;
   } catch (_e) {
     /* unknown */
   }
@@ -614,8 +612,9 @@ async function modelFit(m, hw) {
   const needVramGB = parseFloat(String(m.vram).replace(/[^0-9.]/g, '')) || 0;
   const needRamGB = MODEL_RAM_GB[m.id] || (_modelSizeGb(m) >= 3 ? 8 : 4);
   const sizeGB = _modelSizeGb(m);
-  // Free graphics memory right now (less a little that llama.cpp keeps spare) when nvidia-smi tells it.
-  const usable = hw.freeVramGB != null ? Math.max(0, hw.freeVramGB - 0.3) : usableVramGB(hw.vramGB);
+  // The card's memory less the 1 GB Windows keeps for the screen: the same answer every time, whatever other programs
+  // use at the moment (the translator itself still measures the free memory when it loads a model).
+  const usable = usableVramGB(hw.vramGB);
   // A shortfall under a quarter GB is inside what the estimate can tell apart; it counts as fitting.
   const SLACK_GB = 0.25;
   const verdict = judgeModelFit({
@@ -626,7 +625,6 @@ async function modelFit(m, hw) {
     needRamGB,
     sizeGB,
     usableGB: usable + SLACK_GB,
-    freeRamGB: hw.freeRamGB,
   });
   const why = {
     verdict,
@@ -636,8 +634,6 @@ async function modelFit(m, hw) {
     needRamGB,
     ramGB: hw.ramGB,
     vramGB: hw.vramGB,
-    freeVramGB: hw.freeVramGB,
-    freeRamGB: hw.freeRamGB,
     // The model plus about 1 GB of working memory: what fits goes into the usable graphics memory, the rest runs
     // from RAM (a speech model on a graphics card keeps only about 1 GB in RAM).
     vramUseGB: Math.min(usable, m.category === 'translation' ? sizeGB + 1 : needVramGB || sizeGB + 1),
@@ -816,31 +812,31 @@ function _meterHtml(label, share, words, title = '', over = false) {
 // Where the level shown runs on this PC, as one bar the size of the model: the part that fits in the graphics card
 // (fast) and the part that spills into RAM (slow, coloured). Windows keeps about 1 GB of the card for the screen, so
 // that 1 GB is drawn as a hatched end of the card's part when it is what pushes the model out.
+// How much of this PC's graphics memory the model takes: one bar the size of the whole card, the model's part on it,
+// and in the accent colour what does not fit and runs from RAM. From the card's size, not from what other programs
+// happen to use right now, so the numbers stay the same each time the page opens.
 function _placementHtml(D, fit) {
   const why = fit?.why;
   if (!why) return '';
   // A spill under 0.1 GB rounds to "0 GB" and slows nothing: it counts as all on the graphics card.
   const w = why.spillGB < 0.1 ? { ...why, vramUseGB: why.vramUseGB + why.spillGB, spillGB: 0 } : why;
   const r = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
-  const total = w.vramUseGB + w.spillGB;
-  const share = (gb) => `${((gb / total) * 100).toFixed(1)}%`;
+  const card = w.vramGB > 0 ? w.vramGB : 0;
+  const scale = Math.max(card, w.vramUseGB + w.spillGB) || 1;
+  const share = (gb) => `${((gb / scale) * 100).toFixed(1)}%`;
   const parts = [];
   if (w.vramUseGB > 0) parts.push(`<i class="place-gpu" style="width:${share(w.vramUseGB)}"></i>`);
   if (w.spillGB > 0) parts.push(`<i class="place-ram" style="width:${share(w.spillGB)}"></i>`);
   const keys = [];
-  if (w.vramUseGB > 0)
-    keys.push(`<span class="place-key"><i class="place-gpu"></i>${_esc(D.placeGpu(r(w.vramUseGB)))}</span>`);
+  if (card && w.vramUseGB > 0)
+    keys.push(`<span class="place-key"><i class="place-gpu"></i>${_esc(D.placeGpu(r(w.vramUseGB), r(card)))}</span>`);
   if (w.spillGB > 0)
     keys.push(
-      `<span class="place-key is-ram"><i class="place-ram"></i>${_esc(w.vramUseGB > 0 ? D.placeRamSlow(r(w.spillGB)) : D.placeCpu(r(w.spillGB)))}</span>`
+      `<span class="place-key is-ram"><i class="place-ram"></i>${_esc(card && w.vramUseGB > 0 ? D.placeRamSlow(r(w.spillGB)) : D.placeCpu(r(w.spillGB)))}</span>`
     );
-  // Why it spills, with this moment's numbers: free graphics memory (other programs change it), and RAM when even
-  // that is short.
-  let reserve = '';
-  if (w.vramGB > 0 && w.spillGB > 0)
-    reserve = w.freeVramGB != null ? D.placeFreeNow(r(w.usable)) : D.placeReserve(r(w.vramGB), r(w.usable));
-  if (w.verdict === 'tight' && w.freeRamGB != null) reserve = D.placeRamTight(r(w.freeRamGB));
-  reserve = reserve ? `<span class="place-note">${_esc(reserve)}</span>` : '';
+  // Why it spills: Windows keeps about 1 GB of the card for the screen.
+  const reserve =
+    card && w.spillGB > 0 ? `<span class="place-note">${_esc(D.placeReserve(r(card), r(w.usable)))}</span>` : '';
   return `<div class="place" title="${_esc(fitWhy(D, fit))}"><span class="quant-meter-label">${_esc(D.placeLabel)}</span><div class="place-body"><span class="place-bar">${parts.join('')}</span><span class="place-keys">${keys.join('')}${reserve}</span></div></div>`;
 }
 

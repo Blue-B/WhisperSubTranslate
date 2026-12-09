@@ -368,7 +368,8 @@
         <section class="sb-status" id="sbStatus" aria-live="polite" hidden>
           <div class="sb-status-row sb-gpu" id="gpuStatusRow" hidden>
             <div class="sb-status-head">
-              <button type="button" class="sb-gpu-main" id="gpuStatusOpen">
+              <!-- Information only: the device is changed in the Engine group's Device row. -->
+              <div class="sb-gpu-main">
                 <svg class="icon sb-gpu-icon" id="gpuIcon" aria-hidden="true">
                   <use id="gpuIconUse" href="#i-cpu" />
                 </svg>
@@ -376,7 +377,7 @@
                   <span class="sb-status-label" id="gpuStatusLabel"></span>
                   <span class="sb-gpu-sub" id="gpuStatusSub"></span>
                 </span>
-              </button>
+              </div>
               <button type="button" class="link-btn" id="gpuRetryBtn" hidden></button>
             </div>
             <div class="thin-progress" id="gpuProgress" hidden><div id="gpuProgressFill"></div></div>

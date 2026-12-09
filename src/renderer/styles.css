@@ -1855,7 +1855,7 @@ textarea:focus-visible {
   font-weight: 500;
   color: var(--text-3);
 }
-/* Where the model runs: one bar the size of the model, the graphics-card part and the part pushed into RAM. */
+/* Memory: one bar the size of the graphics card, the model's part and (accent) what runs from RAM. */
 .place {
   grid-column: 1 / -1;
   display: grid;
@@ -1875,6 +1875,8 @@ textarea:focus-visible {
   display: flex;
   gap: 2px;
   height: 10px;
+  border-radius: 3px;
+  background: var(--bg-hover); /* the whole card; the model's part is filled */
 }
 .place-bar i,
 .place-key i {
@@ -3046,6 +3048,15 @@ textarea:focus-visible {
   border-radius: var(--r-lg);
   background: var(--bg-card);
   box-shadow: var(--shadow-card);
+}
+.sb-status.is-plain {
+  padding: 8px 10px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.sb-gpu-main {
+  cursor: default;
 }
 .nav-item.active {
   box-shadow:
