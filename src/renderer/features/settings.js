@@ -734,7 +734,21 @@ function syncOutputControls() {
 // Settings > Speech and Translation: the model in use and whether it is on this PC. Choosing happens on the Models
 // page, the same cards as the first-run setup; the selects behind these rows keep the stored choice.
 let _settingsModelRowsWired = false;
+// "Reduce repeated and made-up lines" works on Whisper (whisper.cpp -mc 0 and VAD, the Sync engine's VAD). Cohere runs
+// without it by design (it hears quiet speech the VAD would drop and does not invent lines on music), so the switch is
+// greyed out there and says why.
+function syncCleanupForModel() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const cohere = /^cohere/.test(document.getElementById('modelSelect')?.value || '');
+  const box = document.getElementById('reduceRepetitionCheckbox');
+  const help = document.getElementById('reduceRepetitionDesc');
+  if (box) box.disabled = cohere;
+  box?.closest('.row')?.classList.toggle('is-off', cohere);
+  if (help) help.textContent = cohere ? d.reduceRepetitionCohere : d.reduceRepetitionDesc;
+}
+
 async function refreshSettingsModelRows() {
+  syncCleanupForModel();
   const d = I18N[currentUiLang] || I18N.ko;
   const speechSelect = document.getElementById('modelSelect');
   const localSelect = document.getElementById('localModelSelect');

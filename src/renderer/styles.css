@@ -5632,3 +5632,11 @@ html[data-text-size='xlarge'] .nav-settings .kbd {
 .quant-stop.is-missing .quant-rec {
   color: var(--on-accent);
 }
+/* A settings row that does not apply to the chosen model: greyed out, its help line says why. */
+.row.is-off .row-label {
+  color: var(--text-3);
+}
+.row.is-off .switch {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
