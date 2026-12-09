@@ -817,8 +817,10 @@ function _meterHtml(label, share, words, title = '', over = false) {
 // (fast) and the part that spills into RAM (slow, coloured). Windows keeps about 1 GB of the card for the screen, so
 // that 1 GB is drawn as a hatched end of the card's part when it is what pushes the model out.
 function _placementHtml(D, fit) {
-  const w = fit?.why;
-  if (!w) return '';
+  const why = fit?.why;
+  if (!why) return '';
+  // A spill under 0.1 GB rounds to "0 GB" and slows nothing: it counts as all on the graphics card.
+  const w = why.spillGB < 0.1 ? { ...why, vramUseGB: why.vramUseGB + why.spillGB, spillGB: 0 } : why;
   const r = (gb) => (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10);
   const total = w.vramUseGB + w.spillGB;
   const share = (gb) => `${((gb / total) * 100).toFixed(1)}%`;
@@ -1130,12 +1132,6 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
   const tab = _modelsTab;
   const models = MODEL_CATALOG;
   const inUse = _modelInUse(tab, models);
-  const strip = document.getElementById('modelsResources');
-  if (strip && hw) {
-    const speech = _modelInUse('asr', models);
-    const translation = _modelInUse('mt', models);
-    renderResourceStrip(strip, hw, resourceNeeds(speech?.id, translation?.id, hw));
-  }
   let html = '';
   // Choosing happens in the pick list (the inspector's engine rows); this page only gets and removes files. The level
   // in use is marked on its card.

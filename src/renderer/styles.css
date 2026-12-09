@@ -2577,14 +2577,6 @@ textarea:focus-visible {
 .res-cell[data-over] .res-bar i {
   background: var(--accent);
 }
-#viewModels .res-strip {
-  margin: 16px 0 0;
-  padding-left: 24px;
-}
-#viewModels .res-cells {
-  grid-auto-columns: minmax(0, 280px);
-  justify-content: start;
-}
 /* "What the chosen models will take" with a quiet note that it is not the PC's total use. */
 .res-caption {
   margin-bottom: 8px;
