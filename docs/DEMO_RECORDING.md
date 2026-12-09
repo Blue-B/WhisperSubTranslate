@@ -4,7 +4,7 @@ The English README uses `assets/demo/demo-30s.mp4` / `.gif`; the Korean README u
 
 ## Conditions
 
-- Version 2.6.0 with the redesigned interface, source commit `c4041c9`, with tracked files synchronized to the Windows verification copy before capture. No application source changes for recording.
+- Version 2.6.0 renamed to Ariora (redesigned interface, ghost mark), source commit `992d0f4`, with tracked files synchronized to the Windows verification copy before capture. No application source changes for recording.
 - Real Electron app on Windows with an NVIDIA GPU. Speech recognition: whisper.cpp `large-v3-turbo`; local translation: Hy-MT3 1.8B Q4, English → Korean, one at a time. The screenshots use the same settings and show the empty New subtitles screen; the throwaway profile has the first-run setup and the guided tour marked done, so no sheet or tour offer covers it.
 - Input: the short [public whisper.cpp speech sample](https://github.com/ggml-org/whisper.cpp/tree/master/samples), converted to a plain-background video (English: full 11-second sample; Korean: first 4.6 seconds so the job finishes within the clip with idle time after it). No private media or online translation service.
 - The speech model was hash-verified and hard-linked read-only from an existing model cache; Hy-MT3 was downloaded through the app into temporary data and verified before capture; model downloads are not shown. Both recordings start from a fresh app without a warm-up job: with both models kept loaded after a warm-up, the 6 GB GPU ran out of memory headroom and the job no longer finished within the clip. Model loading is therefore part of the recorded time. The recorded job runs real extraction and translation, and both output SRT files are checked.
@@ -24,6 +24,6 @@ The English README uses `assets/demo/demo-30s.mp4` / `.gif`; the Korean README u
 
 ## 한국어
 
-Windows의 실제 앱(2.6.0 새 화면, 소스 커밋 `c4041c9`)에서 기본 `large-v3-turbo` 음성 모델과 Hy-MT3 1.8B Q4 번역 모델로 영어 → 한국어 작업을 촬영했습니다. 공개 음성 샘플을 단색 배경 영상으로 바꿨으며 개인 영상은 쓰지 않았습니다. 영어 영상은 약 11초 원본 전체, 한국어 영상은 30초 녹화 안에 처리가 끝나고 대기 시간이 남도록 같은 샘플의 처음 4.6초를 사용했습니다. 모델 다운로드는 촬영 전에 끝냈습니다. 준비 작업 뒤 두 모델이 모두 올라가 있으면 6GB GPU의 메모리가 모자라 녹화 안에 끝나지 않았기 때문에, 두 영상 모두 앱을 새로 시작해 준비 작업 없이 촬영했고 모델을 불러오는 시간도 녹화에 포함됩니다. 녹화 중 추출·번역·진행률·결과는 모두 실제 처리입니다. 스크린샷은 첫 실행 설정과 둘러보기를 마친 임시 프로필에서 찍어 가리는 창이 없으며, 밝은 테마(`hero.png`)와 어두운 테마(`hero-dark.png`) 두 장입니다.
+Windows의 실제 앱(Ariora 2.6.0 새 화면, 소스 커밋 `992d0f4`)에서 기본 `large-v3-turbo` 음성 모델과 Hy-MT3 1.8B Q4 번역 모델로 영어 → 한국어 작업을 촬영했습니다. 공개 음성 샘플을 단색 배경 영상으로 바꿨으며 개인 영상은 쓰지 않았습니다. 영어 영상은 약 11초 원본 전체, 한국어 영상은 30초 녹화 안에 처리가 끝나고 대기 시간이 남도록 같은 샘플의 처음 4.6초를 사용했습니다. 모델 다운로드는 촬영 전에 끝냈습니다. 준비 작업 뒤 두 모델이 모두 올라가 있으면 6GB GPU의 메모리가 모자라 녹화 안에 끝나지 않았기 때문에, 두 영상 모두 앱을 새로 시작해 준비 작업 없이 촬영했고 모델을 불러오는 시간도 녹화에 포함됩니다. 녹화 중 추출·번역·진행률·결과는 모두 실제 처리입니다. 스크린샷은 첫 실행 설정과 둘러보기를 마친 임시 프로필에서 찍어 가리는 창이 없으며, 밝은 테마(`hero.png`)와 어두운 테마(`hero-dark.png`) 두 장입니다.
 
 영어·한국어 영상은 각각 정상 속도 30초이며 완료 후 대기도 포함합니다. 별도 자막이나 오버레이는 없습니다. 임시 사용자 데이터만 사용했고, 촬영 전후 소유자의 Local Storage 파일 크기와 수정 시각이 그대로임을 확인했습니다. 속도나 품질을 일반화하는 자료는 아닙니다.
