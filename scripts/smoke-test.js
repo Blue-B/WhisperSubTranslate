@@ -2481,114 +2481,128 @@ async function runLongGapCheck() {
     header.write('data', 36);
     header.writeUInt32LE(dataBytes, 40);
     fs.writeFileSync(wav, Buffer.concat([header, Buffer.alloc(dataBytes)]));
-    const cue = {
-      index: 3,
-      text: 'こんにちは',
-      groups: [
-        { start: 1000, end: 1500 },
-        { start: 13000, end: 17000 },
-      ],
-    };
-    const heardSecs = [];
-    const srtOf = (text) => `1\n00:00:00,000 --> 00:00:01,000\n${text}\n`;
-    const fake = (texts) => async (clip) => {
-      heardSecs.push((fs.statSync(clip).size - 44) / 32000);
-      return srtOf(texts.shift());
-    };
-    sent.length = 0;
-    let starts = await longGapChecker(fake(['えっと', 'こんにちは']))(wav, [cue]);
-    assert.deepStrictEqual([...starts], [[3, 13000]]);
-    // 사용자 로그에는 시작 한 줄과 결과 한 줄만 남는다.
-    assert.deepStrictEqual(logLines(), [
-      '긴 무음을 건너는 1줄 확인 중…\n',
-      '긴 무음을 건너는 줄 확인 완료: 1줄 시작을 옮김 (1/1줄 확인)\n',
-    ]);
-    // 앞뒤 0.3초 여유: 0.5+0.6초, 4+0.6초
-    assert.deepStrictEqual(
-      heardSecs.map((s) => Math.round(s * 10) / 10),
-      [1.1, 4.6]
+    // The clip cutting below runs the real ffmpeg: CI installs with --ignore-scripts, so it is checked where
+    // ffmpeg-static is installed (every developer machine) and skipped where it is not.
+    const ffmpegReady = fs.existsSync(
+      path.join(
+        __dirname,
+        '..',
+        'node_modules',
+        'ffmpeg-static',
+        process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+      )
     );
-    starts = await longGapChecker(fake(['こんにちは', '']))(wav, [cue]);
-    assert.strictEqual(starts.size, 0);
-    // 확인 클립의 언어: whisper JSON의 result.language가 확인기를 거쳐 클립 받아쓰기까지 간다. 읽지 못하면 null(오늘과 같음).
-    const languageSeenByCheck = async (result) => {
-      const base = path.join(root, 'lang');
-      fs.writeFileSync(base + '.json', JSON.stringify({ result, transcription: [gapCue, plainCue] }));
-      fs.writeFileSync(base + '.srt', '');
-      let seen = 'not called';
-      await applyTokenTightTiming(base, base + '.srt', log, async (_cues, language) => {
-        seen = language;
-        return new Map();
-      });
-      return seen;
-    };
-    assert.strictEqual(await languageSeenByCheck({ language: 'ja' }), 'ja');
-    assert.strictEqual(await languageSeenByCheck({ language: 'auto' }), null);
-    assert.strictEqual(await languageSeenByCheck({ language: '--model' }), null);
-    assert.strictEqual(await languageSeenByCheck({}), null);
-    assert.strictEqual(await languageSeenByCheck(undefined), null);
-    const clipLanguages = [];
-    await longGapChecker(async (_clip, _timeoutMs, language) => {
-      clipLanguages.push(language);
-      return srtOf('こんにちは');
-    })(wav, [cue], 'ja');
-    assert.deepStrictEqual(clipLanguages, ['ja', 'ja']);
-    // 사용자가 자동 감지면 감지한 언어, 언어를 직접 골랐으면 그 언어, 감지한 언어를 모르면 사용자 선택 그대로.
-    assert.strictEqual(clipLanguage('auto', 'ja'), 'ja');
-    assert.strictEqual(clipLanguage(undefined, 'en'), 'en');
-    assert.strictEqual(clipLanguage('ko', 'ja'), 'ko');
-    assert.strictEqual(clipLanguage('auto', null), 'auto');
-    // 받아쓰기 중 중지: 옮기지 않고 남은 큐도 건너뛴다.
-    let clipCalls = 0;
-    const stopping = longGapChecker(async () => {
-      clipCalls++;
-      stop();
-      throw new Error('Stopped by user');
-    });
-    starts = await stopping(wav, [cue, { ...cue, index: 4 }]);
-    resetStop();
-    assert.strictEqual(starts.size, 0);
-    assert.strictEqual(clipCalls, 1);
-    // 파일 하나에 클립 60개까지: 2개씩 30큐 뒤의 큐는 확인하지 않는다.
-    clipCalls = 0;
-    const capped = longGapChecker(async () => {
-      clipCalls++;
-      return srtOf(clipCalls % 2 ? '' : 'こんにちは');
-    });
-    starts = await capped(
-      wav,
-      Array.from({ length: 31 }, (_, i) => ({ ...cue, index: i }))
-    );
-    assert.strictEqual(clipCalls, 60);
-    assert.strictEqual(starts.size, 30);
-    assert.strictEqual((await capped(wav, [cue])).size, 0);
-    // 확인에 쓴 시간이 파일 하나에 10분을 넘으면 남은 큐는 확인하지 않는다(본 받아쓰기 시간은 세지 않는다).
-    const realNow = Date.now;
-    let clock = realNow();
-    Date.now = () => clock;
-    try {
-      clipCalls = 0;
-      const slow = longGapChecker(async () => {
-        clipCalls++;
-        clock += 6 * 60 * 1000;
+    if (!ffmpegReady) console.log('[LongGapCheck] ffmpeg-static not installed: clip cutting not checked here');
+    else {
+      const cue = {
+        index: 3,
+        text: 'こんにちは',
+        groups: [
+          { start: 1000, end: 1500 },
+          { start: 13000, end: 17000 },
+        ],
+      };
+      const heardSecs = [];
+      const srtOf = (text) => `1\n00:00:00,000 --> 00:00:01,000\n${text}\n`;
+      const fake = (texts) => async (clip) => {
+        heardSecs.push((fs.statSync(clip).size - 44) / 32000);
+        return srtOf(texts.shift());
+      };
+      sent.length = 0;
+      let starts = await longGapChecker(fake(['えっと', 'こんにちは']))(wav, [cue]);
+      assert.deepStrictEqual([...starts], [[3, 13000]]);
+      // 사용자 로그에는 시작 한 줄과 결과 한 줄만 남는다.
+      assert.deepStrictEqual(logLines(), [
+        '긴 무음을 건너는 1줄 확인 중…\n',
+        '긴 무음을 건너는 줄 확인 완료: 1줄 시작을 옮김 (1/1줄 확인)\n',
+      ]);
+      // 앞뒤 0.3초 여유: 0.5+0.6초, 4+0.6초
+      assert.deepStrictEqual(
+        heardSecs.map((s) => Math.round(s * 10) / 10),
+        [1.1, 4.6]
+      );
+      starts = await longGapChecker(fake(['こんにちは', '']))(wav, [cue]);
+      assert.strictEqual(starts.size, 0);
+      // 확인 클립의 언어: whisper JSON의 result.language가 확인기를 거쳐 클립 받아쓰기까지 간다. 읽지 못하면 null(오늘과 같음).
+      const languageSeenByCheck = async (result) => {
+        const base = path.join(root, 'lang');
+        fs.writeFileSync(base + '.json', JSON.stringify({ result, transcription: [gapCue, plainCue] }));
+        fs.writeFileSync(base + '.srt', '');
+        let seen = 'not called';
+        await applyTokenTightTiming(base, base + '.srt', log, async (_cues, language) => {
+          seen = language;
+          return new Map();
+        });
+        return seen;
+      };
+      assert.strictEqual(await languageSeenByCheck({ language: 'ja' }), 'ja');
+      assert.strictEqual(await languageSeenByCheck({ language: 'auto' }), null);
+      assert.strictEqual(await languageSeenByCheck({ language: '--model' }), null);
+      assert.strictEqual(await languageSeenByCheck({}), null);
+      assert.strictEqual(await languageSeenByCheck(undefined), null);
+      const clipLanguages = [];
+      await longGapChecker(async (_clip, _timeoutMs, language) => {
+        clipLanguages.push(language);
         return srtOf('こんにちは');
+      })(wav, [cue], 'ja');
+      assert.deepStrictEqual(clipLanguages, ['ja', 'ja']);
+      // 사용자가 자동 감지면 감지한 언어, 언어를 직접 골랐으면 그 언어, 감지한 언어를 모르면 사용자 선택 그대로.
+      assert.strictEqual(clipLanguage('auto', 'ja'), 'ja');
+      assert.strictEqual(clipLanguage(undefined, 'en'), 'en');
+      assert.strictEqual(clipLanguage('ko', 'ja'), 'ko');
+      assert.strictEqual(clipLanguage('auto', null), 'auto');
+      // 받아쓰기 중 중지: 옮기지 않고 남은 큐도 건너뛴다.
+      let clipCalls = 0;
+      const stopping = longGapChecker(async () => {
+        clipCalls++;
+        stop();
+        throw new Error('Stopped by user');
       });
-      clock += 60 * 60 * 1000;
-      starts = await slow(wav, [cue, { ...cue, index: 4 }]);
-      assert.deepStrictEqual([clipCalls, starts.size], [2, 0]);
-      assert.strictEqual((await slow(wav, [cue])).size, 0);
-      assert.strictEqual(clipCalls, 2);
-      // 클립 하나의 시간 제한은 남은 확인 시간과 2분 중 짧은 쪽이다.
-      const timeouts = [];
-      const budget = longGapChecker(async (_clip, timeoutMs) => {
-        timeouts.push(timeoutMs);
-        clock += 9 * 60 * 1000;
-        return srtOf('');
+      starts = await stopping(wav, [cue, { ...cue, index: 4 }]);
+      resetStop();
+      assert.strictEqual(starts.size, 0);
+      assert.strictEqual(clipCalls, 1);
+      // 파일 하나에 클립 60개까지: 2개씩 30큐 뒤의 큐는 확인하지 않는다.
+      clipCalls = 0;
+      const capped = longGapChecker(async () => {
+        clipCalls++;
+        return srtOf(clipCalls % 2 ? '' : 'こんにちは');
       });
-      await budget(wav, [cue]);
-      assert.deepStrictEqual(timeouts, [2 * 60 * 1000, 60 * 1000]);
-    } finally {
-      Date.now = realNow;
+      starts = await capped(
+        wav,
+        Array.from({ length: 31 }, (_, i) => ({ ...cue, index: i }))
+      );
+      assert.strictEqual(clipCalls, 60);
+      assert.strictEqual(starts.size, 30);
+      assert.strictEqual((await capped(wav, [cue])).size, 0);
+      // 확인에 쓴 시간이 파일 하나에 10분을 넘으면 남은 큐는 확인하지 않는다(본 받아쓰기 시간은 세지 않는다).
+      const realNow = Date.now;
+      let clock = realNow();
+      Date.now = () => clock;
+      try {
+        clipCalls = 0;
+        const slow = longGapChecker(async () => {
+          clipCalls++;
+          clock += 6 * 60 * 1000;
+          return srtOf('こんにちは');
+        });
+        clock += 60 * 60 * 1000;
+        starts = await slow(wav, [cue, { ...cue, index: 4 }]);
+        assert.deepStrictEqual([clipCalls, starts.size], [2, 0]);
+        assert.strictEqual((await slow(wav, [cue])).size, 0);
+        assert.strictEqual(clipCalls, 2);
+        // 클립 하나의 시간 제한은 남은 확인 시간과 2분 중 짧은 쪽이다.
+        const timeouts = [];
+        const budget = longGapChecker(async (_clip, timeoutMs) => {
+          timeouts.push(timeoutMs);
+          clock += 9 * 60 * 1000;
+          return srtOf('');
+        });
+        await budget(wav, [cue]);
+        assert.deepStrictEqual(timeouts, [2 * 60 * 1000, 60 * 1000]);
+      } finally {
+        Date.now = realNow;
+      }
     }
     // 클립 받아쓰기(quiet)는 whisper stdout/stderr를 사용자 로그로 보내지 않는다. 본 받아쓰기는 자막 줄과
     // stderr의 오류 줄만 보낸다(모델·백엔드 정보 같은 디버그 줄은 실패 시 오류 로그 파일로).
