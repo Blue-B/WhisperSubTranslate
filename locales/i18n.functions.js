@@ -29,10 +29,6 @@ module.exports = {
     autoProcessError: (msg) => `자동 처리 중 오류: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12는 Compute 5.0 이상이 필요해요. GPU를 쓸 수 없어서 CPU로 실행해요`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>현재 장치: GPU 가속을 쓸 수 없어 CPU로 실행</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적'
-        : `<strong>현재 장치: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 가속</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적`,
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
     engineCardSends: (provider) => `자막 글자가 ${provider}(으)로 전송돼요. 영상과 소리는 보내지 않아요.`,
     chipNoAccel: (backend) => `NVIDIA 가속 없음, ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
@@ -133,10 +129,6 @@ module.exports = {
     autoProcessError: (msg) => `Auto-process error: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 requires Compute 5.0+. GPU mode unavailable. CPU mode will be used automatically.`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>Detected: no usable GPU acceleration, running on CPU</strong><br>CPU: stable when there is no GPU or memory is limited'
-        : `<strong>Detected: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} acceleration</strong><br>CPU: stable when there is no GPU or memory is limited`,
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     engineCardSends: (provider) => `Subtitle text is sent to ${provider}. The video and audio are not sent.`,
     chipNoAccel: (backend) => `No NVIDIA acceleration, running on ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
@@ -242,10 +234,6 @@ module.exports = {
     autoProcessError: (msg) => `自動処理中のエラー: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12にはCompute 5.0以上が必要です。GPUモードは使用できません。CPUモードに自動切替されます。`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>現在のデバイス: GPU 高速化が使えないため CPU で実行</strong><br>CPU: GPU がない場合やメモリ不足時に安定'
-        : `<strong>現在のデバイス: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 高速化</strong><br>CPU: GPU がない場合やメモリ不足時に安定`,
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     engineCardSends: (provider) => `字幕のテキストが ${provider} に送信されます。映像と音声は送信しません。`,
     chipNoAccel: (backend) => `NVIDIA高速化なし, ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
@@ -347,10 +335,6 @@ module.exports = {
     autoProcessError: (msg) => `自动处理错误: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 需要 Compute 5.0 以上。GPU 模式不可用，将自动使用 CPU 模式。`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>当前设备: 无可用 GPU 加速，使用 CPU 运行</strong><br>CPU: 没有 GPU 或显存不足时更稳定'
-        : `<strong>当前设备: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 加速</strong><br>CPU: 没有 GPU 或显存不足时更稳定`,
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     engineCardSends: (provider) => `字幕文字会发送到 ${provider}，视频和音频不会发送。`,
     chipNoAccel: (backend) => `无 NVIDIA 加速, 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
@@ -450,10 +434,6 @@ module.exports = {
     autoProcessError: (msg) => `Błąd automatycznego przetwarzania: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 wymaga Compute 5.0+. Tryb GPU niedostępny. Automatyczne przełączenie na CPU.`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>Wykryto: brak dostępnej akceleracji GPU, praca na CPU</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci'
-        : `<strong>Wykryto: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} akceleracja</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci`,
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     engineCardSends: (provider) => `Tekst napisów jest wysyłany do ${provider}. Wideo i dźwięk nie są wysyłane.`,
     chipNoAccel: (backend) => `Brak przyspieszenia NVIDIA, działa na ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,

@@ -40,7 +40,6 @@ function rebuildLanguageSelectOptions(lang) {
     sel.appendChild(opt);
   });
   if (codes.includes(originalValue)) sel.value = originalValue;
-  if (typeof syncSourceLanguage === 'function') syncSourceLanguage();
 }
 
 // GPU 감지 결과를 언어와 분리해 캐시한다. HTML을 캐시하면 언어 변경 시
@@ -98,71 +97,15 @@ function initCudaPack() {
   window.electronAPI.onCudaPackStatus?.(applyCudaPackStatus);
 }
 
-// 현재 언어로 장치 상태 문구를 만든다. 감지 전이면 기본 안내를 그대로 쓴다.
-function getDeviceStatusMarkup(lang) {
-  const l = I18N[lang] || I18N[currentUiLang];
-  if (!_gpuStatusData) return l.deviceStatusHtml;
-  // 구형 NVIDIA이면서 Vulkan도 못 쓰는 경우만 기존 경고를 유지한다.
-  if (_gpuStatusData.legacyNvidia && _gpuStatusData.backend === 'cpu' && l.gpuIncompatibleHtml) {
-    return l.gpuIncompatibleHtml(_gpuStatusData.name, _gpuStatusData.computeCap);
-  }
-  // 특정 GPU를 골랐으면 첫 번째 GPU 대신 그 GPU 이름을 보여준다.
-  const picked = document.getElementById('deviceSelect')?.selectedOptions[0];
-  // Several NVIDIA cards: name them all when none is picked, so the user sees what "auto" can use.
-  const name = picked?.value.startsWith('cuda:')
-    ? picked.text.replace(/^GPU \d+: /, '')
-    : _gpuStatusData.gpus?.length > 1
-      ? _gpuStatusData.gpus.join(' / ')
-      : _gpuStatusData.name;
-  return l.gpuDetectedHtml ? l.gpuDetectedHtml(name, _gpuStatusData.backend) : l.deviceStatusHtml;
-}
-
-// The translation page shows the same device choice: one setting (#deviceSelect) runs transcription and local
-// translation, so #localDeviceSelect mirrors its options and value, and a change on either side updates both.
-function syncLocalDevice() {
-  const source = document.getElementById('deviceSelect');
-  const mirror = document.getElementById('localDeviceSelect');
-  if (!source || !mirror) return;
-  mirror.replaceChildren(...[...source.options].map((o) => new Option(o.textContent, o.value)));
-  mirror.value = source.value;
-  const mirrorStatus = document.getElementById('localDeviceStatus');
-  if (mirrorStatus) setStatusMarkup(mirrorStatus, getDeviceStatusMarkup(currentUiLang));
-}
-
-// The spoken-language choice is also offered on the speech page, with the same wording as the inspector.
-function syncSourceLanguage() {
-  const source = document.getElementById('languageSelect');
-  const mirror = document.getElementById('sourceLangSelect');
-  if (!source || !mirror) return;
-  mirror.replaceChildren(...[...source.options].map((o) => new Option(o.textContent, o.value)));
-  mirror.value = source.value;
-  const d = I18N[currentUiLang] || I18N.ko;
-  const label = document.getElementById('labelSourceLang');
-  if (label) label.textContent = d.labelLanguage;
-  const help = document.getElementById('sourceLangHelp');
-  if (help) help.textContent = d.langHelpShort;
-}
-
-function initLocalDeviceMirror() {
-  const language = document.getElementById('languageSelect');
-  const languageMirror = document.getElementById('sourceLangSelect');
-  if (language && languageMirror) {
-    language.addEventListener('change', syncSourceLanguage);
-    languageMirror.addEventListener('change', () => {
-      language.value = languageMirror.value;
-      language.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    syncSourceLanguage();
-  }
-  const source = document.getElementById('deviceSelect');
-  const mirror = document.getElementById('localDeviceSelect');
-  if (!source || !mirror) return;
-  source.addEventListener('change', syncLocalDevice);
-  mirror.addEventListener('change', () => {
-    source.value = mirror.value;
-    source.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  syncLocalDevice();
+// Settings shows a device line only when it matters: an old NVIDIA card that CUDA 12 cannot use and no Vulkan, so
+// the work runs on the CPU. The card in use is already on the sidebar's GPU line.
+function renderDeviceStatus() {
+  const el = document.getElementById('deviceStatus');
+  if (!el) return;
+  const l = I18N[currentUiLang] || I18N.ko;
+  const legacy = _gpuStatusData?.legacyNvidia && _gpuStatusData.backend === 'cpu';
+  el.hidden = !legacy;
+  setStatusMarkup(el, legacy ? l.gpuIncompatibleHtml(_gpuStatusData.name, _gpuStatusData.computeCap) : '');
 }
 
 function rebuildDeviceSelectOptions(lang) {
@@ -175,13 +118,7 @@ function rebuildDeviceSelectOptions(lang) {
     if (o) o.textContent = map[v];
   });
   sel.value = original;
-  const deviceStatus = document.getElementById('deviceStatus');
-  if (deviceStatus) {
-    // 감지된 장치와 실제 가속 방식을 보여준다.
-    // (감지 결과는 데이터로 캐시되고 여기서 현재 언어로 생성된다 — 언어 변경 반영)
-    setStatusMarkup(deviceStatus, getDeviceStatusMarkup(lang));
-  }
-  syncLocalDevice();
+  renderDeviceStatus();
   renderCudaPackStatus(lang);
 }
 
@@ -197,23 +134,7 @@ function rebuildTranslationSelectOptions(lang) {
     o.textContent = model ? `${map[v]}, ${model}` : map[v];
   });
   sel.value = original;
-  const translationStatus = document.getElementById('translationStatus');
-  if (translationStatus) {
-    let statusMarkup = I18N[lang].translationEnabledHtml;
-    if (original === 'none') statusMarkup = I18N[lang].translationDisabledHtml;
-    else if (original === 'local') {
-      updateLocalModelStatus();
-      statusMarkup = '';
-    } else if (original === 'deepl')
-      statusMarkup = I18N[lang].translationDeeplHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'chatgpt')
-      statusMarkup = I18N[lang].translationChatgptHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'gemini')
-      statusMarkup = I18N[lang].translationGeminiHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'claude')
-      statusMarkup = I18N[lang].translationClaudeHtml || I18N[lang].translationEnabledHtml;
-    if (statusMarkup !== null) setStatusMarkup(translationStatus, statusMarkup);
-  }
+  if (original === 'local') updateLocalModelStatus();
   // Local 서브-셀렉트 가시성 토글 (local일 때만 표시)
   const localGrp = document.getElementById('localModelGroup');
   if (localGrp) localGrp.style.display = original === 'local' ? 'block' : 'none';
@@ -244,9 +165,7 @@ async function checkGpuCompatibility() {
   updateSyncModelUI();
   if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
   if (typeof renderGpuStatus === 'function') renderGpuStatus();
-  const deviceStatus = document.getElementById('deviceStatus');
-  if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
-  syncLocalDevice();
+  renderDeviceStatus();
 
   // GPU가 2개 이상이면 특정 GPU 하나만 쓰는 선택지를 추가한다.
   const sel = document.getElementById('deviceSelect');
@@ -264,17 +183,12 @@ async function checkGpuCompatibility() {
       new Option(I18N[currentUiLang].deviceVulkan || 'Vulkan', 'vulkan'),
       sel.querySelector('option[value="cpu"]')
     );
-    syncLocalDevice();
   }
   restoreSavedDevice();
   if (!info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
   const cpuOption = sel.querySelector('option[value="cpu"]');
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
-  syncLocalDevice();
-  sel.addEventListener('change', () => {
-    if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
-    updateSyncModelUI();
-  });
+  sel.addEventListener('change', () => updateSyncModelUI());
   restoreSavedDevice();
 }
 
@@ -428,8 +342,6 @@ function applyI18n(lang) {
   setText('openFolderLabel', d.openFolderBtn);
   setText('labelModel', d.labelModel);
   setText('labelLanguage', d.labelLanguage);
-  setText('labelDevice', d.labelDevice);
-  setText('labelTranslation', d.labelTranslation);
   setText('labelLocalModel', d.labelLocalModel);
   setText('stopBtnText', d.stopBtn);
   setText('logTitle', d.logTitle);
@@ -717,7 +629,10 @@ async function refreshSettingsModelRows() {
     _settingsModelRowsWired = true;
     speechSelect.addEventListener('change', () => refreshSettingsModelRows());
     localSelect.addEventListener('change', () => refreshSettingsModelRows());
+    document.getElementById('translationSelect')?.addEventListener('change', () => refreshSettingsModelRows());
   }
+  const methodEl = document.getElementById('settingsTranslationMethod');
+  if (methodEl) methodEl.textContent = _selectedText('translationSelect') || '-';
   const catalog = typeof MODEL_CATALOG !== 'undefined' ? MODEL_CATALOG : [];
   const state = (installed) => (installed ? d.modelStateInstalled : d.modelStateNotYet);
   const speechValue = speechSelect?.value || '';
@@ -803,7 +718,6 @@ function initUiLanguageDropdown() {
 function initTranslationSelect() {
   const translationSelect = document.getElementById('translationSelect');
   const targetLanguageGroup = document.getElementById('targetLanguageGroup');
-  const translationStatus = document.getElementById('translationStatus');
   const targetLanguageList = document.getElementById('targetLanguageList');
   if (!translationSelect || !targetLanguageGroup) return;
   const update = () => {
@@ -814,30 +728,7 @@ function initTranslationSelect() {
     const trigger = document.getElementById('langMsTrigger');
     if (trigger) trigger.disabled = off;
     if (off) closeLangPanel();
-    if (off) {
-      if (translationStatus) setStatusMarkup(translationStatus, I18N[currentUiLang].translationDisabledHtml);
-    } else {
-      if (translationStatus) {
-        // 선택한 번역 방법에 따라 다른 메시지 표시
-        if (method === 'mymemory') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationEnabledHtml);
-        } else if (method === 'deepl') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationDeeplHtml);
-        } else if (method === 'chatgpt') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationChatgptHtml);
-        } else if (method === 'gemini') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationGeminiHtml);
-        } else if (method === 'claude') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationClaudeHtml);
-        } else if (method === 'local') {
-          // The install status sits under the local model row, not under the engine row.
-          setStatusMarkup(translationStatus, '');
-          updateLocalModelStatus();
-        } else {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationEnabledHtml);
-        }
-      }
-    }
+    if (method === 'local') updateLocalModelStatus();
     // Per-method unsupported target languages
     // DeepL: 페르시아어 미지원
     const unsupportedByMethod = {
@@ -953,7 +844,6 @@ async function loadSavedSettings() {
       _savedDevice = keys.selectedDevice;
       if (deviceSelect && deviceSelect.querySelector(`option[value="${keys.selectedDevice}"]`)) {
         deviceSelect.value = keys.selectedDevice;
-        syncLocalDevice();
       }
     }
 
@@ -1620,8 +1510,11 @@ function renderEngineCard() {
   if (!section || !select) return;
   const d = I18N[currentUiLang] || I18N.ko;
   const method = select.value;
-  // Local translation: the model row above already says which model runs on this PC.
+  // Local translation: the model row below already says which model runs on this PC. An online engine shows this card
+  // in place of the plain "method in use" row.
   section.hidden = method === 'none' || method === 'local';
+  const methodGroup = document.getElementById('translationMethodGroup');
+  if (methodGroup) methodGroup.hidden = !section.hidden;
   if (section.hidden) return;
   const card = document.getElementById('engineCard');
   const art = document.getElementById('engineCardArt');

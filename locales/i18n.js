@@ -54,8 +54,6 @@ const I18N = {
     openFolderBtn: '폴더에서 보기',
     labelModel: '지금 쓰는 모델',
     labelLanguage: '받아쓰기 언어',
-    labelDevice: '처리 장치 선택',
-    labelTranslation: '번역 방식',
     runBtn: '자막 추출 시작',
     clearQueueWaiting: '대기 파일 삭제',
     selectFileBtn: '파일 고르기',
@@ -170,14 +168,6 @@ const I18N = {
     historySubtitleText: '최근 처리한 파일, 최대 200개 자동 보관',
     modelsTitleText: '모델 관리',
     modelsFolderBtnTitle: '모델이 저장된 폴더를 열어요. 직접 받은 모델 파일도 이 폴더에 넣으면 인식돼요.',
-    deviceStatusHtml:
-      '<strong>GPU 권장:</strong> NVIDIA는 CUDA, Vulkan 지원 GPU는 Vulkan으로 가속<br><strong>CPU:</strong> GPU가 없거나 메모리 부족 시 안정적',
-    translationEnabledHtml:
-      '<strong>MyMemory 추천:</strong> 완전 무료, 안정적인 번역<br><strong>일일 5만글자</strong> 무료 (약 5시간 분량)',
-    translationDisabledHtml: '번역하지 않고 원문 자막만 만들어요',
-    translationDeeplHtml:
-      '<strong>DeepL:</strong> 신규 API Developer 계정은 총 100만 글자<br>기존 API Free 계정은 월 50만 글자',
-    translationChatgptHtml: '<strong>OpenAI:</strong> 내 API 키가 필요해요<br><strong>자연스럽게</strong> 번역해요',
     langAutoOption: '자동',
     deviceAuto: '자동 (GPU 있으면 GPU, 없으면 CPU)',
     deviceCuda: 'GPU (CUDA/Vulkan) - 빠른 처리',
@@ -238,7 +228,6 @@ const I18N = {
     geminiHelpHtml:
       '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>에서 받아요<br>요금과 사용 한도는 모델과 계정에 따라 달라요.',
     togglePasswordHide: '비밀번호 숨기기',
-    translationGeminiHtml: '<strong>Gemini:</strong> Google AI 번역<br>요금과 사용 한도는 모델과 계정에 따라 달라요.',
     soundTest: '테스트',
     settingsModalTitle: '설정',
     soundSectionTitle: '알림음',
@@ -284,7 +273,6 @@ const I18N = {
       'cohere-transcribe-2-nano': 'Cohere Transcribe 2 Nano',
     },
     trClaude: 'Claude (사용자 API 키 필요)',
-    translationClaudeHtml: '<strong>Claude:</strong> 사용자 API 키 필요<br><strong>문맥</strong> 이해가 강점',
     labelClaudeKey: 'Claude API 키 (선택사항)',
     claudeApiKeyPlaceholder: 'Claude API 키를 입력하세요',
     claudeHelpHtml:
@@ -409,8 +397,8 @@ const I18N = {
     appearanceDark: '어둡게',
     appearanceSystem: 'Windows 설정 따라가기',
     setSpeechModel: '음성 인식 모델',
-    setEngine: '방식과 모델',
-    setEngineSetupHint: '온라인 번역기를 쓰려면 위에서 번역 방식을 고르고, 필요하면 API 키를 넣어 주세요.',
+    setEngine: '번역 방식',
+    setEngineSetupHint: '아래에 API 키를 넣고 저장하면 그 번역기로 번역해요',
     setLocalModel: '이 PC 번역 모델',
     setModelFolder: '모델 폴더',
     setOpenFolder: '폴더 열기',
@@ -480,7 +468,6 @@ const I18N = {
     pipeWrite: '자막 쓰기',
     pipeTranslate: '번역',
     emptyHistoryHelp: '파일을 처리하면 여기에 기록이 쌓여요.',
-    langHelpShort: '',
     outLabelOriginal: '원문',
     outLabelSubtitles: '자막',
     allProcessedHint: '모두 처리했어요',
@@ -505,10 +492,6 @@ const I18N = {
     modelFitGood: '이 PC에 잘 맞아요',
     modelFitNeedNvidia: 'NVIDIA 그래픽카드가 필요해요',
     modelsPackLabel: 'NVIDIA 가속 부품',
-    setDeviceTranslation: '번역 장치',
-    setDeviceTranslationNote:
-      '이 PC에서 하는 번역(Hy-MT3)도 이 설정을 따라요. CPU를 고르면 CPU로, 그 밖에는 쓸 수 있는 GPU를 알아서 골라 돌려요.',
-    setDeviceSpeech: '음성 인식 장치',
     catOutputDownload: '출력과 모델 받기',
     setDownloadSection: '모델 받기',
     setDownloadNote:
@@ -643,7 +626,7 @@ const I18N = {
     modelRecommendedMark: '추천',
     modelNotChosen: '아직 고르지 않음',
     modelsOnlineTitle: '온라인 번역기',
-    modelsOnlineBtn: '설정에서 고르기',
+    modelsOnlineBtn: 'API 키 넣기',
     pickNeedsDownload: '미설치',
     pickNeedsKey: 'API 키 필요, 누르면 키 입력으로',
     pickManageModels: '모델 관리',
@@ -664,6 +647,7 @@ const I18N = {
     apiTestNoKey: '테스트할 API 키가 없어요. 먼저 키를 넣어 주세요',
     apiTestFail: '실패',
     apiTestError: '확인하지 못했어요',
+    labelMethodInUse: '지금 쓰는 방식',
     removedFromQueue: (name) => `대기열에서 제거됨: ${name}`,
     pendingFilesRemoved: (n) => `대기 중인 파일 ${n}개를 뺐어요`,
     completedFilesRemoved: (n) => `완료된 항목 ${n}개를 대기열에서 뺐어요`,
@@ -688,10 +672,6 @@ const I18N = {
     autoProcessError: (msg) => `자동 처리 중 오류: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12는 Compute 5.0 이상이 필요해요. GPU를 쓸 수 없어서 CPU로 실행해요`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>현재 장치: GPU 가속을 쓸 수 없어 CPU로 실행</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적'
-        : `<strong>현재 장치: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 가속</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적`,
     processingNext: (n) => `다음 파일 처리 중... (남은 파일: ${n}개)`,
     engineCardSends: (provider) => `자막 글자가 ${provider}(으)로 전송돼요. 영상과 소리는 보내지 않아요.`,
     chipNoAccel: (backend) => `NVIDIA 가속 없음, ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
@@ -817,8 +797,6 @@ const I18N = {
     openFolderBtn: 'Show in folder',
     labelModel: 'Model in use',
     labelLanguage: 'Transcription language',
-    labelDevice: 'Processing device',
-    labelTranslation: 'Translation method',
     runBtn: 'Start Extraction',
     clearQueueWaiting: 'Remove waiting files',
     selectFileBtn: 'Choose files',
@@ -936,15 +914,6 @@ const I18N = {
     modelsTitleText: 'Models',
     modelsFolderBtnTitle:
       'Open the folder where models are stored. Manually downloaded model files placed here are detected too.',
-    deviceStatusHtml:
-      '<strong>GPU recommended:</strong> CUDA for NVIDIA, Vulkan for compatible GPUs<br><strong>CPU:</strong> Use when no GPU or memory is limited',
-    translationEnabledHtml:
-      '<strong>Recommended:</strong> MyMemory is free and stable<br><strong>~50K chars/day</strong> free (approx.)',
-    translationDisabledHtml: 'Translation is disabled.',
-    translationDeeplHtml:
-      '<strong>DeepL:</strong> New API Developer accounts include 1M chars total<br>Legacy API Free accounts include 500K chars/month',
-    translationChatgptHtml:
-      '<strong>OpenAI:</strong> User API key required<br><strong>Natural</strong> translation possible',
     langAutoOption: 'Auto',
     deviceAuto: 'Auto (Use GPU if available, otherwise CPU)',
     deviceCuda: 'GPU (CUDA/Vulkan) - Fast',
@@ -1005,8 +974,6 @@ const I18N = {
     geminiHelpHtml:
       '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a><br>Pricing and usage limits depend on the model and account.',
     togglePasswordHide: 'Hide password',
-    translationGeminiHtml:
-      '<strong>Gemini:</strong> Google AI translation<br>Pricing and usage limits depend on the model and account.',
     soundTest: 'Test',
     settingsModalTitle: 'Settings',
     soundSectionTitle: 'Notification sound',
@@ -1051,8 +1018,6 @@ const I18N = {
       'cohere-transcribe-2-nano': 'Cohere Transcribe 2 Nano',
     },
     trClaude: 'Claude (Requires API key)',
-    translationClaudeHtml:
-      '<strong>Claude:</strong> User API key required<br>Strong at <strong>context</strong> understanding',
     labelClaudeKey: 'Claude API Key (optional)',
     claudeApiKeyPlaceholder: 'Enter Claude API key',
     claudeHelpHtml:
@@ -1180,8 +1145,8 @@ const I18N = {
     appearanceDark: 'Dark',
     appearanceSystem: 'Match Windows',
     setSpeechModel: 'Speech model',
-    setEngine: 'Translation engine',
-    setEngineSetupHint: 'To use an online translator, pick an engine above and enter its API key if it needs one.',
+    setEngine: 'Translation method',
+    setEngineSetupHint: 'Enter an API key below and save to translate with that service',
     setLocalModel: 'Offline translation model',
     setModelFolder: 'Model folder',
     setOpenFolder: 'Open folder',
@@ -1251,7 +1216,6 @@ const I18N = {
     pipeWrite: 'Write subtitles',
     pipeTranslate: 'Translate',
     emptyHistoryHelp: 'Processed files will show up here.',
-    langHelpShort: '',
     outLabelOriginal: 'Original',
     outLabelSubtitles: 'subtitles',
     allProcessedHint: 'All files processed',
@@ -1276,10 +1240,6 @@ const I18N = {
     modelFitGood: 'Fits this PC well',
     modelFitNeedNvidia: 'Needs an NVIDIA graphics card',
     modelsPackLabel: 'NVIDIA acceleration pack',
-    setDeviceTranslation: 'Translation device',
-    setDeviceTranslationNote:
-      'Local translation (Hy-MT3) follows this setting too: CPU runs it on the processor; any other choice lets it pick the best available GPU on its own.',
-    setDeviceSpeech: 'Speech recognition device',
     catOutputDownload: 'Output and downloads',
     setDownloadSection: 'Downloads',
     setDownloadNote:
@@ -1417,7 +1377,7 @@ const I18N = {
     modelRecommendedMark: 'Recommended',
     modelNotChosen: 'Not chosen yet',
     modelsOnlineTitle: 'Online translators',
-    modelsOnlineBtn: 'Choose in Settings',
+    modelsOnlineBtn: 'Enter API key',
     pickNeedsDownload: 'Not installed',
     pickNeedsKey: 'API key needed, opens the key field',
     pickManageModels: 'Manage models',
@@ -1439,6 +1399,7 @@ const I18N = {
     apiTestNoKey: 'No API key to test. Enter a key first',
     apiTestFail: 'Failed',
     apiTestError: "Couldn't check",
+    labelMethodInUse: 'Method in use',
     removedFromQueue: (name) => `Removed from queue: ${name}`,
     pendingFilesRemoved: (n) => `${n} pending file(s) removed.`,
     completedFilesRemoved: (n) => `${n} completed item(s) removed from the queue.`,
@@ -1463,10 +1424,6 @@ const I18N = {
     autoProcessError: (msg) => `Auto-process error: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 requires Compute 5.0+. GPU mode unavailable. CPU mode will be used automatically.`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>Detected: no usable GPU acceleration, running on CPU</strong><br>CPU: stable when there is no GPU or memory is limited'
-        : `<strong>Detected: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} acceleration</strong><br>CPU: stable when there is no GPU or memory is limited`,
     processingNext: (n) => `Processing next file... (${n} remaining)`,
     engineCardSends: (provider) => `Subtitle text is sent to ${provider}. The video and audio are not sent.`,
     chipNoAccel: (backend) => `No NVIDIA acceleration, running on ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
@@ -1596,8 +1553,6 @@ const I18N = {
     openFolderBtn: 'フォルダーで表示',
     labelModel: '使用中のモデル',
     labelLanguage: '文字起こしの言語',
-    labelDevice: '処理デバイス',
-    labelTranslation: '翻訳方法',
     runBtn: '抽出開始',
     clearQueueWaiting: '待機ファイルを削除',
     selectFileBtn: 'ファイルを選ぶ',
@@ -1716,14 +1671,6 @@ const I18N = {
     historySubtitleText: '最近処理したファイル、最大200件保持',
     modelsTitleText: 'モデル',
     modelsFolderBtnTitle: 'モデルの保存フォルダを開きます。手動でダウンロードしたモデルもここに置けば認識されます。',
-    deviceStatusHtml:
-      '<strong>GPU 推奨:</strong> NVIDIA は CUDA、対応 GPU は Vulkan で高速化<br><strong>CPU:</strong> GPU がない場合やメモリ不足時に安定',
-    translationEnabledHtml:
-      '<strong>おすすめ:</strong> MyMemory は無料で安定した翻訳<br><strong>1日約5万文字</strong>（目安）',
-    translationDisabledHtml: '翻訳は使用しません。',
-    translationDeeplHtml:
-      '<strong>DeepL:</strong> 新規 API Developer アカウントは合計100万文字<br>従来の API Free アカウントは月50万文字',
-    translationChatgptHtml: '<strong>OpenAI:</strong> ユーザーAPIキー必要<br><strong>自然な</strong>翻訳が可能',
     langAutoOption: '自動',
     deviceAuto: '自動（GPUがあればGPU、なければCPU）',
     deviceCuda: 'GPU (CUDA/Vulkan) - 高速',
@@ -1794,8 +1741,6 @@ const I18N = {
     geminiHelpHtml:
       '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>で取得<br>料金と利用上限はモデルとアカウントによって異なります。',
     togglePasswordHide: 'パスワードを隠す',
-    translationGeminiHtml:
-      '<strong>Gemini:</strong> Google AI 翻訳<br>料金と利用上限はモデルとアカウントによって異なります。',
     dragHandleTooltip: 'ドラッグして順序変更',
     clickToCopy: 'クリックしてコピー',
     fileNameCopied: 'ファイル名をコピーしました',
@@ -1831,7 +1776,6 @@ const I18N = {
       'cohere-transcribe-2-nano': 'Cohere Transcribe 2 Nano',
     },
     trClaude: 'Claude（APIキー必要）',
-    translationClaudeHtml: '<strong>Claude:</strong> ユーザーAPIキー必要<br><strong>文脈</strong>理解が得意',
     labelClaudeKey: 'Claude API キー（任意）',
     claudeApiKeyPlaceholder: 'Claude API キーを入力',
     claudeHelpHtml:
@@ -1958,8 +1902,8 @@ const I18N = {
     appearanceDark: 'ダーク',
     appearanceSystem: 'Windowsに合わせる',
     setSpeechModel: '音声認識モデル',
-    setEngine: '翻訳エンジン',
-    setEngineSetupHint: 'オンライン翻訳を使うには、上でエンジンを選び、必要ならAPIキーを入力してください。',
+    setEngine: '翻訳方法',
+    setEngineSetupHint: '下に API キーを入力して保存すると、その翻訳サービスで翻訳します',
     setLocalModel: 'オフライン翻訳モデル',
     setModelFolder: 'モデルフォルダー',
     setOpenFolder: 'フォルダーを開く',
@@ -2029,7 +1973,6 @@ const I18N = {
     pipeWrite: '字幕作成',
     pipeTranslate: '翻訳',
     emptyHistoryHelp: '処理したファイルがここに表示されます。',
-    langHelpShort: '',
     outLabelOriginal: '原文',
     outLabelSubtitles: '字幕',
     allProcessedHint: 'すべて処理しました',
@@ -2054,10 +1997,6 @@ const I18N = {
     modelFitGood: 'このPCに合っています',
     modelFitNeedNvidia: 'NVIDIAのグラフィックカードが必要です',
     modelsPackLabel: 'NVIDIA高速化パーツ',
-    setDeviceTranslation: '翻訳の処理装置',
-    setDeviceTranslationNote:
-      'ローカル翻訳（Hy-MT3）もこの設定に従います。CPU を選ぶと CPU で、それ以外を選ぶと使える GPU を自動で選んで動かします。',
-    setDeviceSpeech: '音声認識の処理装置',
     catOutputDownload: '出力とダウンロード',
     setDownloadSection: 'ダウンロード',
     setDownloadNote:
@@ -2192,7 +2131,7 @@ const I18N = {
     modelRecommendedMark: 'おすすめ',
     modelNotChosen: '未選択',
     modelsOnlineTitle: 'オンライン翻訳',
-    modelsOnlineBtn: '設定で選ぶ',
+    modelsOnlineBtn: 'API キーを入力',
     pickNeedsDownload: '未インストール',
     pickNeedsKey: 'API キーが必要、押すとキー入力へ',
     pickManageModels: 'モデル管理',
@@ -2213,6 +2152,7 @@ const I18N = {
     apiTestNoKey: 'テストする API キーがありません。先にキーを入力してください',
     apiTestFail: '失敗',
     apiTestError: '確認できませんでした',
+    labelMethodInUse: '使用中の方法',
     removedFromQueue: (name) => `キューから削除: ${name}`,
     pendingFilesRemoved: (n) => `待機中の${n}件のファイルを削除しました。`,
     completedFilesRemoved: (n) => `完了した${n}件をキューから削除しました。`,
@@ -2237,10 +2177,6 @@ const I18N = {
     autoProcessError: (msg) => `自動処理中のエラー: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12にはCompute 5.0以上が必要です。GPUモードは使用できません。CPUモードに自動切替されます。`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>現在のデバイス: GPU 高速化が使えないため CPU で実行</strong><br>CPU: GPU がない場合やメモリ不足時に安定'
-        : `<strong>現在のデバイス: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 高速化</strong><br>CPU: GPU がない場合やメモリ不足時に安定`,
     processingNext: (n) => `次のファイルを処理中... (残り${n}件)`,
     engineCardSends: (provider) => `字幕のテキストが ${provider} に送信されます。映像と音声は送信しません。`,
     chipNoAccel: (backend) => `NVIDIA高速化なし, ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}で動作中`,
@@ -2362,8 +2298,6 @@ const I18N = {
     openFolderBtn: '在文件夹中显示',
     labelModel: '当前模型',
     labelLanguage: '转写语言',
-    labelDevice: '处理设备',
-    labelTranslation: '翻译方式',
     runBtn: '开始提取',
     clearQueueWaiting: '删除等待文件',
     selectFileBtn: '选择文件',
@@ -2475,12 +2409,6 @@ const I18N = {
     historySubtitleText: '最近处理的文件，最多保留200个',
     modelsTitleText: '模型',
     modelsFolderBtnTitle: '打开模型保存文件夹。手动下载的模型文件放在这里也会被识别。',
-    deviceStatusHtml:
-      '<strong>推荐 GPU:</strong> NVIDIA 使用 CUDA，兼容 GPU 使用 Vulkan 加速<br><strong>CPU:</strong> 无 GPU 或内存不足时更稳定',
-    translationEnabledHtml: '<strong>推荐:</strong> MyMemory 免费且稳定<br><strong>约5万字/天</strong>（参考）',
-    translationDisabledHtml: '不使用翻译。',
-    translationDeeplHtml: '<strong>DeepL:</strong> 新 API Developer 账户共100万字符<br>原 API Free 账户每月50万字符',
-    translationChatgptHtml: '<strong>OpenAI:</strong> 需用户API密钥<br><strong>自然</strong>翻译效果',
     langAutoOption: '自动',
     deviceAuto: '自动（有 GPU 用 GPU，否则 CPU）',
     deviceCuda: 'GPU (CUDA/Vulkan) - 快速',
@@ -2549,7 +2477,6 @@ const I18N = {
     geminiHelpHtml:
       '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a> 获取<br>价格和使用限额取决于模型及账户。',
     togglePasswordHide: '隐藏密码',
-    translationGeminiHtml: '<strong>Gemini:</strong> Google AI 翻译<br>价格和使用限额取决于模型及账户。',
     dragHandleTooltip: '拖动以重新排序',
     clickToCopy: '点击复制',
     fileNameCopied: '已复制文件名',
@@ -2584,7 +2511,6 @@ const I18N = {
       'cohere-transcribe-2-nano': 'Cohere Transcribe 2 Nano',
     },
     trClaude: 'Claude（需API密钥）',
-    translationClaudeHtml: '<strong>Claude:</strong> 需用户API密钥<br>擅长<strong>上下文</strong>理解',
     labelClaudeKey: 'Claude API 密钥（可选）',
     claudeApiKeyPlaceholder: '输入 Claude API 密钥',
     claudeHelpHtml:
@@ -2709,8 +2635,8 @@ const I18N = {
     appearanceDark: '深色',
     appearanceSystem: '跟随 Windows',
     setSpeechModel: '语音识别模型',
-    setEngine: '翻译引擎',
-    setEngineSetupHint: '要使用在线翻译，请在上方选择引擎，如有需要再填写 API 密钥。',
+    setEngine: '翻译方式',
+    setEngineSetupHint: '在下方输入 API 密钥并保存，即可使用该服务翻译',
     setLocalModel: '离线翻译模型',
     setModelFolder: '模型文件夹',
     setOpenFolder: '打开文件夹',
@@ -2780,7 +2706,6 @@ const I18N = {
     pipeWrite: '写字幕',
     pipeTranslate: '翻译',
     emptyHistoryHelp: '处理过的文件会显示在这里。',
-    langHelpShort: '',
     outLabelOriginal: '原文',
     outLabelSubtitles: '字幕',
     allProcessedHint: '全部处理完毕',
@@ -2805,9 +2730,6 @@ const I18N = {
     modelFitGood: '适合这台电脑',
     modelFitNeedNvidia: '需要 NVIDIA 显卡',
     modelsPackLabel: 'NVIDIA 加速组件',
-    setDeviceTranslation: '翻译设备',
-    setDeviceTranslationNote: '本地翻译（Hy-MT3）也遵循此设置：选 CPU 时用 CPU 运行，选其他项时会自动选择可用的 GPU。',
-    setDeviceSpeech: '语音识别设备',
     catOutputDownload: '输出与下载',
     setDownloadSection: '下载',
     setDownloadNote: '模型只在首次需要时下载一次，下载期间仍可使用应用。存储位置可在“模型”页面查看。',
@@ -2940,7 +2862,7 @@ const I18N = {
     modelRecommendedMark: '推荐',
     modelNotChosen: '尚未选择',
     modelsOnlineTitle: '在线翻译',
-    modelsOnlineBtn: '在设置中选择',
+    modelsOnlineBtn: '输入 API 密钥',
     pickNeedsDownload: '未安装',
     pickNeedsKey: '需要 API 密钥，点击前往填写',
     pickManageModels: '管理模型',
@@ -2959,6 +2881,7 @@ const I18N = {
     apiTestNoKey: '没有可测试的 API 密钥，请先输入',
     apiTestFail: '失败',
     apiTestError: '无法验证',
+    labelMethodInUse: '当前方式',
     removedFromQueue: (name) => `已从队列中删除: ${name}`,
     pendingFilesRemoved: (n) => `已删除${n}个等待中的文件。`,
     completedFilesRemoved: (n) => `已从队列中删除${n}个已完成项。`,
@@ -2983,10 +2906,6 @@ const I18N = {
     autoProcessError: (msg) => `自动处理错误: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 需要 Compute 5.0 以上。GPU 模式不可用，将自动使用 CPU 模式。`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>当前设备: 无可用 GPU 加速，使用 CPU 运行</strong><br>CPU: 没有 GPU 或显存不足时更稳定'
-        : `<strong>当前设备: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} 加速</strong><br>CPU: 没有 GPU 或显存不足时更稳定`,
     processingNext: (n) => `正在处理下一个文件... (剩余${n}个)`,
     engineCardSends: (provider) => `字幕文字会发送到 ${provider}，视频和音频不会发送。`,
     chipNoAccel: (backend) => `无 NVIDIA 加速, 正在使用 ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,
@@ -3111,8 +3030,6 @@ const I18N = {
     openFolderBtn: 'Pokaż w folderze',
     labelModel: 'Używany model',
     labelLanguage: 'Język transkrypcji',
-    labelDevice: 'Urządzenie',
-    labelTranslation: 'Sposób tłumaczenia',
     runBtn: 'Rozpocznij ekstrakcję',
     clearQueueWaiting: 'Usuń oczekujące pliki',
     selectFileBtn: 'Wybierz pliki',
@@ -3232,15 +3149,6 @@ const I18N = {
     modelsTitleText: 'Modele',
     modelsFolderBtnTitle:
       'Otwórz folder z modelami. Ręcznie pobrane pliki modeli umieszczone tutaj też zostaną wykryte.',
-    deviceStatusHtml:
-      '<strong>Zalecany GPU:</strong> CUDA dla NVIDIA, Vulkan dla zgodnych GPU<br><strong>CPU:</strong> Użyj gdy brak GPU lub ograniczona pamięć',
-    translationEnabledHtml:
-      '<strong>Zalecane:</strong> MyMemory jest darmowy i stabilny<br><strong>~50K znaków/dzień</strong> za darmo (w przybliżeniu)',
-    translationDisabledHtml: 'Tłumaczenie wyłączone.',
-    translationDeeplHtml:
-      '<strong>DeepL:</strong> Nowe konta API Developer mają łącznie 1 mln znaków<br>Starsze konta API Free mają 500 tys. znaków/miesiąc',
-    translationChatgptHtml:
-      '<strong>OpenAI:</strong> Wymagany klucz API użytkownika<br><strong>Naturalne</strong> tłumaczenie',
     langAutoOption: 'Automatycznie',
     deviceAuto: 'Auto (GPU jeśli dostępny, w przeciwnym razie CPU)',
     deviceCuda: 'GPU (CUDA/Vulkan) - Szybki',
@@ -3301,8 +3209,6 @@ const I18N = {
     geminiHelpHtml:
       '<a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a><br>Ceny i limity użycia zależą od modelu i konta.',
     togglePasswordHide: 'Ukryj hasło',
-    translationGeminiHtml:
-      '<strong>Gemini:</strong> Tłumaczenie Google AI<br>Ceny i limity użycia zależą od modelu i konta.',
     soundTest: 'Test',
     settingsModalTitle: 'Ustawienia',
     soundSectionTitle: 'Dźwięk powiadomienia',
@@ -3348,8 +3254,6 @@ const I18N = {
       'cohere-transcribe-2-nano': 'Cohere Transcribe 2 Nano',
     },
     trClaude: 'Claude (Wymagany klucz API)',
-    translationClaudeHtml:
-      '<strong>Claude:</strong> Wymagany klucz API użytkownika<br>Mocna strona: <strong>kontekst</strong>',
     labelClaudeKey: 'Klucz API Claude (opcjonalny)',
     claudeApiKeyPlaceholder: 'Wprowadź klucz API Claude',
     claudeHelpHtml:
@@ -3477,9 +3381,8 @@ const I18N = {
     appearanceDark: 'Ciemny',
     appearanceSystem: 'Jak w Windows',
     setSpeechModel: 'Model mowy',
-    setEngine: 'Silnik tłumaczenia',
-    setEngineSetupHint:
-      'Aby korzystać z tłumacza online, wybierz silnik powyżej i w razie potrzeby wpisz jego klucz API.',
+    setEngine: 'Sposób tłumaczenia',
+    setEngineSetupHint: 'Wpisz poniżej klucz API i zapisz, aby tłumaczyć tą usługą',
     setLocalModel: 'Model tłumaczenia offline',
     setModelFolder: 'Folder modeli',
     setOpenFolder: 'Otwórz folder',
@@ -3550,7 +3453,6 @@ const I18N = {
     pipeWrite: 'Pisanie napisów',
     pipeTranslate: 'Tłumaczenie',
     emptyHistoryHelp: 'Przetworzone pliki pojawią się tutaj.',
-    langHelpShort: '',
     outLabelOriginal: 'Oryginał',
     outLabelSubtitles: 'napisy',
     allProcessedHint: 'Wszystko przetworzone',
@@ -3576,10 +3478,6 @@ const I18N = {
     modelFitGood: 'Dobrze pasuje do tego komputera',
     modelFitNeedNvidia: 'Wymaga karty graficznej NVIDIA',
     modelsPackLabel: 'Pakiet przyspieszenia NVIDIA',
-    setDeviceTranslation: 'Urządzenie tłumaczenia',
-    setDeviceTranslationNote:
-      'Tłumaczenie lokalne (Hy-MT3) też korzysta z tego ustawienia: przy CPU działa na procesorze, przy każdym innym wyborze samo wybiera dostępne GPU.',
-    setDeviceSpeech: 'Urządzenie rozpoznawania mowy',
     catOutputDownload: 'Wyjście i pobieranie',
     setDownloadSection: 'Pobieranie',
     setDownloadNote:
@@ -3716,7 +3614,7 @@ const I18N = {
     modelRecommendedMark: 'Polecany',
     modelNotChosen: 'Jeszcze niewybrany',
     modelsOnlineTitle: 'Tłumacze online',
-    modelsOnlineBtn: 'Wybierz w ustawieniach',
+    modelsOnlineBtn: 'Wpisz klucz API',
     pickNeedsDownload: 'Niezainstalowany',
     pickNeedsKey: 'Potrzebny klucz API, otwiera pole klucza',
     pickManageModels: 'Zarządzaj modelami',
@@ -3738,6 +3636,7 @@ const I18N = {
     apiTestNoKey: 'Brak klucza API do sprawdzenia. Najpierw wpisz klucz',
     apiTestFail: 'Błąd',
     apiTestError: 'Nie udało się sprawdzić',
+    labelMethodInUse: 'Używany sposób',
     removedFromQueue: (name) => `Usunięto z kolejki: ${name}`,
     pendingFilesRemoved: (n) => `Usunięto oczekujące pliki: ${n}`,
     completedFilesRemoved: (n) => `Usunięto z kolejki ukończone elementy: ${n}`,
@@ -3762,10 +3661,6 @@ const I18N = {
     autoProcessError: (msg) => `Błąd automatycznego przetwarzania: ${msg}`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 wymaga Compute 5.0+. Tryb GPU niedostępny. Automatyczne przełączenie na CPU.`,
-    gpuDetectedHtml: (name, backend) =>
-      backend === 'cpu'
-        ? '<strong>Wykryto: brak dostępnej akceleracji GPU, praca na CPU</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci'
-        : `<strong>Wykryto: ${name}, ${backend === 'cuda' ? 'CUDA' : 'Vulkan'} akceleracja</strong><br>CPU: stabilny gdy brak GPU lub mało pamięci`,
     processingNext: (n) => `Przetwarzanie następnego pliku... (pozostało ${n})`,
     engineCardSends: (provider) => `Tekst napisów jest wysyłany do ${provider}. Wideo i dźwięk nie są wysyłane.`,
     chipNoAccel: (backend) => `Brak przyspieszenia NVIDIA, działa na ${backend === 'vulkan' ? 'Vulkan' : 'CPU'}`,

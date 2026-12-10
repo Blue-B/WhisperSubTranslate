@@ -64,7 +64,6 @@ async function initApp() {
   }
   try {
     initCudaPack();
-    initLocalDeviceMirror();
     initTranslationPageFeedback();
     initSaveOriginal();
   } catch (error) {

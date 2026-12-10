@@ -556,6 +556,18 @@ async function saveApiKeys() {
   // 설정 저장 후 번역 엔진 옵션 상태 업데이트
   updateProviderTabBadges();
   await updateTranslationEngineOptions();
+  // After the setup's "use an online translator", the translation method is still "none" and it is picked in the
+  // inspector, not on this page: the first key saved here also turns on its translator.
+  const hint = document.getElementById('engineSetupHint');
+  if (saved && hint && !hint.hidden && translationSelect?.value === 'none') {
+    const method = { deepl: 'deepl', openai: 'chatgpt', gemini: 'gemini', claude: 'claude' };
+    const provider = Object.keys(method).find((name) => keys[name]);
+    const option = provider && translationSelect.querySelector(`option[value="${method[provider]}"]`);
+    if (option && !option.disabled) {
+      translationSelect.value = method[provider];
+      translationSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
   return saved;
 }
 

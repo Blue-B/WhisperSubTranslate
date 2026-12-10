@@ -1131,72 +1131,35 @@
                 <section class="set-section">
                   <h3 class="set-heading" data-i18n="setSpeechModel">음성 인식 모델</h3>
                   <div class="group">
-                    <!-- This row shows the model in use and opens the same pick list as the inspector (shell.js openEnginePicker). -->
-                    <button
-                      type="button"
-                      class="row row-link"
-                      data-pick="speech"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                    >
+                    <!-- What the inspector's Engine group runs. It is chosen there (shell.js openEnginePicker), not here. -->
+                    <div class="row">
                       <div class="row-text">
-                        <span class="row-label" id="labelModel">모델 선택</span>
+                        <span class="row-label" id="labelModel">지금 쓰는 모델</span>
                         <p class="row-help" id="settingsSpeechModelState"></p>
+                        <div id="deviceStatus" class="row-help" hidden></div>
+                        <div
+                          id="deviceSyncLockNote"
+                          class="row-help note-info"
+                          data-i18n="deviceSyncLockNote"
+                          style="display: none"
+                        ></div>
+                        <div
+                          id="deviceSyncBlackwellNote"
+                          class="row-help note-info"
+                          data-i18n="deviceSyncBlackwellNote"
+                          style="display: none"
+                        ></div>
                       </div>
                       <span class="row-value" id="settingsSpeechModel">-</span>
-                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
-                    </button>
+                    </div>
+                    <!-- The stored choices the inspector writes (Engine > speech and device). -->
                     <div hidden>
                       <select id="modelSelect" class="select" aria-labelledby="labelModel"></select>
-                    </div>
-                  </div>
-                </section>
-                <section class="set-section">
-                  <h3 class="set-heading" data-i18n="inspLanguage">영상 속 언어</h3>
-                  <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label class="row-label" for="sourceLangSelect" id="labelSourceLang">말하는 언어</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="sourceLangSelect" class="select"></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
-                      </div>
-                      <div class="row-help" id="sourceLangHelp"></div>
-                    </div>
-                  </div>
-                </section>
-                <section class="set-section">
-                  <h3 class="set-heading" data-i18n="setDeviceSpeech">음성 인식 장치</h3>
-                  <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label class="row-label" for="deviceSelect" id="labelDevice">처리 장치</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="deviceSelect" class="select">
-                            <option value="auto" selected>자동 (GPU/CPU)</option>
-                            <option value="cuda">GPU (CUDA/Vulkan)</option>
-                            <option value="cpu">CPU</option></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
-                      </div>
-                      <div id="deviceStatus" class="row-help"></div>
-                      <div
-                        id="deviceSyncLockNote"
-                        class="row-help note-info"
-                        data-i18n="deviceSyncLockNote"
-                        style="display: none"
-                      ></div>
-                      <div
-                        id="deviceSyncBlackwellNote"
-                        class="row-help note-info"
-                        data-i18n="deviceSyncBlackwellNote"
-                        style="display: none"
-                      ></div>
+                      <select id="deviceSelect" class="select" aria-label="Device">
+                        <option value="auto" selected>자동 (GPU/CPU)</option>
+                        <option value="cuda">GPU (CUDA/Vulkan)</option>
+                        <option value="cpu">CPU</option>
+                      </select>
                     </div>
                   </div>
                 </section>
@@ -1274,52 +1237,54 @@
               <div class="set-page" data-cat="translation" hidden>
                 <h2 class="set-page-title" data-i18n="catTranslation">번역</h2>
                 <section class="set-section">
-                  <h3 class="set-heading" data-i18n="setEngine">번역 엔진</h3>
-                  <div class="group">
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label class="row-label" for="translationSelect" id="labelTranslation">번역</label>
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="translationSelect" class="select">
-                            <option value="none" selected></option>
-                            <option value="local"></option>
-                            <option value="mymemory"></option>
-                            <option value="deepl"></option>
-                            <option value="chatgpt"></option>
-                            <option value="gemini"></option>
-                            <option value="claude"></option></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
+                  <h3 class="set-heading" data-i18n="setEngine">번역 방식</h3>
+                  <div class="group" id="translationMethodGroup">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="labelMethodInUse">지금 쓰는 방식</span>
+                        <p
+                          id="engineSetupHint"
+                          class="row-help engine-setup-hint"
+                          data-i18n="setEngineSetupHint"
+                          hidden
+                        ></p>
                       </div>
-                      <div id="translationStatus" class="row-help"></div>
-                      <p
-                        id="engineSetupHint"
-                        class="row-help engine-setup-hint"
-                        data-i18n="setEngineSetupHint"
-                        hidden
-                      ></p>
+                      <span class="row-value" id="settingsTranslationMethod">-</span>
+                    </div>
+                    <!-- The stored choice the inspector writes (Engine > translation). -->
+                    <div hidden>
+                      <select id="translationSelect" class="select" aria-label="Translation method">
+                        <option value="none" selected></option>
+                        <option value="local"></option>
+                        <option value="mymemory"></option>
+                        <option value="deepl"></option>
+                        <option value="chatgpt"></option>
+                        <option value="gemini"></option>
+                        <option value="claude"></option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="engineCardSection" hidden>
+                    <div class="engine-card" id="engineCard">
+                      <div class="engine-card-art" id="engineCardArt" aria-hidden="true"></div>
+                      <div class="engine-card-body">
+                        <p class="engine-card-title" id="engineCardTitle"></p>
+                        <p class="engine-card-line" id="engineCardLine"></p>
+                        <p class="engine-card-note" id="engineCardNote"></p>
+                      </div>
                     </div>
                   </div>
                 </section>
                 <section class="set-section" id="localModelGroup" style="display: none">
                   <h3 class="set-heading" data-i18n="setLocalModel">오프라인 번역 모델</h3>
                   <div class="group">
-                    <button
-                      type="button"
-                      class="row row-link"
-                      data-pick="translation"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                    >
+                    <div class="row">
                       <div class="row-text">
-                        <span class="row-label" id="labelLocalModel">로컬 모델</span>
+                        <span class="row-label" id="labelLocalModel">지금 쓰는 모델</span>
                         <p class="row-help" id="settingsLocalModelState"></p>
                       </div>
                       <span class="row-value" id="settingsLocalModel">-</span>
-                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
-                    </button>
+                    </div>
                     <div hidden>
                       <div>
                         <div>
@@ -1371,33 +1336,6 @@
                         <span class="chip chip-neutral" data-i18n="chipExperimental">실험 기능</span>
                         <span data-i18n="localProcessingHint"></span>
                       </p>
-                    </div>
-                    <div class="row row-stack">
-                      <div class="row-head">
-                        <div class="row-text">
-                          <label for="localDeviceSelect" class="row-label" data-i18n="setDeviceTranslation"
-                            >번역 장치</label
-                          >
-                        </div>
-                        <div class="select-wrap select-wide">
-                          <select id="localDeviceSelect" class="select"></select
-                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-                        </div>
-                      </div>
-                      <div id="localDeviceStatus" class="row-help"></div>
-                      <div class="row-help" data-i18n="setDeviceTranslationNote">
-                        로컬 번역(Hy-MT3)도 이 설정을 따라요.
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section class="set-section" id="engineCardSection" hidden>
-                  <div class="engine-card" id="engineCard">
-                    <div class="engine-card-art" id="engineCardArt" aria-hidden="true"></div>
-                    <div class="engine-card-body">
-                      <p class="engine-card-title" id="engineCardTitle"></p>
-                      <p class="engine-card-line" id="engineCardLine"></p>
-                      <p class="engine-card-note" id="engineCardNote"></p>
                     </div>
                   </div>
                 </section>

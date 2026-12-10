@@ -1302,21 +1302,20 @@ async function run() {
       showSettingsView('translation');
     });
     await w.waitForFunction(() => document.getElementById('viewSettings').getAttribute('aria-busy') !== 'true');
-    await w.selectOption('#translationSelect', 'local');
+    await w.selectOption('#translationSelect', 'local', { force: true });
     await w.selectOption('#localProcessingSelect', 'sequential');
     const local = await w.evaluate(() => ({
       noteHidden: document.getElementById('localProcessingNote').hidden,
-      engineRowEmpty: document.getElementById('translationStatus').textContent.trim() === '',
       // Local translation: the "Model in use" row says which model runs here, so no engine card under it.
       cardHidden: document.getElementById('engineCardSection').hidden,
       modelRow: document.getElementById('settingsLocalModel').textContent.trim(),
     }));
-    if (!local.noteHidden || !local.engineRowEmpty || !local.cardHidden || !local.modelRow.startsWith('Hy-MT3'))
+    if (!local.noteHidden || !local.cardHidden || !local.modelRow.startsWith('Hy-MT3'))
       fail(`Local translation settings wrong: ${JSON.stringify(local)}`);
     await w.selectOption('#localProcessingSelect', 'auto');
     if (await w.locator('#localProcessingNote').isHidden()) fail('The parallel note must show in automatic mode');
     await w.selectOption('#localProcessingSelect', 'sequential');
-    await w.selectOption('#translationSelect', 'chatgpt');
+    await w.selectOption('#translationSelect', 'chatgpt', { force: true });
     const online = await w.evaluate(() => ({
       kind: document.getElementById('engineCard').dataset.kind,
       title: document.getElementById('engineCardTitle').textContent,
@@ -1346,7 +1345,7 @@ async function run() {
       state: document.getElementById('saveFeedback').dataset.state,
     }));
     if (feedback.state !== 'saved' || !feedback.text) fail(`Save feedback wrong: ${JSON.stringify(feedback)}`);
-    await w.selectOption('#translationSelect', 'none');
+    await w.selectOption('#translationSelect', 'none', { force: true });
     await w.evaluate(() => {
       _settingsApiDirty = false;
       hideSettingsView();
@@ -1782,9 +1781,6 @@ async function run() {
     // Settings selects, each on its own page
     const stops = [
       ['general', '#uiLanguageSelect', 'en'],
-      ['transcription', '#sourceLangSelect', 'en'],
-      ['transcription', '#deviceSelect', 'cpu'],
-      ['translation', '#translationSelect', 'mymemory'],
       ['output', '#outputPolicy', 'skip'],
     ];
     await w.evaluate(() => showSettingsView('general'));
@@ -1811,21 +1807,25 @@ async function run() {
     }
     await w.selectOption('#uiLanguageSelect', languageBefore, { force: true });
     await w.locator('.set-cat[data-cat="translation"]').click();
-    await w.selectOption('#translationSelect', 'local');
+    await w.selectOption('#translationSelect', 'local', { force: true });
     await w.waitForSelector('#localModelGroup', { state: 'visible' });
-    // The device is one setting shown on two pages: the translation page mirrors the speech page.
-    await w.selectOption('#localDeviceSelect', 'cpu');
-    if ((await w.inputValue('#deviceSelect')) !== 'cpu')
-      fail('Translation device row did not change the shared device');
-    await w.selectOption('#deviceSelect', 'auto', { force: true });
-    if ((await w.inputValue('#localDeviceSelect')) !== 'auto')
-      fail('Translation device row did not follow the shared device');
+    // Settings only shows what the inspector chose: no pick rows, no visible model, method, device or language select.
+    const choosers = await w.evaluate(() => ({
+      picks: document.querySelectorAll('#viewSettings [data-pick]').length,
+      visibleSelects: [...document.querySelectorAll('#viewSettings select')]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => el.id)
+        .filter((id) => !['uiLanguageSelect', 'localProcessingSelect', 'outputPolicy'].includes(id)),
+      method: document.getElementById('settingsTranslationMethod').textContent.trim(),
+    }));
+    if (choosers.picks || choosers.visibleSelects.length || !choosers.method.includes('Hy-MT3'))
+      fail(`Settings still offers a chooser or misses the method in use: ${JSON.stringify(choosers)}`);
     if (await w.locator('.set-cat[data-cat="gpu"]').count()) fail('The GPU and downloads category must be gone');
     await w.selectOption('#localModelSelect', 'mt3-7b-q4', { force: true });
     await w.selectOption('#localProcessingSelect', 'auto');
     await w.selectOption('#localProcessingSelect', 'sequential');
     await w.selectOption('#localModelSelect', 'mt3-1.8b', { force: true });
-    await w.selectOption('#translationSelect', 'mymemory');
+    await w.selectOption('#translationSelect', 'mymemory', { force: true });
     await w.selectOption('#modelSelect', 'large-v3-turbo', { force: true });
     await w.selectOption('#deviceSelect', 'auto', { force: true });
     await w.selectOption('#outputPolicy', 'rename', { force: true });

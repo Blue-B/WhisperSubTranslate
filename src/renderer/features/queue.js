@@ -118,7 +118,7 @@ function updateUIMode() {
       if (mixedWarning) mixedWarning.remove();
     }
 
-    // translationStatus 재동기화 (SRT 추가/제거 시 상태 표시 갱신)
+    // 번역 방식 표시 재동기화 (SRT 추가/제거 시)
     // 값이 실제로 바뀌었을 때만 change를 강제 dispatch한다 (설정 파일 IPC 쓰기 증폭 방지).
     const ts = document.getElementById('translationSelect');
     if (ts && ts.dataset.lastSyncedValue !== ts.value) {
