@@ -758,7 +758,8 @@ function initRunMoreMenu() {
     if (!menu.hidden && !menu.contains(event.target)) closeRunMoreMenu();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !menu.hidden) {
+    // Tab closes the menu too, so it is not left open behind the focus.
+    if ((event.key === 'Escape' || event.key === 'Tab') && !menu.hidden) {
       closeRunMoreMenu();
       button.focus();
     }
@@ -793,7 +794,8 @@ function initLanguageMenu() {
     if (!menu.hidden && !menu.contains(event.target)) closeLanguageMenu();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !menu.hidden) {
+    // Tab closes the menu too, so it is not left open behind the focus.
+    if ((event.key === 'Escape' || event.key === 'Tab') && !menu.hidden) {
       closeLanguageMenu();
       button.focus();
     }
@@ -1380,6 +1382,11 @@ function _pickKeydown(event) {
     event.preventDefault();
     const step = event.key === 'ArrowDown' ? 1 : -1;
     items[(at + step + items.length) % items.length]?.focus();
+  } else if (event.key === 'Tab') {
+    // Focus moves on from the row that opened the list; the list does not stay open behind it.
+    const anchor = _pickList.anchor;
+    closePickList();
+    anchor?.focus();
   }
 }
 

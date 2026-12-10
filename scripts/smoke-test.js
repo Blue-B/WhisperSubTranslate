@@ -3404,6 +3404,11 @@ async function runModelResumeDiskSpace() {
     assert.deepStrictEqual(fs.readFileSync(dest), valid, 'verified fixture must atomically replace prior model');
     await localTranslator.ensureModelIntegrity(model.id);
     assert.strictEqual(localTranslator.isModelInstalled(model.id), true, 'installed status requires exact size');
+    // The check is remembered across restarts (size, time and pinned hash), so a new session does not read the whole
+    // file again; any change to the file or to the pinned hash makes the note worthless.
+    const noted = JSON.parse(fs.readFileSync(path.join(root, 'verified-translation-models.json'), 'utf8'))[dest];
+    const destStat = fs.statSync(dest);
+    assert.strictEqual(noted, `${destStat.size}:${destStat.mtimeMs}:${model.sha256}`);
     fs.truncateSync(dest, valid.length - 1);
     assert.strictEqual(localTranslator.isModelInstalled(model.id), false, 'truncated model must not be installed');
     // Same size, wrong content: installed by size, so only the load-time hash can catch it.

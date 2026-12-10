@@ -1022,7 +1022,7 @@ async function runAppUpdaterTests() {
     fs.mkdirSync(appDir);
     const execPath = path.join(appDir, 'Ariora.exe');
     const env = { platform: 'win32', isPackaged: true, execPath, userData: path.join(dir, 'user data') };
-    assert.deepStrictEqual(updater.getInstallTarget(env), { appDir });
+    assert.deepStrictEqual(updater.getInstallTarget(env), { appDir, userData: env.userData });
     assert.strictEqual(updater.getInstallTarget({ ...env, platform: 'linux' }), null);
     assert.strictEqual(updater.getInstallTarget({ ...env, isPackaged: false }), null);
     assert.strictEqual(updater.getInstallTarget({ ...env, userData: path.join(appDir, 'portable-data') }), null);
@@ -1058,7 +1058,9 @@ async function runAppUpdaterTests() {
       windowsAssets: assets,
     };
     const statuses = [];
-    const offer = (autoDownload = true, target = { appDir }) => {
+    const userData = path.join(dir, 'user-data');
+    fs.mkdirSync(userData);
+    const offer = (autoDownload = true, target = { appDir, userData }) => {
       updater._updater.status = null;
       updater._updater.disabled = false;
       return updater.offer(result, autoDownload, (status) => statuses.push(status.state), target);
@@ -1158,6 +1160,17 @@ async function runAppUpdaterTests() {
 
     // Turning the setting off cancels and never swaps.
     fs.rmSync(`${appDir}.update-2.7.0.failed`);
+    assert.strictEqual(offer().state, 'ready');
+    // An update folder this app did not download itself (no note in the user's data folder) is removed, not swapped in.
+    const note = path.join(userData, 'update-ready.json');
+    const saved = fs.readFileSync(note);
+    fs.rmSync(note);
+    assert.strictEqual(offer().state, 'available');
+    assert.ok(!fs.existsSync(`${appDir}.update-2.7.0`), 'the unverified folder is removed');
+    clearTimer();
+    fs.mkdirSync(`${appDir}.update-2.7.0`);
+    fs.writeFileSync(path.join(`${appDir}.update-2.7.0`, 'Ariora.exe'), 'new exe');
+    fs.writeFileSync(note, saved);
     assert.strictEqual(offer().state, 'ready');
     updater.disable();
     assert.strictEqual(updater._updater.status.state, 'available');

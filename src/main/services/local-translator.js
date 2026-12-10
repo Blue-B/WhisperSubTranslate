@@ -586,12 +586,34 @@ async function acquireTranslateLock(signal = null) {
   });
 }
 
+// The utility process has no app object; main passes its userData folder (local-llama-client.js).
+function getUserDataDir() {
+  return process.type === 'utility' ? process.env.WST_USER_DATA : require('electron').app.getPath('userData');
+}
+
 function getModelsDir() {
-  // The utility process has no app object; main passes its userData folder (local-llama-client.js).
-  const { modelDir } = require('./data-folder');
-  if (process.type === 'utility') return modelDir(process.env.WST_USER_DATA, 'translation');
-  const { app } = require('electron');
-  return modelDir(app.getPath('userData'), 'translation');
+  return require('./data-folder').modelDir(getUserDataDir(), 'translation');
+}
+
+// Model files that passed the hash check, remembered across restarts as size:time:pinned hash, so a model of many
+// gigabytes is read through once and not before the first translation of every session.
+const verifiedStorePath = () => path.join(getUserDataDir(), 'verified-translation-models.json');
+function readVerifiedStore() {
+  try {
+    return JSON.parse(fs.readFileSync(verifiedStorePath(), 'utf8'));
+  } catch (_error) {
+    return {};
+  }
+}
+function rememberVerified(modelPath, sha256) {
+  const stat = fs.statSync(modelPath);
+  _validatedModelFiles.set(modelPath, `${stat.size}:${stat.mtimeMs}`);
+  try {
+    const store = { ...readVerifiedStore(), [modelPath]: `${stat.size}:${stat.mtimeMs}:${sha256}` };
+    fs.writeFileSync(verifiedStorePath(), JSON.stringify(store));
+  } catch (error) {
+    console.warn(`[Local] could not save the verified model list: ${error.message}`);
+  }
 }
 
 function getModelPath(modelId = DEFAULT_MODEL_ID) {
@@ -828,6 +850,10 @@ async function ensureModelIntegrity(modelId, signal = null) {
   const stat = fs.statSync(modelPath);
   const cacheKey = `${stat.size}:${stat.mtimeMs}`;
   if (_validatedModelFiles.get(modelPath) === cacheKey) return;
+  if (readVerifiedStore()[modelPath] === `${cacheKey}:${m.sha256}`) {
+    _validatedModelFiles.set(modelPath, cacheKey);
+    return;
+  }
   const digest = await sha256File(modelPath, signal);
   if (digest !== m.sha256) {
     // isModelInstalled only checks size, so a corrupt file would block every run and the download button.
@@ -841,7 +867,7 @@ async function ensureModelIntegrity(modelId, signal = null) {
       `LOCAL_MODEL_INTEGRITY: SHA-256 verification failed (${modelId}); the file was removed and will be downloaded again`
     );
   }
-  _validatedModelFiles.set(modelPath, cacheKey);
+  rememberVerified(modelPath, m.sha256);
 }
 
 // Files main already hashed (a finished download), passed to the utility process so it does not hash them again; the
@@ -892,8 +918,7 @@ async function _downloadModelImpl(signal, modelId) {
     });
     if (signal?.aborted) throw signal.reason || new Error('Download cancelled');
     installVerifiedModelFile(tmp, dest);
-    const stat = fs.statSync(dest);
-    _validatedModelFiles.set(dest, `${stat.size}:${stat.mtimeMs}`);
+    rememberVerified(dest, m.sha256);
     return dest;
   } finally {
     signal?.removeEventListener('abort', abortDownloads);

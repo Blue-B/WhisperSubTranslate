@@ -845,6 +845,71 @@ function isVulkanAvailable(basePath) {
   return _vulkanAvailableCache;
 }
 
+// The same two probes without stopping the main process: the window's first GPU question waits for these, and the
+// synchronous getters above then answer from the cache. A probe that gives no answer (a virus scanner holding the
+// exe) is not asked again for a minute here; a job still asks on its own, as before.
+let _gpuInfoWarm = null;
+let _vulkanWarm = null;
+let _vulkanAskAgainAt = 0;
+function warmGpuInfo() {
+  if (_gpuInfoCache !== null) return Promise.resolve();
+  const smi = windowsSystemBinary('nvidia-smi');
+  _gpuInfoWarm ||= execFileAsync(smi, ['--query-gpu=name,compute_cap,memory.total', '--format=csv,noheader'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 3000,
+  })
+    .then(({ stdout }) => parseNvidiaSmiGpus(stdout.trim()))
+    .catch(() =>
+      // The detailed query failed: nvidia-smi -L only says whether a card is there. Its compute capability is
+      // unknown, so CUDA stays off (an old card crashes with CUDA 12).
+      execFileAsync(smi, ['-L'], { timeout: 2000, windowsHide: true }).then(
+        () => ({ available: true, name: 'Unknown NVIDIA GPU', computeCap: 0, cudaCompatible: false }),
+        () => ({ available: false })
+      )
+    )
+    .then((info) => {
+      if (_gpuInfoCache === null) _gpuInfoCache = info;
+      _gpuInfoWarm = null;
+    });
+  return _gpuInfoWarm;
+}
+function warmVulkan(basePath) {
+  if (_vulkanAvailableCache !== null || Date.now() < _vulkanAskAgainAt) return Promise.resolve();
+  const vulkanDir = path.join(basePath, 'whisper-cpp', 'vulkan');
+  const cliPath = path.join(vulkanDir, WHISPER_CLI_NAME);
+  if (!fs.existsSync(cliPath)) {
+    _vulkanAvailableCache = false;
+    return Promise.resolve();
+  }
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- fixed bundled CLI path
+  _vulkanWarm ||= execFileAsync(cliPath, ['--version'], {
+    cwd: vulkanDir,
+    encoding: 'utf8',
+    timeout: 20000,
+    windowsHide: true,
+  })
+    .then(
+      ({ stdout, stderr }) => /ggml_vulkan: Found [1-9]\d* Vulkan devices/.test(`${stdout}\n${stderr}`),
+      (error) => {
+        // A numeric exit code is an answer (no Vulkan); a timeout or a blocked start is not.
+        if (typeof error.code === 'number') return false;
+        _vulkanAskAgainAt = Date.now() + 60000;
+        console.warn(`[Vulkan] probe inconclusive (${error.code || 'timeout'}); will retry later`);
+        return null;
+      }
+    )
+    .then((found) => {
+      if (found !== null && _vulkanAvailableCache === null) _vulkanAvailableCache = found;
+      _vulkanWarm = null;
+    });
+  return _vulkanWarm;
+}
+function warmGpuProbes() {
+  const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
+  return Promise.all([warmGpuInfo(), warmVulkan(basePath)]);
+}
+
 // ===== CUDA Library Path Helper (Linux LD_LIBRARY_PATH) =====
 // On Linux, CUDA-built whisper-cli needs LD_LIBRARY_PATH to find .so files.
 // Electron apps launched from desktop may not inherit shell env vars.
@@ -2929,7 +2994,7 @@ async function runFasterWhisperExtraction(
   if (requestedDevice !== 'cpu' && syncGpuUnsupported) {
     sendToRenderer(
       'output-update',
-      `Sync engine does not support this GPU yet (RTX 50 series, compute ${syncGpuCap}), so this run will use CPU. large-v3-turbo runs on this GPU and is much faster.\n`
+      `Sync engine does not support this GPU yet (compute ${syncGpuCap}), so this run will use CPU. large-v3-turbo runs on this GPU and is much faster.\n`
     );
   } else if (requestedDevice !== 'cpu' && !cudaAvailable) {
     sendToRenderer(
@@ -4329,12 +4394,13 @@ function deleteWhisperModel(modelName) {
   }
 }
 
-function getGpuStatus() {
+// probe: false answers from what warmGpuProbes() found, without starting a blocking probe.
+function getGpuStatus({ probe = true } = {}) {
   const basePath = app.isPackaged ? process.resourcesPath : SOURCE_ROOT;
   return {
     ...getGpuInfo(),
     nvidiaVramGB: nvidiaVramGB(),
-    vulkanAvailable: isVulkanAvailable(basePath),
+    vulkanAvailable: probe ? isVulkanAvailable(basePath) : _vulkanAvailableCache === true,
     cudaReady: isCudaRuntimeReady(),
     cudaPack: cudaPack.getStatus(),
     freeDiskGB: freeDiskGB(),
@@ -4403,6 +4469,8 @@ module.exports = {
   parseNvidiaSmiGpus,
   getDetectedLanguage: () => detectedLanguage,
   getGpuStatus,
+  warmGpuInfo,
+  warmGpuProbes,
   hasNvidiaGpu,
   nvidiaVramGB,
   nvidiaFreeVramGB,

@@ -230,8 +230,8 @@
   "deviceSyncLockNote": "Sync仅支持CUDA或CPU。没有NVIDIA CUDA时，即使选择GPU也会使用CPU。AMD/Intel使用CPU。日常任务推荐支持Vulkan的large-v3-turbo。首次使用需下载约4.5GB。",
   "deviceSyncBlackwellNote": "Sync 引擎暂不支持此显卡，Sync 模型将在 CPU 上运行，速度会慢很多。如需更快，请使用 Large v3 Turbo",
   "errorTranslationPassthrough": "翻译引擎几乎所有行都未能翻译（本地模型可能崩溃）。字幕未被翻译。请重试，或将处理设备改为 CPU，或选择其他翻译方式。",
-  "allFailedLocal": "翻译全部失败 — 本地模型失败。请重试或将处理设备改为 CPU",
-  "allFailedApi": "翻译全部失败 — 请检查 API 密钥或配额",
+  "allFailedLocal": "翻译全部失败：本地模型失败。请重试或将处理设备改为 CPU",
+  "allFailedApi": "翻译全部失败，请检查 API 密钥或配额",
   "modelNames": {
     "hy-mt-mt3-1.8b": "Hy-MT3 1.8B Q4",
     "hy-mt-mt3-1.8b-q8": "Hy-MT3 1.8B Q8",

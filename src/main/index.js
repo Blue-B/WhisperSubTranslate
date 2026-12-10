@@ -160,7 +160,10 @@ app.whenReady().then(async () => {
     console.warn('[GPU] Failed to apply saved GPU selection:', error.message);
   }
   // Links an installed pack (also after an app update) before any job can ask for CUDA; downloads it if missing.
-  cudaPackInstance().start();
+  // It asks whether an NVIDIA card is there, so it starts when that probe has answered: the probe no longer holds
+  // the window back.
+  transcription.warmGpuProbes();
+  transcription.warmGpuInfo().then(() => cudaPackInstance().start());
   openMainWindow();
   if (process.platform === 'win32' && app.isPackaged) {
     appUpdater.cleanupLeftovers(path.dirname(process.execPath)).catch(() => {});

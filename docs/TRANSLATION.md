@@ -1,6 +1,6 @@
 # Translation Guide
 
-Want to help translate WhisperSubTranslate into a new language? This guide covers everything you need.
+Want to help translate Ariora into a new language? This guide covers everything you need.
 
 ## Current Languages
 

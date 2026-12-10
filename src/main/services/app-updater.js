@@ -128,7 +128,20 @@ function getInstallTarget(env = {}) {
   } catch (_error) {
     return null;
   }
-  return { appDir };
+  return { appDir, userData: env.userData || electronApp.getPath('userData') };
+}
+
+// The update folder is trusted only when this app downloaded and checked it: a note in the user's own data folder
+// says so. A folder with the right name that someone else put next to the app is never swapped in.
+const readyNote = (target) => path.join(target.userData, 'update-ready.json');
+function isVerifiedReady(target, paths, version) {
+  if (!fs.existsSync(path.join(paths.ready, EXE_NAME))) return false;
+  try {
+    const note = JSON.parse(fs.readFileSync(readyNote(target), 'utf8'));
+    return note.version === version && note.dir === paths.ready;
+  } catch (_error) {
+    return false;
+  }
 }
 
 function updatePaths(appDir, version) {
@@ -167,8 +180,11 @@ function offer(result, autoDownload, notify, target) {
   if (fs.existsSync(paths.failed)) return updater.status;
   updater.target = installTarget;
   updater.release = { version: result.latestVersion, ...result.windowsAssets };
-  if (fs.existsSync(path.join(paths.ready, EXE_NAME))) updater.status.state = 'ready';
-  else schedule(START_DELAY_MS);
+  if (isVerifiedReady(installTarget, paths, result.latestVersion)) updater.status.state = 'ready';
+  else {
+    fs.rmSync(paths.ready, { recursive: true, force: true });
+    schedule(START_DELAY_MS);
+  }
   return updater.status;
 }
 
@@ -254,6 +270,7 @@ async function runDownload() {
     });
     if (!fs.existsSync(path.join(paths.partial, EXE_NAME))) throw new Error(`Update archive has no ${EXE_NAME}`);
     fs.renameSync(paths.partial, paths.ready);
+    fs.writeFileSync(readyNote(target), JSON.stringify({ version: release.version, dir: paths.ready }));
     fs.rmSync(paths.zip, { force: true });
     setStatus({ state: 'ready' });
   } catch (error) {
@@ -349,7 +366,7 @@ function applyUpdate(restart, spawnProcess = spawn) {
   }
   const { appDir } = updater.target;
   const paths = updatePaths(appDir, updater.release.version);
-  if (!fs.existsSync(path.join(paths.ready, EXE_NAME))) return Promise.resolve(false);
+  if (!isVerifiedReady(updater.target, paths, updater.release.version)) return Promise.resolve(false);
   updater.applying = true;
   return new Promise((resolve) => {
     try {

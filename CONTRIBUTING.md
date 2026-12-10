@@ -1,4 +1,4 @@
-# Contributing to WhisperSubTranslate
+# Contributing to Ariora
 
 Thanks for helping out. This guide covers the code layout, development checks,
 branching, commit style, and manual testing. To add a UI language or

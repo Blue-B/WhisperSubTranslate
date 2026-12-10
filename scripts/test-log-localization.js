@@ -182,6 +182,12 @@ function runLogLocalizationTests() {
     ['Extraction stage finished (success: 1, failed: 0)', '자막 추출 단계 완료 (성공: 1, 실패: 0)'],
     ['Starting extraction with whisper.cpp (CPU mode)...', '자막 추출을 시작해요 (whisper.cpp, CPU)'],
     ['Auto device: using CPU', '처리 장치 자동 선택: CPU'],
+    ['Starting Cohere Transcribe 2 (GPU)', 'Cohere Transcribe 2로 받아쓰기를 시작해요 (GPU)'],
+    ['SRT saved: C:\\clips\\a.srt', '자막 저장: C:\\clips\\a.srt'],
+    ['Sync-first SRT saved: C:\\clips\\a.srt', '자막 저장: C:\\clips\\a.srt'],
+    ['GPU run failed (out of memory). Falling back to CPU...', 'GPU 실행이 실패해 CPU로 다시 시도해요 (out of memory)'],
+    ['Transcribing (sync-first large-v2 lite, CPU)... 40%', '받아쓰는 중 (싱크 특화 large-v2 lite, CPU)… 40%'],
+    ["Speaker change marks: 12 of 80 lines start with '-'", "화자 표시: 80줄 중 12줄 앞에 '-'를 붙였어요"],
   ]) {
     assert.strictEqual(context.localizeLog(`${from}\n`), `${to}\n`, from);
   }

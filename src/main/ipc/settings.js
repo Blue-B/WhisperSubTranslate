@@ -275,7 +275,11 @@ function registerSettingsHandlers(ipcMain, app, transcription) {
     app.quit();
     return { success: true };
   });
-  ipcMain.handle(C.GET_GPU_INFO, () => transcription.getGpuStatus());
+  // Asked at every start and by several screens: the probes run without blocking the main process.
+  ipcMain.handle(C.GET_GPU_INFO, async () => {
+    await transcription.warmGpuProbes();
+    return transcription.getGpuStatus({ probe: false });
+  });
   ipcMain.handle(C.CUDA_PACK_RETRY, () => {
     const cudaPack = require('../services/cuda-pack');
     cudaPack.retry();

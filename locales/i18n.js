@@ -804,7 +804,7 @@ const I18N = {
     removeSpeakerTagsDesc:
       "Removes the leading '>>' markers Whisper adds when the speaker changes. The dialogue text itself is kept.",
     removeSDHDesc:
-      'Deletes sound-description lines like [music], (applause), ♪. Only removes a cue when the whole line is a sound description — parentheses inside real dialogue are left untouched.',
+      'Deletes sound-description lines like [music], (applause), ♪. Only removes a cue when the whole line is a sound description; parentheses inside real dialogue are left untouched.',
     speakerDashesLabel: 'Mark speaker changes with ‘-’ (experimental)',
     speakerDashesDesc:
       'Adds ‘-’ at the start of a subtitle line when the speaker changes (no names). About 86% accurate, so roughly 1 in 7 marks may be wrong. Adds about 7–8 minutes of CPU time per hour of audio. Turning it on the first time downloads about 276 MB from the official sources, verified by hash.',
@@ -980,7 +980,7 @@ const I18N = {
     allDoneWithTr: 'Your subtitles are ready',
     allDoneSrtOnly: 'All translations are done',
     allStopped: 'Processing stopped',
-    apiKeyMissingFallback: 'API key missing — switched to “No translation”.',
+    apiKeyMissingFallback: 'API key missing, switched to “No translation”.',
     allFailed: 'All tasks failed. See the activity log below for why',
     allDoneWithErrors: 'Done, some files failed. Select a failed file to see why',
     labelLocalModel: 'Model in use',
@@ -1028,8 +1028,8 @@ const I18N = {
       'The Sync engine does not support this graphics card yet, so Sync models run on the CPU and are much slower. For speed, use Large v3 Turbo',
     errorTranslationPassthrough:
       'The translation engine failed on almost all lines (the local model may have crashed). Subtitles were not translated. Try again, switch the device to CPU, or pick another translation method.',
-    allFailedLocal: 'All translations failed — the local model failed. Try again or switch the device to CPU',
-    allFailedApi: 'All translations failed — check your API key or quota',
+    allFailedLocal: 'All translations failed: the local model failed. Try again or switch the device to CPU',
+    allFailedApi: 'All translations failed. Check your API key or quota',
     modelNames: {
       'hy-mt-mt3-1.8b': 'Hy-MT3 1.8B Q4',
       'hy-mt-mt3-1.8b-q8': 'Hy-MT3 1.8B Q8',
@@ -1808,8 +1808,8 @@ const I18N = {
     errorTranslationPassthrough:
       '翻訳エンジンがほぼ全ての行を翻訳できませんでした（ローカルモデルがクラッシュした可能性）。字幕は翻訳されていません。再試行するか、処理デバイスをCPUに変更するか、別の翻訳方式を選んでください。',
     allFailedLocal:
-      '翻訳がすべて失敗 — ローカルモデルが失敗しました。再試行するか、処理デバイスをCPUに変更してください',
-    allFailedApi: '翻訳がすべて失敗 — APIキーまたは利用枠を確認してください',
+      '翻訳がすべて失敗しました。ローカルモデルが失敗しました。再試行するか、処理デバイスをCPUに変更してください',
+    allFailedApi: '翻訳がすべて失敗しました。API キーまたは利用枠を確認してください',
     modelNames: {
       'hy-mt-mt3-1.8b': 'Hy-MT3 1.8B Q4',
       'hy-mt-mt3-1.8b-q8': 'Hy-MT3 1.8B Q8',
@@ -2561,8 +2561,8 @@ const I18N = {
       'Sync 引擎暂不支持此显卡，Sync 模型将在 CPU 上运行，速度会慢很多。如需更快，请使用 Large v3 Turbo',
     errorTranslationPassthrough:
       '翻译引擎几乎所有行都未能翻译（本地模型可能崩溃）。字幕未被翻译。请重试，或将处理设备改为 CPU，或选择其他翻译方式。',
-    allFailedLocal: '翻译全部失败 — 本地模型失败。请重试或将处理设备改为 CPU',
-    allFailedApi: '翻译全部失败 — 请检查 API 密钥或配额',
+    allFailedLocal: '翻译全部失败：本地模型失败。请重试或将处理设备改为 CPU',
+    allFailedApi: '翻译全部失败，请检查 API 密钥或配额',
     modelNames: {
       'hy-mt-mt3-1.8b': 'Hy-MT3 1.8B Q4',
       'hy-mt-mt3-1.8b-q8': 'Hy-MT3 1.8B Q8',
@@ -3098,7 +3098,7 @@ const I18N = {
     removeSpeakerTagsDesc:
       'Usuwa znaczniki „>>” dodawane na początku linii przy zmianie mówcy. Sam tekst dialogu pozostaje.',
     removeSDHDesc:
-      'Usuwa linie opisujące dźwięki, np. [music], (applause), ♪. Usuwa napis tylko, gdy cała linia to opis dźwięku — nawiasy w prawdziwym dialogu pozostają nietknięte.',
+      'Usuwa linie opisujące dźwięki, np. [music], (applause), ♪. Usuwa napis tylko, gdy cała linia to opis dźwięku; nawiasy w prawdziwym dialogu pozostają nietknięte.',
     speakerDashesLabel: 'Oznaczaj zmianę mówcy znakiem „-” (eksperymentalne)',
     speakerDashesDesc:
       'Dodaje „-” na początku linii napisów, gdy zmienia się mówca (bez imion). Trafność ok. 86%, więc mniej więcej co 7. oznaczenie może być błędne. Dodaje ok. 7–8 minut czasu CPU na godzinę dźwięku. Przy pierwszym włączeniu pobiera ok. 276 MB z oficjalnych źródeł, weryfikowanych sumą kontrolną.',
@@ -3276,7 +3276,7 @@ const I18N = {
     allDoneWithTr: 'Napisy są gotowe',
     allDoneSrtOnly: 'Wszystkie tłumaczenia gotowe',
     allStopped: 'Przetwarzanie zatrzymane',
-    apiKeyMissingFallback: 'Brak klucza API — przełączono na „Bez tłumaczenia”.',
+    apiKeyMissingFallback: 'Brak klucza API, przełączono na „Bez tłumaczenia”.',
     allFailed: 'Wszystko się nie powiodło. Przyczynę znajdziesz poniżej, w sekcji Aktywność',
     allDoneWithErrors: 'Gotowe, część plików się nie powiodła. Wybierz taki plik, aby zobaczyć przyczynę',
     labelLocalModel: 'Używany model',
@@ -3325,8 +3325,8 @@ const I18N = {
     errorTranslationPassthrough:
       'Silnik tłumaczenia zawiódł na prawie wszystkich liniach (model lokalny mógł ulec awarii). Napisy nie zostały przetłumaczone. Spróbuj ponownie, zmień urządzenie na CPU lub wybierz inną metodę tłumaczenia.',
     allFailedLocal:
-      'Wszystkie tłumaczenia nie powiodły się — model lokalny zawiódł. Spróbuj ponownie lub zmień urządzenie na CPU',
-    allFailedApi: 'Wszystkie tłumaczenia nie powiodły się — sprawdź klucz API lub limit',
+      'Wszystkie tłumaczenia nie powiodły się: model lokalny zawiódł. Spróbuj ponownie lub zmień urządzenie na CPU',
+    allFailedApi: 'Wszystkie tłumaczenia nie powiodły się. Sprawdź klucz API lub limit',
     modelNames: {
       'hy-mt-mt3-1.8b': 'Hy-MT3 1.8B Q4',
       'hy-mt-mt3-1.8b-q8': 'Hy-MT3 1.8B Q8',
@@ -3739,8 +3739,8 @@ const I18N = {
     apiTestFail: 'Błąd',
     apiTestError: 'Nie udało się sprawdzić',
     removedFromQueue: (name) => `Usunięto z kolejki: ${name}`,
-    pendingFilesRemoved: (n) => `Usunięto ${n} oczekujących plików.`,
-    completedFilesRemoved: (n) => `Usunięto ${n} ukończonych elementów z kolejki.`,
+    pendingFilesRemoved: (n) => `Usunięto oczekujące pliki: ${n}`,
+    completedFilesRemoved: (n) => `Usunięto z kolejki ukończone elementy: ${n}`,
     unsupportedFormat: (name) => `Nieobsługiwany format pliku: ${name}`,
     unsupportedCount: (n) => `Pominięto pliki w nieobsługiwanym formacie: ${n}`,
     processingFile: (idx, total, name) => `[${idx}/${total}] Przetwarzanie: ${name}`,
@@ -3751,11 +3751,11 @@ const I18N = {
     batchSummaryCounts: (done, failed, skipped) =>
       [`Gotowe: ${done}`, failed && `Błędy: ${failed}`, skipped && `Pominięte: ${skipped}`].filter(Boolean).join(', '),
     translationTranslatingProgress: (current, total) => `Tłumaczenie... ${current}/${total}`,
-    filesAddedToQueue: (count) => `Dodano ${count} plik(ów) do kolejki.`,
+    filesAddedToQueue: (count) => `Dodano pliki do kolejki: ${count}`,
     fileSelectError: (msg) => `Błąd wyboru pliku: ${msg}`,
     alreadyInQueue: (name) => `Plik już w kolejce: ${name}`,
     cannotExtractPath: (name) => `Nie można wyodrębnić ścieżki pliku: ${name}`,
-    processingStart: (count) => `Rozpoczęcie przetwarzania ${count} plik(ów)`,
+    processingStart: (count) => `Rozpoczęcie przetwarzania, pliki: ${count}`,
     processingInfo: (model, lang, device) => `Model: ${model} | Język: ${lang} | Urządzenie: ${device}`,
     translationStarting2: (info) => `Rozpoczynanie tłumaczenia (${info})...`,
     translationDone: (names) => `Tłumaczenie zakończone: ${names}`,
@@ -3807,14 +3807,15 @@ const I18N = {
     placeReserve: (total, usable) => `Można użyć do ${usable} GB; 1 GB zostaje dla ekranu`,
     resDiskOf: (need, free) => `${need} z ${free} GB wolnych`,
     modelEta: (min) => (min < 1 ? 'zostało mniej niż 1 min' : `zostało ${min} min`),
-    chipLanguages: (n) => `${n} języków`,
+    chipLanguages: (n) => `Języki: ${n}`,
     chipGpuDownloading: (p) => `Pakiet GPU ${p}%`,
     modelNeedsDownload: (name, size) => `${name} wymaga jednorazowego pobrania (${size}). Pobrać i zacząć?`,
     modelDownloadDeclined: (name) => `Anulowano pobieranie ${name}, więc zadanie nie ruszyło`,
     dlDone: (name) => `Pobieranie zakończone: ${name}`,
     dlSpeechModel: (percent, size) => `Pobieranie modelu mowy ${percent}%${size ? `, ${size}` : ''}`,
     dlTranslationModel: (percent, size) => `Pobieranie modelu tłumaczenia ${percent}%${size ? `, ${size}` : ''}`,
-    filesCount: (n) => (n === 1 ? '1 plik' : `${n} plików`),
+    filesCount: (n) =>
+      `${n} ${n === 1 ? 'plik' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pliki' : 'plików'}`,
     frTotal: (size) => `Razem ${size}, wszystko pobierze się w następnym kroku`,
     gpuSbNoSpace: (gb) => `potrzeba ${gb} GB`,
     updateMessage: (version) => `v${version} jest dostępna`,

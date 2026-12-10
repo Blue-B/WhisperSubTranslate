@@ -921,12 +921,9 @@ class EnhancedSubtitleTranslator {
 
       // 빈 응답이면 에러를 던져 폴백 서비스로 넘긴다.
       if (!content || content.trim().length === 0) {
-        const errorInfo = {
-          original: text.substring(0, 40) + '...',
-          finishReason,
-          responsePreview: JSON.stringify(raw).substring(0, 300),
-        };
-        console.error(`[${provider.label} Empty Response]`, errorInfo);
+        // The log file never gets subtitle text or the provider's raw answer (it may quote the text): lengths only.
+        const errorInfo = { originalLength: text.length, finishReason };
+        console.error(`[${provider.label} Empty Response]`, errorInfo, JSON.stringify(raw).substring(0, 300));
         this.logError(`${provider.label} empty response`, new Error(JSON.stringify(errorInfo)));
         throw new Error(`${provider.label} returned empty translation (finish_reason: ${finishReason})`);
       }
@@ -1877,15 +1874,15 @@ ${lines}`;
       translatedLines[index] = speakerStarts.has(k)
         ? `${speakerDash}${splitSpeakerDash(translatedTexts[k]).text}`
         : translatedTexts[k];
-
-      if (progressCallback) {
-        progressCallback({
-          stage: 'translating',
-          current: k + 1,
-          total: textsToTranslate.length,
-          text: textsToTranslate[k].substring(0, 50) + '...',
-        });
-      }
+    }
+    // The batches reported their progress as they came back: one closing event, not one per line all at once.
+    if (progressCallback && textsToTranslate.length) {
+      progressCallback({
+        stage: 'translating',
+        current: textsToTranslate.length,
+        total: textsToTranslate.length,
+        text: textsToTranslate[textsToTranslate.length - 1].substring(0, 50) + '...',
+      });
     }
 
     // 안전망: 로컬 모델 크래시/echo 등으로 모든(또는 대부분) 세그먼트가 원문 그대로면

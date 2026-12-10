@@ -93,7 +93,9 @@ function initSheets() {
       event.preventDefault();
       if (!_openSheet.modal) _closeSheet(false);
     } else if (event.key === 'Tab') {
-      const items = [..._openSheet.el.querySelectorAll('button:not([disabled]), input:not([disabled])')];
+      const items = [
+        ..._openSheet.el.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]'),
+      ];
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -208,6 +210,7 @@ function _wizardItems({ forDownload = false } = {}) {
       name: d.wizPackName,
       reason: d.wizReasonPack,
       gb: CUDA_PACK_GB,
+      size: '970 MB',
     });
   }
   // "Download later": only the NVIDIA pack is downloaded now (the graphics card needs it); the models wait.
@@ -225,6 +228,7 @@ function _wizardItems({ forDownload = false } = {}) {
       name: _modelDisplayName(d, m),
       reason: _wiz.picks[`${part}Chosen`] ? d.wizReasonChosen : d[_wiz.recommended[part].reason],
       gb: _catalogSizeGb(m.id),
+      size: m.size.replace('~', ''), // the same figure as the Models page and the pick list
     });
   }
   return items;
@@ -310,7 +314,7 @@ function _wizardPartRow(part, item) {
   text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-reason', item.reason));
   row.append(
     text,
-    _el('span', 'wiz-row-size', item.online ? '' : _fmtGb(item.gb)),
+    _el('span', 'wiz-row-size', item.online ? '' : item.size),
     _el('span', 'wiz-row-action', d.wizChange)
   );
   row.addEventListener('click', () => _wizardChooseStep(part));
@@ -356,7 +360,7 @@ function _wizardPcStep() {
       row.dataset.item = 'pack';
       const text = _el('span', 'wiz-row-text');
       text.append(_el('span', 'wiz-row-name', item.name), _el('span', 'wiz-row-reason', item.reason));
-      row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), _el('span', 'wiz-row-action'));
+      row.append(text, _el('span', 'wiz-row-size', item.size), _el('span', 'wiz-row-action'));
       list.appendChild(row);
     } else {
       list.appendChild(_wizardPartRow(item.key, item));
@@ -444,6 +448,13 @@ async function _wizardChooseStep(part) {
         select(card.dataset.cardId);
       });
     });
+    // The online card has no dial to focus, so the card itself takes the keyboard.
+    list.querySelector('.wiz-online')?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      select(WIZ_ONLINE);
+      list.querySelector('.wiz-online')?.focus();
+    });
     if (focusGroup) list.querySelector(`.quant-range[data-family="${focusGroup}"]`)?.focus();
   };
   // A dial move selects the level it lands on.
@@ -465,7 +476,7 @@ const _wizFamilyPick = new Map(); // dial positions in the first-run chooser
 // Cloud-only users: no local translation model at all; they pick DeepL, ChatGPT and so on in Settings later. Built
 // like the model cards (title, one line, where it runs) so it reads as an equal choice and selects the same way.
 function _wizardOnlineCard(d, pending) {
-  return `<div class="model-row model-family is-selectable wiz-online" data-card-id="${WIZ_ONLINE}" role="radio" aria-checked="${pending === WIZ_ONLINE}">
+  return `<div class="model-row model-family is-selectable wiz-online" data-card-id="${WIZ_ONLINE}" role="radio" tabindex="0" aria-checked="${pending === WIZ_ONLINE}">
       <div class="model-row-info">
         <h3 class="model-row-name"><span class="wiz-online-icon">${iconSvg('cloud')}</span>${_esc(d.wizOnlineName)}</h3>
         <p class="model-row-note">${_esc(d.wizOnlineReason)}</p>
@@ -656,7 +667,7 @@ async function _wizardDownloadStep() {
     actions.appendChild(skip);
     const line = _el('span', 'wiz-row-line');
     line.appendChild(_el('i', 'wiz-row-fill'));
-    row.append(text, _el('span', 'wiz-row-size', _fmtGb(item.gb)), actions, line);
+    row.append(text, _el('span', 'wiz-row-size', item.size), actions, line);
     list.appendChild(row);
   }
   const total = _el('div', 'wiz-total');

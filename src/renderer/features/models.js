@@ -247,7 +247,7 @@ const MODEL_CATALOG = [
     whisperKey: 'cohere-2-nano',
     name: 'Cohere Transcribe 2 Nano',
     desc: 'Small Cohere model, 14 languages.',
-    size: '~0.34 GB',
+    size: '~340 MB',
     vram: '~1 GB',
     speedKey: 'veryFast',
     category: 'asr',
@@ -1103,8 +1103,9 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       if (!m || _downloadingModels.has(m.id)) return;
       const D2 = I18N[currentUiLang] || I18N.ko;
       const warning = m.category === 'translation' ? await localModelFitWarning(m.hyId) : '';
-      const question = `${m.name} (${m.size}) — ${D2.confirmDownloadModel || 'Start download?'}`;
-      if (!(await uiConfirm(m.name, warning ? `${warning}\n\n${question}` : question, D2.modelDownloadBtn))) return;
+      const question = `${D2.confirmDownloadModel} (${m.size.replace('~', '')})`;
+      const body = warning ? `${warning}\n\n${question}` : question;
+      if (!(await uiConfirm(_modelDisplayName(D2, m), body, D2.modelDownloadBtn))) return;
       await downloadCatalogModel(m);
     });
   });

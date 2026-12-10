@@ -571,7 +571,7 @@ async function toggleSpeakerDashes(checkbox) {
     return;
   }
   if (!state.installed) {
-    if (!confirm(`${d.speakerDashesLabel} (~276 MB) — ${d.confirmDownloadModel}`)) {
+    if (!(await uiConfirm(d.speakerDashesLabel, `${d.confirmDownloadModel} (276 MB)`, d.modelDownloadBtn))) {
       checkbox.checked = false;
       return;
     }
@@ -1064,7 +1064,7 @@ function initSettingsView() {
   if (clearHistoryBtn) {
     clearHistoryBtn.addEventListener('click', async () => {
       const D = I18N[currentUiLang] || I18N.ko;
-      if (!confirm(D.confirmClearHistory || 'Clear all history?')) return;
+      if (!(await uiConfirm(D.clearHistoryBtnTitle, D.confirmClearHistory, D.clearHistoryBtn))) return;
       // 먼저 렌더러 측 조기 제거 (UI 즉시 반영)
       try {
         localStorage.removeItem(HISTORY_KEY);

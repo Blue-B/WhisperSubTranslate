@@ -230,8 +230,8 @@
   "deviceSyncLockNote": "SyncはCUDAまたはCPU専用です。NVIDIA CUDAが使えない場合、GPUを選んでもCPUで実行します。AMD/IntelではCPUを使います。通常の作業にはVulkan対応のlarge-v3-turboを推奨します。初回は約4.5GBをダウンロードします。",
   "deviceSyncBlackwellNote": "このグラフィックカードには Sync エンジンがまだ対応していないため、Sync モデルは CPU で動作し、かなり遅くなります。速く処理するには Large v3 Turbo を使ってください",
   "errorTranslationPassthrough": "翻訳エンジンがほぼ全ての行を翻訳できませんでした（ローカルモデルがクラッシュした可能性）。字幕は翻訳されていません。再試行するか、処理デバイスをCPUに変更するか、別の翻訳方式を選んでください。",
-  "allFailedLocal": "翻訳がすべて失敗 — ローカルモデルが失敗しました。再試行するか、処理デバイスをCPUに変更してください",
-  "allFailedApi": "翻訳がすべて失敗 — APIキーまたは利用枠を確認してください",
+  "allFailedLocal": "翻訳がすべて失敗しました。ローカルモデルが失敗しました。再試行するか、処理デバイスをCPUに変更してください",
+  "allFailedApi": "翻訳がすべて失敗しました。API キーまたは利用枠を確認してください",
   "modelNames": {
     "hy-mt-mt3-1.8b": "Hy-MT3 1.8B Q4",
     "hy-mt-mt3-1.8b-q8": "Hy-MT3 1.8B Q8",

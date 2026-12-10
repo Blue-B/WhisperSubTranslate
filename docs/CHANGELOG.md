@@ -51,6 +51,9 @@ Update with a new interface, local translation with Hy-MT3, local translation co
 
 ### Fixed
 
+- **Startup:** the graphics-card checks (`nvidia-smi` and the Vulkan probe) run without blocking the app. A virus scanner holding the probe no longer freezes the window.
+- **Local translation start:** a translation model is hash-checked once and remembered (size, time and pinned hash), instead of being read through before the first translation of every session.
+- **Activity log:** sync-engine, Cohere, speaker-mark and model-check lines are shown in the interface language.
 - **Local models bigger than a Vulkan graphics card:** on Windows, Vulkan counts shared system memory as graphics memory, so a model larger than the card was put on it entirely and failed to load. The app now limits it to the card's own free memory and keeps the rest on the CPU. If a model fails on the GPU and also on the CPU, one error names both causes.
 - **Model cards:** the Models page shows each model's whole description and size text (`Shared with Large v2 Sync`) instead of cutting them off after two lines or with "…". The size/VRAM/speed row and the buttons of cards in one row stay level.
 - **Log scrolling:** the processing log can be scrolled up while a job runs. It follows new lines only while it is scrolled to the bottom, and follows again after scrolling back down; dropping the oldest lines at the 500-line limit does not move a scrolled-up view unless the lines in view are the ones dropped.
@@ -70,6 +73,9 @@ Update with a new interface, local translation with Hy-MT3, local translation co
 
 ### Security
 
+- **Update folder:** a downloaded update is swapped in only when this copy of the app downloaded and verified it (it leaves a note in the user data folder). A folder with the update's name that something else put next to the app is removed, not started.
+- **Error log:** when an online translator returns an empty answer, `errors.log` records lengths only, not the start of the subtitle line or the provider's raw answer.
+- **Dependencies (patch):** cross-spawn 7.0.6 to 7.1.2 and tar 7.5.22 to 7.5.24.
 - **Hash verification:** installed Whisper models and sync-engine model files must match their pinned SHA-256 before they count as installed, not only their size. The bundled `ffmpeg-static` binaries are pinned by size and SHA-256 at install and checked again in the release workflow.
 - **Non-ASCII account folder:** accounts with non-ASCII names no longer use a shared `C:\Users\Public\WhisperSubTranslate` folder. The app uses the 8.3 short path of the user data folder, or a per-user `C:\Users\Public\WhisperSubTranslate-<SID>` folder limited to that account, and saves the result. Models that 2.5.2 downloaded into the shared folder are still listed and are copied with hash verification on first use; the old copy is not deleted.
 - **Window-only commands:** the main process accepts internal commands (IPC) only from the app's own window. The renderer has a meta Content-Security-Policy, and API key test results are shown as text.

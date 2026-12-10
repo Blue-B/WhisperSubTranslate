@@ -48,6 +48,8 @@
       "build/icon.png",
       "assets/**",
       "!assets/demo/**",
+      "!assets/hero/**",
+      "!assets/hy-mt3-benchmark*",
       "locales/**",
       "node_modules/**/*",
       "!node_modules/**/{*.md,*.markdown,LICENSE*,test,tests,__tests__,*.map}",
