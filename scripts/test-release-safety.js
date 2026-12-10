@@ -1206,8 +1206,156 @@ async function runAppUpdaterTests() {
   }
 }
 
+// A minimal zip writer (deflate, no data descriptors), shaped like the 7za release zip the file list is built from.
+function writeTestZip(dir, zipPath) {
+  const zlib = require('zlib');
+  const names = [];
+  const walk = (d) =>
+    fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else names.push(path.relative(dir, full).split(path.sep).join('/'));
+    });
+  walk(dir);
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const name of names) {
+    const data = fs.readFileSync(path.join(dir, name));
+    const packed = zlib.deflateRawSync(data);
+    const nameBytes = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(zlib.crc32(data), 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    const head = Buffer.alloc(46);
+    head.writeUInt32LE(0x02014b50, 0);
+    head.writeUInt16LE(8, 10);
+    head.writeUInt32LE(zlib.crc32(data), 16);
+    head.writeUInt32LE(packed.length, 20);
+    head.writeUInt32LE(data.length, 24);
+    head.writeUInt16LE(nameBytes.length, 28);
+    head.writeUInt32LE(offset, 42);
+    central.push(head, nameBytes);
+    parts.push(local, nameBytes, packed);
+    offset += 30 + nameBytes.length + packed.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(names.length, 8);
+  end.writeUInt16LE(names.length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  fs.writeFileSync(zipPath, Buffer.concat([...parts, cd, end]));
+}
+
+// Partial update: the new folder is built from the old one plus only the changed bytes, and matches the release.
+async function runPartialUpdateTests() {
+  const http = require('http');
+  const { buildManifest, BLOCK } = require('./update-manifest');
+  const { deltaUpdate } = require('../src/main/services/update-delta');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-delta-'));
+  const oldApp = path.join(dir, 'old');
+  const newApp = path.join(dir, 'new');
+  const write = (root, rel, data) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), data);
+  };
+  const exe = Buffer.alloc(BLOCK * 3 + 100, 7);
+  write(oldApp, 'Ariora.exe', exe);
+  write(oldApp, 'resources/app.asar', 'old app code');
+  write(oldApp, 'resources/whisper-cpp/big.dll', Buffer.alloc(200000, 3));
+  write(oldApp, 'resources/gone.txt', 'removed in the new version');
+  write(oldApp, 'resources/whisper-cpp/ggml-cuda.dll', 'linked from the CUDA pack, not part of a release');
+  const newExe = Buffer.from(exe);
+  newExe.write('2.6.1', BLOCK * 2 + 5); // the version info: one block changes
+  write(newApp, 'Ariora.exe', newExe);
+  write(newApp, 'resources/app.asar', 'new app code');
+  write(newApp, 'resources/whisper-cpp/big.dll', Buffer.alloc(200000, 3));
+  write(newApp, 'resources/new-file.txt', 'added');
+  write(newApp, 'resources/empty.txt', '');
+  const zipPath = path.join(dir, 'release.zip');
+  writeTestZip(newApp, zipPath);
+  const zip = fs.readFileSync(zipPath);
+  const manifest = buildManifest(newApp, zip);
+  assert.strictEqual(manifest.files.find((f) => f.path === 'Ariora.exe').blocks.length, 4);
+  // The manifest builder refuses a zip that does not match the folder.
+  write(newApp, 'extra.txt', 'x');
+  assert.throws(() => buildManifest(newApp, zip), /different files/);
+  fs.rmSync(path.join(newApp, 'extra.txt'));
+
+  const served = { zip, exe: newExe };
+  let bytesSent = 0;
+  const server = http.createServer((request, response) => {
+    const body = served[request.url.slice(1)];
+    const range = /bytes=(\d+)-(\d+)/.exec(request.headers.range || '');
+    if (!body || !range) {
+      response.writeHead(body ? 200 : 404);
+      return response.end(body);
+    }
+    const part = body.subarray(Number(range[1]), Number(range[2]) + 1);
+    bytesSent += part.length;
+    response.writeHead(206, { 'content-length': part.length });
+    response.end(part);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const args = (out, extra = {}) => ({
+    appDir: oldApp,
+    dir: out,
+    manifest,
+    zipUrl: `${origin}/zip`,
+    zipSize: 100 * BLOCK, // a real release zip is ~1 GB; only the worth-it limit reads it
+    rawUrl: `${origin}/exe`,
+    get: (config) => axios({ ...config, validateStatus: () => true }),
+    onProgress: () => {},
+    assertSpace: () => {},
+    ...extra,
+  });
+  try {
+    const out = path.join(dir, 'out');
+    const result = await deltaUpdate(args(out));
+    for (const file of manifest.files)
+      assert.ok(
+        fs.readFileSync(path.join(out, file.path)).equals(fs.readFileSync(path.join(newApp, file.path))),
+        `${file.path} rebuilt`
+      );
+    assert.ok(!fs.existsSync(path.join(out, 'resources/gone.txt')), 'a file the release dropped is not carried over');
+    assert.ok(!fs.existsSync(path.join(out, 'resources/whisper-cpp/ggml-cuda.dll')), 'CUDA pack links stay out');
+    assert.strictEqual(result.kept, 1, 'the unchanged dll is reused');
+    assert.ok(bytesSent < BLOCK + 1000, `only the changed bytes are fetched (${bytesSent})`);
+    assert.strictEqual(
+      result.fetchBytes,
+      BLOCK +
+        manifest.files
+          .filter((f) => !['Ariora.exe', 'resources/whisper-cpp/big.dll'].includes(f.path))
+          .reduce((n, f) => n + f.packed, 0)
+    );
+
+    // A file list that does not match what the server sends: the update stops (the caller then downloads the zip).
+    const bad = JSON.parse(JSON.stringify(manifest));
+    bad.files.find((f) => f.path === 'resources/app.asar').sha256 = 'a'.repeat(64);
+    await assert.rejects(deltaUpdate(args(path.join(dir, 'bad'), { manifest: bad })), /does not match/);
+    // A path that would leave the new folder is refused before anything is written.
+    const escape = JSON.parse(JSON.stringify(manifest));
+    escape.files[0].path = '../outside.txt';
+    await assert.rejects(deltaUpdate(args(path.join(dir, 'esc'), { manifest: escape })), /Bad entry/);
+    assert.ok(!fs.existsSync(path.join(dir, 'outside.txt')));
+    // Too much changed: the whole zip is the better download.
+    await assert.rejects(deltaUpdate(args(path.join(dir, 'big'), { zipSize: 10 })), /bytes changed/);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function run() {
   await runAppUpdaterTests();
+  await runPartialUpdateTests();
   await runUpdateWorkerTests();
   await runReportWorkerTests();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-release-safety-'));

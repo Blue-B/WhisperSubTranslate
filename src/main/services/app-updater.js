@@ -16,6 +16,7 @@ const axios = require('axios');
 const { isAllowedExternalUrl } = require('../ipc/files');
 const { assertDownloadDiskSpace } = require('./disk-space');
 const { downloadVerifiedFile } = require('./verified-downloader');
+const { deltaUpdate } = require('./update-delta');
 
 const CURRENT_VERSION = require('../../../package.json').version;
 const EXE_NAME = 'Ariora.exe';
@@ -59,6 +60,10 @@ function compareVersions(first, second) {
 function zipAssetName(version) {
   return `WhisperSubTranslate-v${version}-win-x64.zip`;
 }
+
+// Published beside the zip by scripts/update-manifest.js for the partial update (update-delta.js).
+const fileListName = (version) => `${zipAssetName(version)}.files.json`;
+const rawExeName = (version) => zipAssetName(version).replace(/\.zip$/, '.exe.bin');
 
 function isReleaseAssetUrl(url, version, name) {
   const expected = `${UPDATE_TEST_ORIGIN || RELEASE_DOWNLOAD_BASE}/v${version}/${name}`;
@@ -226,6 +231,41 @@ function tarPath() {
     : 'tar';
 }
 
+// Builds the new folder from only what changed (update-delta.js). false when that is not possible (an older release
+// without a file list, too much changed, any error): the caller then downloads the whole zip.
+async function tryPartialUpdate(paths, release, signal) {
+  const base = `${UPDATE_TEST_ORIGIN || RELEASE_DOWNLOAD_BASE}/v${release.version}`;
+  try {
+    setStatus({ state: 'downloading', percent: 0 });
+    const { data: manifest } = await guardedAxios({
+      url: `${base}/${fileListName(release.version)}`,
+      responseType: 'json',
+      timeout: 15000,
+      signal,
+    });
+    fs.rmSync(paths.partial, { recursive: true, force: true });
+    const result = await deltaUpdate({
+      appDir: updater.target.appDir,
+      dir: paths.partial,
+      manifest,
+      zipUrl: release.zipUrl,
+      zipSize: release.zipSize,
+      rawUrl: `${base}/${rawExeName(release.version)}`,
+      get: guardedAxios,
+      signal,
+      onProgress: (percent) => setStatus({ state: 'downloading', percent }),
+      assertSpace: (bytes) => assertDownloadDiskSpace(paths.partial, bytes),
+    });
+    console.log(`[Update] Partial update: ${result.fetchBytes} bytes, ${result.kept} of ${result.files} files kept`);
+    return true;
+  } catch (error) {
+    fs.rmSync(paths.partial, { recursive: true, force: true });
+    if (signal.aborted) throw error;
+    console.warn('[Update] Partial update not possible, downloading the whole zip:', error.message);
+    return false;
+  }
+}
+
 async function runDownload() {
   const { target, release } = updater;
   if (!release || updater.controller || updater.disabled || updater.busyJobs > 0) return;
@@ -237,37 +277,9 @@ async function runDownload() {
     try {
       downloaded = fs.statSync(paths.zip).size;
     } catch (_error) {}
-    const needBytes = Math.ceil(release.zipSize * DISK_FACTOR) - Math.min(downloaded, release.zipSize);
-    try {
-      assertDownloadDiskSpace(paths.zip, needBytes);
-    } catch (error) {
-      setStatus({ state: 'disk-space', needGB: Math.ceil(needBytes / GIB) });
-      console.warn('[Update]', error.message);
-      return;
-    }
-    setStatus({ state: 'downloading', percent: Math.min(100, Math.floor((downloaded / release.zipSize) * 100)) });
-    const sha256 = await fetchSha256(release.sha256Url, controller.signal);
-    await downloadVerifiedFile({
-      axios: guardedAxios,
-      assertDownloadDiskSpace,
-      url: release.zipUrl,
-      partialPath: paths.zip,
-      label: 'App update',
-      expectedSize: release.zipSize,
-      sha256,
-      onProgress: (percent) => setStatus({ state: 'downloading', percent }),
-      activeDownloads: updater.trackers,
-      isCancelled: () => controller.signal.aborted,
-      retryLimit: 3,
-    });
-    setStatus({ state: 'extracting' });
-    fs.rmSync(paths.partial, { recursive: true, force: true });
-    fs.mkdirSync(paths.partial);
-    await promisify(execFile)(tarPath(), ['-xf', paths.zip, '-C', paths.partial], {
-      windowsHide: true,
-      maxBuffer: 4 * 1024 * 1024,
-      signal: controller.signal,
-    });
+    // Only what changed, unless a whole-zip download was already under way.
+    const partial = !downloaded && (await tryPartialUpdate(paths, release, controller.signal));
+    if (!partial) await downloadWholeZip(paths, release, controller, downloaded);
     if (!fs.existsSync(path.join(paths.partial, EXE_NAME))) throw new Error(`Update archive has no ${EXE_NAME}`);
     fs.renameSync(paths.partial, paths.ready);
     fs.writeFileSync(readyNote(target), JSON.stringify({ version: release.version, dir: paths.ready }));
@@ -278,6 +290,9 @@ async function runDownload() {
     if (controller.signal.aborted) {
       // The partial zip stays for a resumed download.
       if (!updater.disabled) setStatus({ state: 'paused' });
+    } else if (error.diskSpace) {
+      setStatus({ state: 'disk-space', needGB: error.needGB });
+      console.warn('[Update]', error.message);
     } else {
       console.warn('[Update] Automatic update failed:', error.message);
       setStatus({ state: 'failed' });
@@ -286,6 +301,39 @@ async function runDownload() {
     updater.controller = null;
     if (updater.status?.state === 'paused') schedule(IDLE_DELAY_MS);
   }
+}
+
+// The whole release zip, checked against its published SHA-256, extracted into paths.partial.
+async function downloadWholeZip(paths, release, controller, downloaded) {
+  const needBytes = Math.ceil(release.zipSize * DISK_FACTOR) - Math.min(downloaded, release.zipSize);
+  try {
+    assertDownloadDiskSpace(paths.zip, needBytes);
+  } catch (error) {
+    throw Object.assign(error, { diskSpace: true, needGB: Math.ceil(needBytes / GIB) });
+  }
+  setStatus({ state: 'downloading', percent: Math.min(100, Math.floor((downloaded / release.zipSize) * 100)) });
+  const sha256 = await fetchSha256(release.sha256Url, controller.signal);
+  await downloadVerifiedFile({
+    axios: guardedAxios,
+    assertDownloadDiskSpace,
+    url: release.zipUrl,
+    partialPath: paths.zip,
+    label: 'App update',
+    expectedSize: release.zipSize,
+    sha256,
+    onProgress: (percent) => setStatus({ state: 'downloading', percent }),
+    activeDownloads: updater.trackers,
+    isCancelled: () => controller.signal.aborted,
+    retryLimit: 3,
+  });
+  setStatus({ state: 'extracting' });
+  fs.rmSync(paths.partial, { recursive: true, force: true });
+  fs.mkdirSync(paths.partial);
+  await promisify(execFile)(tarPath(), ['-xf', paths.zip, '-C', paths.partial], {
+    windowsHide: true,
+    maxBuffer: 4 * 1024 * 1024,
+    signal: controller.signal,
+  });
 }
 
 // A transcription, translation or model download pauses the update download until the app is idle again.
