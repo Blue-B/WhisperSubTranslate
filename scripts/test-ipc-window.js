@@ -87,7 +87,7 @@ async function runIpcWindowTests() {
       loadHandlers('models', {
         './files': {},
         '../services/local-translator': {
-          DEFAULT_MODEL_ID: '7b',
+          DEFAULT_MODEL_ID: 'mt3-7b-q6',
           setDownloadProgressHandler() {},
           isModelInstalled: () => false,
           async downloadModel(progress) {
@@ -97,7 +97,7 @@ async function runIpcWindowTests() {
           },
         },
       }).registerModelHandlers(ipc, {}, () => null);
-      const download = await handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, '7b');
+      const download = await handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, 'mt3-7b-q6');
       assert.strictEqual(download.success, true);
       assert.strictEqual(downloaded, true);
       if (closeAt === 'before') assert.strictEqual(messages.length, 0);
@@ -123,12 +123,12 @@ async function runIpcWindowTests() {
     },
   }).registerModelHandlers({ handle: (name, fn) => handlers.set(name, fn) }, {}, () => null);
   const event = { sender: { isDestroyed: () => false, send() {} } };
-  const first = handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, '1.8b');
-  const second = handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, '7b');
-  active.get('1.8b').resolve();
+  const first = handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, 'mt3-1.8b');
+  const second = handlers.get(C.LOCAL_MODEL_DOWNLOAD)(event, 'mt3-7b-q6');
+  active.get('mt3-1.8b').resolve();
   assert.strictEqual((await first).success, true);
-  handlers.get(C.LOCAL_MODEL_CANCEL)(event, '7b');
-  assert.strictEqual(active.get('7b').signal.aborted, true);
+  handlers.get(C.LOCAL_MODEL_CANCEL)(event, 'mt3-7b-q6');
+  assert.strictEqual(active.get('mt3-7b-q6').signal.aborted, true);
   assert.strictEqual((await second).userStopped, true);
   console.log(
     '[IpcWindow] live/closed sender, two-file invocation, translation errors and independent download cancellation (ok)'

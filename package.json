@@ -1,12 +1,12 @@
 {
-  "name": "whispersubtranslate",
-  "version": "2.5.2",
+  "name": "cueaxis",
+  "version": "2.6.0",
   "engines": {
     "node": ">=22.12.0"
   },
   "main": "src/main/index.js",
   "scripts": {
-    "start": "node scripts/start.js",
+    "start": "node ./scripts/start.js",
     "build": "electron-builder --publish never",
     "build-win": "npm run i18n:build && electron-builder --win",
     "postinstall": "node scripts/postinstall.js",
@@ -18,6 +18,8 @@
     "lint:check": "eslint src/**/*.js locales/*.js scripts/*.js",
     "check": "npm run i18n:check && npm run lint:check && npm test",
     "check:full": "npm run lint:check && npm test && npm run test:e2e",
+    "security:check": "node scripts/security-check.js",
+    "sbom": "node -e \"require('fs').mkdirSync('dist2',{recursive:true})\" && npm sbom --sbom-format cyclonedx > dist2/sbom.cdx.json",
     "format": "prettier --write \"src/**/*.{js,css,html}\" \"locales/*.json\" \"scripts/*.js\"",
     "format:check": "prettier --check \"src/**/*.{js,css,html}\" \"locales/*.json\" \"scripts/*.js\"",
     "test:e2e:allmodels": "node scripts/e2e-allmodels.js",
@@ -26,13 +28,18 @@
     "test:e2e:pipeline": "node scripts/e2e-pipeline.js"
   },
   "keywords": [],
-  "author": "GTPS Team",
+  "author": "Blue-B",
   "license": "GPL-3.0",
-  "description": "Whisper 기반 자막 추출·번역 도구 (whisper.cpp)",
+  "description": "Cueaxis: 내 PC에서 돌아가는 AI 자막 추출, 번역 도구 (예전 이름 WhisperSubTranslate)",
   "build": {
-    "appId": "com.whispersubtranslate.app",
-    "productName": "WhisperSubTranslate",
+    "appId": "com.cueaxis.app",
+    "productName": "Cueaxis",
     "afterPack": "scripts/afterPack.js",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
     "directories": {
       "output": "dist2"
     },
@@ -41,14 +48,19 @@
       "build/icon.png",
       "assets/**",
       "!assets/demo/**",
+      "!assets/hero/**",
+      "!assets/hy-mt3-benchmark*",
       "locales/**",
       "node_modules/**/*",
       "!node_modules/**/{*.md,*.markdown,LICENSE*,test,tests,__tests__,*.map}",
       "!node_modules/@node-llama-cpp/linux-*/**",
       "!node_modules/@node-llama-cpp/win-arm64/**",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/@node-llama-cpp/**/*.{lib,exp}",
       "!node_modules/@node-llama-cpp/mac-*/**",
       "!node_modules/ffprobe-static/bin/linux/**",
       "!node_modules/ffprobe-static/bin/darwin/**",
+      "!node_modules/ffprobe-static/bin/win32/ia32/**",
       "!node_modules/7zip-bin/linux/**",
       "!node_modules/7zip-bin/mac/**",
       "!node_modules/7zip-bin/win/arm64/**",
@@ -80,6 +92,13 @@
         "dir"
       ],
       "icon": "build/icon.png",
+      "electronLanguages": [
+        "en-US",
+        "ko",
+        "ja",
+        "zh-CN",
+        "pl"
+      ],
       "extraResources": [
         {
           "from": "whisper-cpp",
@@ -88,12 +107,13 @@
             "**/*",
             "!install-failed.txt",
             "!**/*.so",
-            "!**/*.so.*"
+            "!**/*.so.*",
+            "!{bench,command,main,stream,wchess}.exe",
+            "!test-*.exe",
+            "!parakeet-*.exe",
+            "!whisper-{bench,command,lsp,quantize,server,stream,talk-llama}.exe",
+            "!{nvrtc64_120_0,nvrtc-builtins64_124,nvblas64_12}.dll"
           ]
-        },
-        {
-          "from": "ffprobe.exe",
-          "to": "ffprobe.exe"
         }
       ]
     },
@@ -136,11 +156,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhisperSubTranslate"
+      "shortcutName": "Cueaxis"
     }
   },
   "devDependencies": {
-    "electron": "^43.3.0",
+    "electron": "^43.8.7",
     "electron-builder": "^26.8.1",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",
@@ -150,26 +170,26 @@
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
-    "axios": "^1.6.0",
-    "deepl-node": "^1.27.0",
+    "axios": "^1.21.0",
+    "deepl-node": "^1.29.0",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
-    "node-llama-cpp": "^3.18.1"
+    "node-llama-cpp": "^3.22.3"
   },
   "optionalDependencies": {
-    "@node-llama-cpp/linux-arm64": "^3.18.1",
-    "@node-llama-cpp/linux-armv7l": "^3.18.1",
-    "@node-llama-cpp/linux-x64": "^3.18.1",
-    "@node-llama-cpp/linux-x64-cuda": "^3.18.1",
-    "@node-llama-cpp/linux-x64-cuda-ext": "^3.18.1",
-    "@node-llama-cpp/linux-x64-vulkan": "^3.18.1",
-    "@node-llama-cpp/mac-arm64-metal": "^3.18.1",
-    "@node-llama-cpp/mac-x64": "^3.18.1",
-    "@node-llama-cpp/win-arm64": "^3.18.1",
-    "@node-llama-cpp/win-x64": "^3.18.1",
-    "@node-llama-cpp/win-x64-cuda": "^3.18.1",
-    "@node-llama-cpp/win-x64-cuda-ext": "^3.18.1",
-    "@node-llama-cpp/win-x64-vulkan": "^3.18.1"
+    "@node-llama-cpp/linux-arm64": "^3.22.3",
+    "@node-llama-cpp/linux-armv7l": "^3.22.3",
+    "@node-llama-cpp/linux-x64": "^3.22.3",
+    "@node-llama-cpp/linux-x64-cuda": "^3.22.3",
+    "@node-llama-cpp/linux-x64-cuda-ext": "^3.22.3",
+    "@node-llama-cpp/linux-x64-vulkan": "^3.22.3",
+    "@node-llama-cpp/mac-arm64-metal": "^3.22.3",
+    "@node-llama-cpp/mac-x64": "^3.22.3",
+    "@node-llama-cpp/win-arm64": "^3.22.3",
+    "@node-llama-cpp/win-x64": "^3.22.3",
+    "@node-llama-cpp/win-x64-cuda": "^3.22.3",
+    "@node-llama-cpp/win-x64-cuda-ext": "^3.22.3",
+    "@node-llama-cpp/win-x64-vulkan": "^3.22.3"
   },
   "overrides": {
     "@electron/asar": "^4.2.0",

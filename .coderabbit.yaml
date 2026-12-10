@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit configuration for WhisperSubTranslate (Electron + Node desktop app).
+# CodeRabbit configuration for Cueaxis (Electron + Node desktop app).
 # Docs: https://docs.coderabbit.ai/getting-started/configure-coderabbit
 language: en-US
 early_access: false

@@ -38,6 +38,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadSyncEngine: () => ipcRenderer.invoke('download-sync-engine'),
   deleteSyncEngine: () => ipcRenderer.invoke('delete-sync-engine'),
 
+  // 화자 변경 '-' 표시(실험 기능) 엔진 상태 / 다운로드 / 그 다운로드만 취소.
+  speakerDiarizationStatus: () => ipcRenderer.invoke('speaker-diarization-status'),
+  downloadSpeakerDiarization: () => ipcRenderer.invoke('download-speaker-diarization'),
+  cancelSpeakerDiarizationDownload: () => ipcRenderer.invoke('cancel-speaker-diarization-download'),
+
   // Whisper 다운로드 진행률 구독
   onWhisperModelProgress: (callback) => {
     const handler = (_event, data) => callback(data);
@@ -55,9 +60,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('open-folder', folderPath);
   },
 
+  // 만들어진 .srt 자막 파일의 텍스트 (처리 화면의 자막 문서가 읽는다)
+  readSrtText: (filePath) => {
+    return ipcRenderer.invoke('read-srt-text', filePath);
+  },
+
+  // Models page storage block: folder path, bytes used by all models, free space
+  getModelsStorage: () => ipcRenderer.invoke('get-models-storage'),
+
   // 모델 저장 폴더 열기 (경로는 main이 결정한다)
-  openModelsFolder: () => {
-    return ipcRenderer.invoke('open-models-folder');
+  openModelsFolder: (kind) => {
+    return ipcRenderer.invoke('open-models-folder', kind);
   },
 
   // 히스토리 포렌식-안전 삭제 (localStorage 키 + LevelDB 디스크 공간 회수)
@@ -116,7 +129,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
+  buildErrorReport: (input) => ipcRenderer.invoke('build-error-report', input),
+  recordJobResult: (result) => ipcRenderer.invoke('record-job-result', result),
+  sendErrorReport: () => ipcRenderer.invoke('send-error-report'),
   openErrorLogLocation: () => ipcRenderer.invoke('open-error-log-location'),
+  // Settings > About: the app data folder (settings and models), its size, and opening it
+  getAppDataInfo: () => ipcRenderer.invoke('get-app-data-info'),
+  openAppDataFolder: () => ipcRenderer.invoke('open-app-data-folder'),
+
+  // 내려받아 둔 업데이트로 다시 시작
+  installUpdate: () => ipcRenderer.invoke('install-update'),
 
   // 현재 버전 가져오기
   getCurrentVersion: () => {
@@ -128,20 +150,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return ipcRenderer.invoke('get-gpu-info');
   },
 
+  // NVIDIA CUDA 가속 팩(첫 실행 때 내려받음) 상태
+  retryCudaPack: () => ipcRenderer.invoke('cuda-pack-retry'),
+  onCudaPackStatus: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('cuda-pack-status', handler);
+    return () => ipcRenderer.removeListener('cuda-pack-status', handler);
+  },
+
   // 안전한 파일 경로 추출 (개선된 버전)
   getFilePathFromFile: (file) => {
-    console.log('getFilePathFromFile called with:', {
-      name: file.name,
-      path: file.path,
-      type: file.type,
-      size: file.size,
-    });
-
     // 방법 1: webUtils 사용 (최신 Electron 권장)
     try {
       if (webUtils && webUtils.getPathForFile) {
         const filePath = webUtils.getPathForFile(file);
-        console.log('[OK] webUtils.getPathForFile success:', filePath);
         return filePath;
       }
     } catch (error) {
@@ -150,21 +172,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // 방법 2: 직접 file.path 접근 (폴백)
     if (file.path && typeof file.path === 'string' && file.path.trim()) {
-      console.log('[OK] Using file.path fallback:', file.path);
       return file.path;
     }
 
     // 방법 3: 실패 시 파일명만이라도 반환
-    console.error('[ERROR] Cannot extract file path, using name only:', file.name);
+    console.error('[ERROR] Cannot extract file path, using name only');
     return file.name; // 최소한 파일명은 반환
   },
 
-  // Local Hy-MT2 model
+  // Local Hy-MT model
   localModelList: () => ipcRenderer.invoke('local-model-list'),
   localModelStatus: (modelId) => ipcRenderer.invoke('local-model-status', modelId),
   localModelDownload: (modelId) => ipcRenderer.invoke('local-model-download', modelId),
   localModelCancel: (modelId) => ipcRenderer.invoke('local-model-cancel', modelId),
   localModelDelete: (modelId) => ipcRenderer.invoke('local-model-delete', modelId),
+  localHyMt2Files: () => ipcRenderer.invoke('local-hy-mt2-files'),
+  localHyMt2Delete: () => ipcRenderer.invoke('local-hy-mt2-delete'),
+  localModelFit: (modelId) => ipcRenderer.invoke('local-model-fit', modelId),
   onLocalModelProgress: (callback) => {
     const handler = (_event, data) => callback(data);
     ipcRenderer.on('local-model-progress', handler);

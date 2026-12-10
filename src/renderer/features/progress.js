@@ -1,3 +1,19 @@
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
+// No job is running and the processing view shows a finished, failed or waiting file.
+// The finished batch's summary for the header ({ title, counts }): shown from the end of a batch until the user selects
+// a file or a new run starts.
+let _batchSummary = null;
+
+function _runViewOwnsHeader() {
+  if (isProcessing || translationSessionActive) return false;
+  const shown = typeof selectedRunIndex !== 'undefined' ? fileQueue[selectedRunIndex] : null;
+  return (
+    !!shown &&
+    !['processing', 'translating'].includes(shown.status) &&
+    document.getElementById('viewWorkspace')?.dataset.mode === 'progress'
+  );
+}
+
 function updateProgress(progress, text) {
   const progressContainer = document.getElementById('progressContainer');
   const progressFill = document.getElementById('progressFill');
@@ -6,10 +22,47 @@ function updateProgress(progress, text) {
   const progressTitle = document.getElementById('progressTitle');
 
   // Keep visible during processing; update width only on numeric (항상 표시 유지, 숫자일 때만 폭 업데이트)
-  progressContainer.style.display = 'block';
+  progressContainer.style.display = '';
   if (typeof progress === 'number' && !isNaN(progress)) {
     lastProgress = Math.max(0, Math.min(100, progress));
-    progressFill.style.width = lastProgress + '%';
+  }
+  // The bar belongs to the file being worked on: while another file is shown it keeps that file's own state.
+  const working = fileQueue[currentProcessingIndex];
+  const viewingOther =
+    isProcessing &&
+    working &&
+    typeof selectedRunIndex !== 'undefined' &&
+    selectedRunIndex !== currentProcessingIndex &&
+    document.getElementById('viewWorkspace')?.dataset.mode === 'progress';
+  if (viewingOther) {
+    const busy = working.status === 'processing' || working.status === 'translating';
+    if (_downloadPhase === null && busy) working.progress = Math.round(lastProgress);
+    if (typeof renderSidebarLists === 'function') renderSidebarLists();
+    return;
+  }
+  // After the run, a file that is not being worked on shows its own result (renderRunView): a late progress tick or
+  // the end of a failed batch must not write "Complete!" or "Processing..." over a failed file.
+  if (_runViewOwnsHeader()) {
+    stopProgressAnimation();
+    if (typeof renderRunView === 'function') renderRunView();
+    return;
+  }
+  // A running model download takes over the bar: "Downloading speech model 46% · 1.6 GB".
+  if (_downloadPhase) {
+    progressFill.style.width = _downloadPhase.percent + '%';
+    if (progressPercent) progressPercent.textContent = `${Math.round(_downloadPhase.percent)}%`;
+    progressText.textContent = _downloadPhase.text;
+    progressText.classList.add('is-download');
+    if (progressTitle) progressTitle.textContent = (I18N[currentUiLang] || I18N.ko).btnDownloading || 'Downloading…';
+    return;
+  }
+  progressText.classList.remove('is-download');
+  progressFill.style.width = lastProgress + '%';
+  const current = fileQueue[currentProcessingIndex];
+  if (current && (current.status === 'processing' || current.status === 'translating')) {
+    current.progress = Math.round(lastProgress);
+    if (typeof renderSidebarLists === 'function') renderSidebarLists();
+    if (typeof updatePipeline === 'function') updatePipeline();
   }
   // 진행률 퍼센트와 텍스트를 함께 표시 (예: "25% - 번역 중...")
   const pctStr = `${Math.round(lastProgress)}%`;
@@ -31,40 +84,32 @@ function updateProgress(progress, text) {
     }
   }
 
-  // Step stepper update
-  const stepExtract = document.getElementById('stepExtract');
-  const stepTranslate = document.getElementById('stepTranslate');
-  const stepDone = document.getElementById('stepDone');
-  const stepLine1 = document.getElementById('stepLine1');
-  const stepLine2 = document.getElementById('stepLine2');
-  if (stepExtract && stepTranslate && stepDone) {
-    // Detect translation phase across all UI languages
-    const d_step = I18N[currentUiLang] || I18N.ko;
-    const translatingLabel = (d_step.progressTranslating || '').toLowerCase();
-    const isTranslating =
-      text &&
-      ((translatingLabel && text.toLowerCase().includes(translatingLabel.replace('...', '').trim().toLowerCase())) ||
-        text.includes('번역') ||
-        text.includes('翻訳') ||
-        text.includes('翻译') ||
-        text.toLowerCase().includes('translat') ||
-        text.toLowerCase().includes('tłumacze'));
-    const isDone = lastProgress >= 100;
-    stepExtract.className =
-      'progress-step ' + (isDone ? 'done' : isTranslating ? 'done' : lastProgress > 0 ? 'active' : '');
-    stepTranslate.className = 'progress-step ' + (isDone ? 'done' : isTranslating ? 'active' : '');
-    stepDone.className = 'progress-step ' + (isDone ? 'done' : '');
-    if (stepLine1)
-      stepLine1.className =
-        'progress-step-line ' + (isTranslating || isDone ? 'done' : lastProgress > 0 ? 'active' : '');
-    if (stepLine2) stepLine2.className = 'progress-step-line ' + (isDone ? 'done' : '');
-  }
-
   if (text && text.trim()) {
-    progressText.textContent = `${pctStr} - ${text}`;
+    progressText.textContent = `${pctStr}  ${text}`;
   } else {
     progressText.textContent = pctStr;
   }
+}
+
+// A model download inside the job (speech model before extraction, translation model before translating).
+function setDownloadPhase(file, percent, text) {
+  _downloadPhase = { percent: Math.max(0, Math.min(100, percent)), text };
+  if (file) {
+    file.dlText = text;
+    file.dlPercent = _downloadPhase.percent;
+  }
+  updateProgress(lastProgress, targetText);
+  if (typeof updateQueueDisplay === 'function') updateQueueDisplay();
+}
+
+function clearDownloadPhase(file) {
+  _downloadPhase = null;
+  if (file) {
+    delete file.dlText;
+    delete file.dlPercent;
+  }
+  updateProgress(lastProgress, targetText);
+  if (typeof updateQueueDisplay === 'function') updateQueueDisplay();
 }
 
 function startProgressAnimation() {
@@ -130,6 +175,13 @@ function resetProgress(textKey) {
   stopProgressAnimation();
   lastProgress = 0;
   targetProgress = 0;
+  if (typeof endTranslatingLine === 'function') endTranslatingLine();
+  // A model download left over from a failed, cancelled or stopped step must not take over the next file's bar.
+  _downloadPhase = null;
+  for (const queued of fileQueue) {
+    delete queued.dlText;
+    delete queued.dlPercent;
+  }
   const d = I18N[currentUiLang];
   targetText = textKey === 'prepare' ? d.progressPreparing : '';
   updateProgress(0, targetText);
@@ -176,8 +228,11 @@ if (window?.electronAPI) {
       // 중지 이후 들어온 진행 이벤트는 UI에 반영하지 않음 (파일 남아있는 청크 완료 수준)
       if (shouldStop && (data?.stage === 'translating' || data?.stage === 'starting')) return;
 
+      if (typeof liveDocTranslationProgress === 'function') liveDocTranslationProgress(data);
       // 메시지를 I18N으로 생성
       let msg = '';
+      // Each translation gets its own progress row: a new start or the end closes the previous one.
+      if (data?.stage !== 'translating' && typeof endTranslatingLine === 'function') endTranslatingLine();
       if (data?.stage === 'starting') {
         msg = I18N[currentUiLang].translationStarting;
         _maxTranslatedCurrent = 0; // 세션 시작 시 리셋
@@ -194,7 +249,7 @@ if (window?.electronAPI) {
           // 현재 세그먼트 텍스트 미리보기 (있으면)
           if (data?.currentText) {
             const preview = String(data.currentText).replace(/\s+/g, ' ').trim().slice(0, 80);
-            if (preview) msg += `  · “${preview}${data.currentText.length > 80 ? '…' : ''}”`;
+            if (preview) msg += `  “${preview}${data.currentText.length > 80 ? '…' : ''}”`;
           }
         } else {
           msg = I18N[currentUiLang].translationTranslating;
@@ -253,10 +308,6 @@ if (window?.electronAPI) {
         if (currentProcessingIndex >= 0 && currentProcessingIndex < fileQueue.length) {
           const _f = fileQueue[currentProcessingIndex];
           applyTranslationResult(_f, data);
-          console.log(
-            `[onTranslationProgress] File status changed to ${isErrorStage ? 'error' : 'completed'}, index:`,
-            currentProcessingIndex
-          );
           // 히스토리 저장 (비디오+번역 흐름은 이 경로만 완료되므로 누락되면 기록 안 남음)
           try {
             saveFileToHistory(_f, isErrorStage ? data?.errorMessage : undefined);
@@ -270,11 +321,9 @@ if (window?.electronAPI) {
         setTimeout(async () => {
           // 중지/재시작으로 epoch가 바뀌었으면 stale 콜백이므로 무시한다.
           if (completeEpoch !== _processingEpoch) {
-            console.log('[onTranslationProgress] stale completed callback ignored (epoch mismatch)');
             return;
           }
           try {
-            console.log('[onTranslationProgress] completed setTimeout executing, isProcessing:', isProcessing);
             updateQueueDisplay();
 
             // 대기 중인 파일이 더 있는지 확인
@@ -282,7 +331,6 @@ if (window?.electronAPI) {
               (f) =>
                 f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped' && f.status !== 'translating'
             ).length;
-            console.log('[onTranslationProgress] remainingFiles:', remainingFiles, 'shouldStop:', shouldStop);
 
             if (remainingFiles > 0 && !shouldStop) {
               addOutput(`${I18N[currentUiLang].processingNext(remainingFiles)}\n\n`);
@@ -302,41 +350,11 @@ if (window?.electronAPI) {
               // 번역 select 비활성 해제 (배치 종료 후 변경 가능)
               if (typeof updateUIMode === 'function') updateUIMode();
 
-              const completedCount = fileQueue.filter((f) => f.status === 'completed').length;
-              const errorCount = fileQueue.filter((f) => f.status === 'error').length;
-              const stoppedCount = fileQueue.filter((f) => f.status === 'stopped').length;
-
               // UX: 짧은 지연 후 100%로 마무리
               setTimeout(() => {
                 // 이 콜백도 stale이면 (완료 도중 중지/재시작) 토스트/사운드를 건드리지 않는다.
                 if (completeEpoch !== _processingEpoch) return;
-                const d = I18N[currentUiLang];
-                if (stoppedCount > 0 || (_stoppedAt && Date.now() - _stoppedAt < 10000)) {
-                  showToast(d.allStopped || 'Processing stopped.');
-                } else if (errorCount > 0 && completedCount === 0) {
-                  // 전원 실패: 완료 효과음 X, 실패 토스트
-                  setProgressTarget(100, getAllFailedMsg());
-                  showToast(getAllFailedMsg());
-                } else if (errorCount > 0) {
-                  // 부분 실패: 경고 토스트, 효과음 X
-                  setProgressTarget(100, d.allDoneWithErrors || `Done with ${errorCount} error(s)`);
-                  showToast(d.allDoneWithErrors || `Done with ${errorCount} error(s)`, {
-                    label: d.toastOpenFolder,
-                    onClick: openOutputFolder,
-                  });
-                } else {
-                  {
-                    const _k = getAllDoneKey(document.getElementById('translationSelect')?.value);
-                    setProgressTarget(100, d[_k]);
-                    showToast(d[_k], { label: d.toastOpenFolder, onClick: openOutputFolder });
-                  }
-                  try {
-                    playCompletionSound();
-                  } catch (error) {
-                    console.log('[Audio] Failed to play completion sound:', error.message);
-                  }
-                }
-                addOutput(`\n${d.allTasksComplete(completedCount, errorCount, stoppedCount)}\n`);
+                announceBatchEnd();
               }, 400);
             }
           } catch (error) {
@@ -345,6 +363,30 @@ if (window?.electronAPI) {
           }
         }, 2000);
       }
+    });
+  }
+  // The local translation model downloads inside the translate call: show it on the bar and the file row
+  // instead of a frozen 50%.
+  if (typeof window.electronAPI.onLocalModelProgress === 'function') {
+    window.electronAPI.onLocalModelProgress((progress) => {
+      const file = fileQueue[currentProcessingIndex];
+      if (!file || file.status !== 'translating' || !progress) return;
+      // Only the model this file translates with: a download started on the Models page during a cloud
+      // translation (or for another model) is not this file's progress.
+      const options = file.translationOptions;
+      if (options?.method !== 'local' || (options.localModelId && progress.modelId !== options.localModelId)) return;
+      const raw =
+        progress.percent != null ? progress.percent : (progress.progress || 0) * (progress.progress <= 1 ? 100 : 1);
+      const percent = Math.max(0, Math.min(100, Math.round(raw)));
+      if (percent >= 100) {
+        if (file.dlText) addOutput(`${I18N[currentUiLang].dlDone(progress.modelId)}\n`);
+        clearDownloadPhase(file);
+        return;
+      }
+      const entry = MODEL_CATALOG.find((m) => m.hyId === progress.modelId);
+      if (!file.dlText)
+        addOutput(`${I18N[currentUiLang].downloadingModel}: ${progress.modelId}${entry ? ` (${entry.size})` : ''}\n`);
+      setDownloadPhase(file, percent, I18N[currentUiLang].dlTranslationModel(percent, entry?.size || ''));
     });
   }
   // 추출 실시간 진행률(whisper -pp). main process가 stderr의 progress=N%를 파싱해 0~100으로 보냄.

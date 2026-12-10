@@ -1,6 +1,6 @@
 # Translation Guide
 
-Want to help translate WhisperSubTranslate into a new language? This guide covers everything you need.
+Want to help translate Cueaxis into a new language? This guide covers everything you need.
 
 ## Current Languages
 
@@ -39,8 +39,6 @@ npm run i18n:build      # writes locales/i18n.js from the JSON + functions
 npm run i18n:check      # verifies i18n.js is in sync (also runs in `npm run check` / CI)
 ```
 
-> **Translate online**: You can also use [Weblate](https://hosted.weblate.org/engage/whispersubtranslate/), which edits the same `locales/*.json` files.
->
 > **Important**: Every key in `locales/en.json` and every helper in
 > `locales/i18n.functions.js` must be present. Missing keys fall back to English.
 
@@ -110,7 +108,7 @@ Add the language code to the `langNames` object in every `locales/*.json` UI lan
 
 - In `src/main/services/translator.js`, update `mapToHumanLang()`.
 - In `src/main/services/translator.js`, update `mapToDeepLLang()` if DeepL supports the language.
-- In `src/main/services/local-translator.js`, update `LANGUAGE_NAMES` for the bundled Hy-MT2 model.
+- In `src/main/services/local-translator.js`, update `LANGUAGE_NAMES` for the Hy-MT models.
 
 ### 3. Add to src/renderer/index.html
 
@@ -139,4 +137,4 @@ Add a checkbox to the `targetLanguageList` panel:
 
 ## Questions?
 
-Open an [issue](https://github.com/Blue-B/WhisperSubTranslate/issues) with the label `i18n` if you need help.
+Open an [issue](https://github.com/Blue-B/Cueaxis/issues) with the label `i18n` if you need help.

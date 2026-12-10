@@ -96,7 +96,7 @@ function closeAllCombos() {
   document.querySelectorAll('.combo-menu:not([hidden])').forEach((menu) => {
     menu.hidden = true;
   });
-  document.querySelectorAll('.modal-body.combo-open').forEach((body) => body.classList.remove('combo-open'));
+  document.querySelectorAll('.settings-scroll.combo-open').forEach((body) => body.classList.remove('combo-open'));
 }
 
 // 드롭다운을 열 때 최신 모델 목록을 자동으로 불러온다.
@@ -122,7 +122,7 @@ function positionComboMenu(menu) {
     menu.style.bottom = 'auto';
     menu.style.maxHeight = Math.max(80, Math.min(220, spaceBelow - 8)) + 'px';
   }
-  menu.closest('.modal-body')?.classList.add('combo-open');
+  menu.closest('.settings-scroll')?.classList.add('combo-open');
   menu.hidden = false;
 }
 
@@ -161,7 +161,7 @@ function initCombo(input) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'combo-btn';
-  btn.textContent = '▾';
+  btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-chevron-down" /></svg>';
   btn.title = I18N[currentUiLang]?.comboSelectTitle || '목록에서 선택';
 
   const wrap = input.parentElement;
@@ -215,7 +215,7 @@ function initCombo(input) {
 
 // Electron/WSLg에서 마우스 휠이 모달 본문 스크롤로 전달되지 않는 경우가 있어
 // 수동으로 scrollTop을 조정하는 폴백을 단다. 스크롤바 드래그는 기존대로 동작한다.
-document.querySelectorAll('.modal-body').forEach((body) => {
+document.querySelectorAll('.settings-scroll').forEach((body) => {
   body.addEventListener(
     'wheel',
     (event) => {
@@ -287,9 +287,8 @@ async function refreshModelList(btn, { quiet } = {}) {
   const d = I18N[currentUiLang] || I18N.ko;
   if (!menu || !window.electronAPI?.listProviderModels) return;
 
-  const original = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⋯';
+  btn.classList.add('is-loading');
   // 조회 전 목록(프리셋)을 백업해, 실패하면 그대로 복원한다.
   const previousItems = [...menu.children].map((item) => item.textContent);
   try {
@@ -310,14 +309,12 @@ async function refreshModelList(btn, { quiet } = {}) {
     // 사용자가 ↻를 직접 누르고, 키 부족이 아닌 경우에만 상단 상태에 사유를 표시한다.
     if (!quiet && status && !/api key|not configured/i.test(error.message)) {
       status.style.display = 'block';
-      status.style.background = '#f8d7da';
-      status.style.border = '1px solid #f5c6cb';
-      status.style.color = '#721c24';
+      status.className = 'api-status error';
       status.textContent = `${d.modelsLoadFailed || '모델 목록을 불러오지 못했습니다'}: ${error.message}`;
     }
   } finally {
     btn.disabled = false;
-    btn.textContent = original;
+    btn.classList.remove('is-loading');
   }
 }
 
@@ -408,7 +405,7 @@ function createCustomProviderCard(provider) {
       const refresh = document.createElement('button');
       refresh.type = 'button';
       refresh.className = 'model-refresh';
-      refresh.textContent = '↻';
+      refresh.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>';
       refresh.title = d.modelRefreshTitle || '모델 목록 불러오기';
       refresh.dataset.method = options.refreshMethod;
       refresh.dataset.list = options.list;
@@ -502,7 +499,7 @@ function getTranslationLabel(method) {
     case 'claude':
       return withModel('Claude', keys.claudeModel);
     case 'local':
-      return 'Hy-MT2 Local';
+      return 'Hy-MT Local';
     default: {
       if (typeof method === 'string' && method.startsWith('custom:')) {
         const custom = (keys.customProviders || []).find((provider) => `custom:${provider.id}` === method);
@@ -514,6 +511,7 @@ function getTranslationLabel(method) {
 }
 
 async function saveApiKeys() {
+  const d = I18N[currentUiLang] || I18N.ko;
   const status = document.getElementById('apiKeyStatus');
 
   // API 키 · 공급자 설정
@@ -532,28 +530,6 @@ async function saveApiKeys() {
   if (translationSelect) keys.selectedTranslation = translationSelect.value;
   if (uiLanguageSelect) keys.uiLanguage = uiLanguageSelect.value;
 
-  const successMsg = {
-    ko: '설정이 저장되었습니다.',
-    en: 'Settings saved.',
-    ja: '設定が保存されました。',
-    zh: '设置已保存。',
-    pl: 'Ustawienia zapisane.',
-  };
-  const failMsg = {
-    ko: '저장 실패',
-    en: 'Save failed',
-    ja: '保存に失敗しました',
-    zh: '保存失败',
-    pl: 'Zapis nie powiódł się',
-  };
-  const errorMsg = {
-    ko: '오류',
-    en: 'Error',
-    ja: 'エラー',
-    zh: '错误',
-    pl: 'Błąd',
-  };
-
   let saved = false;
   try {
     const res = await window.electronAPI.saveApiKeys(keys);
@@ -561,25 +537,37 @@ async function saveApiKeys() {
     if (status) {
       if (saved) {
         status.className = 'api-status success';
-        status.textContent = successMsg[currentUiLang] || successMsg.ko;
+        status.textContent = d.apiSaved;
         if (res.insecure) {
           // safeStorage/OS 키링 부재로 AES 폴백 저장됨 — 하드코딩 키라 노출 가능
           showToast(I18N[currentUiLang].insecureStorageWarning || I18N.en.insecureStorageWarning);
         }
       } else {
         status.className = 'api-status error';
-        status.textContent = failMsg[currentUiLang] || failMsg.ko;
+        status.textContent = d.apiSaveFailed;
       }
     }
   } catch (e) {
     if (status) {
       status.className = 'api-status error';
-      status.textContent = `${errorMsg[currentUiLang] || errorMsg.ko}: ${e.message || e}`;
+      status.textContent = `${d.apiError}: ${e.message || e}`;
     }
   }
   // 설정 저장 후 번역 엔진 옵션 상태 업데이트
   updateProviderTabBadges();
   await updateTranslationEngineOptions();
+  // After the setup's "use an online translator", the translation method is still "none" and it is picked in the
+  // inspector, not on this page: the first key saved here also turns on its translator.
+  const hint = document.getElementById('engineSetupHint');
+  if (saved && hint && !hint.hidden && translationSelect?.value === 'none') {
+    const method = { deepl: 'deepl', openai: 'chatgpt', gemini: 'gemini', claude: 'claude' };
+    const provider = Object.keys(method).find((name) => keys[name]);
+    const option = provider && translationSelect.querySelector(`option[value="${method[provider]}"]`);
+    if (option && !option.disabled) {
+      translationSelect.value = method[provider];
+      translationSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
   return saved;
 }
 
@@ -663,23 +651,13 @@ async function updateTranslationEngineOptions() {
 }
 
 async function testApiKeys() {
+  const d = I18N[currentUiLang] || I18N.ko;
   const status = document.getElementById('apiKeyStatus');
-
-  // Checking message (확인 중 메시지)
-  const checkingMsg = {
-    ko: '잠시만요, 키 확인하고 있어요...',
-    en: 'Hold on, checking your keys...',
-    ja: 'ちょっと待って、キーを確認中...',
-    zh: '稍等，正在验证密钥...',
-    pl: 'Chwilę, sprawdzam klucze...',
-  };
 
   if (status) {
     status.style.display = 'block';
-    status.style.background = '#fff3cd';
-    status.style.border = '1px solid #ffeeba';
-    status.style.color = '#856404';
-    status.textContent = checkingMsg[currentUiLang] || checkingMsg.ko;
+    status.className = 'api-status warning';
+    status.textContent = d.apiTestChecking;
   }
 
   try {
@@ -711,30 +689,12 @@ async function testApiKeys() {
       tempKeys.claudeBaseUrl = config.claudeBaseUrl;
     }
 
-    console.log('[Frontend] Collected temp keys:', {
-      hasDeepL: !!deeplKey,
-      hasOpenAI: !!openaiKey,
-      hasGemini: !!geminiKey,
-      hasClaude: !!claudeKey,
-      customProviders: customProviders.length,
-      keysToTest: Object.keys(tempKeys),
-    });
-
     // 입력된 키가 없으면 안내 메시지
     if (Object.keys(tempKeys).length === 0) {
       if (status) {
         status.style.display = 'block';
-        status.style.background = '#fff3cd';
-        status.style.border = '1px solid #ffeeba';
-        status.style.color = '#856404';
-        const noKeyMessage = {
-          ko: '테스트할 키가 없네요. 먼저 입력해주세요!',
-          en: 'No keys to test. Enter one first!',
-          ja: 'テストするキーがないよ。先に入力して！',
-          zh: '没有可测试的密钥，先输入一个吧！',
-          pl: 'Brak kluczy do przetestowania. Wprowadź najpierw klucz!',
-        };
-        status.textContent = noKeyMessage[currentUiLang] || noKeyMessage.ko;
+        status.className = 'api-status warning';
+        status.textContent = d.apiTestNoKey;
       }
       return;
     }
@@ -742,23 +702,6 @@ async function testApiKeys() {
     const res = await window.electronAPI.validateApiKeys(tempKeys);
     if (!res || !res.success) throw new Error(res?.error || 'Validation failed');
     const { results } = res;
-
-    // Success/Failure messages (성공/실패 메시지)
-    const successMsg = {
-      ko: 'OK',
-      en: 'OK',
-      ja: 'OK',
-      zh: 'OK',
-      pl: 'OK',
-    };
-
-    const failMsg = {
-      ko: '실패',
-      en: 'Failed',
-      ja: '失敗',
-      zh: '失败',
-      pl: 'Failed',
-    };
 
     // 키를 입력한 공급자만 결과를 보여준다. 라벨은 지금 입력된 모델명 기준.
     const withModel = (name, model) => (model ? `${name} ${model}` : name);
@@ -786,9 +729,7 @@ async function testApiKeys() {
       })),
     ].filter((check) => check.entered);
 
-    const messages = checks.map((check) =>
-      check.ok ? `✓ ${check.label} ${successMsg[currentUiLang]}` : `✗ ${check.label} ${failMsg[currentUiLang]}`
-    );
+    const messages = checks.map((check) => (check.ok ? `✓ ${check.label} OK` : `✗ ${check.label} ${d.apiTestFail}`));
     const totalCount = checks.length;
     const successCount = checks.filter((check) => check.ok).length;
 
@@ -799,33 +740,20 @@ async function testApiKeys() {
 
       status.style.display = 'block';
       if (allSuccess) {
-        status.style.background = '#d4edda';
-        status.style.border = '1px solid #c3e6cb';
-        status.style.color = '#155724';
+        status.className = 'api-status success';
       } else if (allFail) {
-        status.style.background = '#f8d7da';
-        status.style.border = '1px solid #f5c6cb';
-        status.style.color = '#721c24';
+        status.className = 'api-status error';
       } else {
         // Mixed results - yellow
-        status.style.background = '#fff3cd';
-        status.style.border = '1px solid #ffeeba';
-        status.style.color = '#856404';
+        status.className = 'api-status warning';
       }
-      setSafeHtml(status, messages.join('<br>'));
+      // 라벨에 사용자 입력(공급자·모델 이름)이 들어가므로 HTML이 아닌 텍스트로 넣는다.
+      status.style.whiteSpace = 'pre-line';
+      status.textContent = messages.join('\n');
     } else if (status) {
-      const pleaseEnterMsg = {
-        ko: '키 먼저 입력!',
-        en: 'Enter a key first!',
-        ja: 'キーを入力して！',
-        zh: '先输入密钥！',
-        pl: 'Wprowadź najpierw klucz!',
-      };
       status.style.display = 'block';
-      status.style.background = '#fff3cd';
-      status.style.border = '1px solid #ffeeba';
-      status.style.color = '#856404';
-      status.textContent = pleaseEnterMsg[currentUiLang] || pleaseEnterMsg.ko;
+      status.className = 'api-status warning';
+      status.textContent = d.apiTestNoKey;
     }
 
     // 연결 테스트에 성공한 공급자는 실제 모델 목록도 갱신해 드롭다운에 바로 반영한다.
@@ -844,18 +772,9 @@ async function testApiKeys() {
     });
   } catch (e) {
     if (status) {
-      const errorMsg = {
-        ko: '앗, 문제 발생',
-        en: 'Oops, something went wrong',
-        ja: 'あれ、問題が発生',
-        zh: '哎呀，出问题了',
-        pl: 'Ups, coś poszło nie tak',
-      };
       status.style.display = 'block';
-      status.style.background = '#f8d7da';
-      status.style.border = '1px solid #f5c6cb';
-      status.style.color = '#721c24';
-      status.textContent = `${errorMsg[currentUiLang]} - ${e.message || e}`;
+      status.className = 'api-status error';
+      status.textContent = `${d.apiTestError}: ${e.message || e}`;
     }
   }
 }

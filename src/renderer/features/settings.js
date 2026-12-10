@@ -1,10 +1,11 @@
-// 모델 이름 현지화 — select 드롭다운 욵은 한 줄이라 길면 잘린다. 여긴 이름+용량+추천마크만 짧게.
-// 긴 설명은 MODEL_DESC_I18N으로 분리해 select 아래 줄에서 풀로 보여준다.
+/* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
+// 모델 이름 현지화: 저장용 select의 옵션 글자. 이름과 용량만 짧게 쓴다.
 
 // 장치/번역 메서드 옵션 현지화
 const DEVICE_OPTIONS_I18N = (lang) => ({
   auto: I18N[lang].deviceAuto,
   cuda: I18N[lang].deviceCuda,
+  vulkan: I18N[lang].deviceVulkan,
   cpu: I18N[lang].deviceCpu,
 });
 const TR_METHOD_I18N = (lang) => ({
@@ -29,7 +30,7 @@ function rebuildLanguageSelectOptions(lang) {
   const sel = document.getElementById('languageSelect');
   if (!sel) return;
   const originalValue = sel.value;
-  const codes = ['auto', 'ko', 'en', 'ja', 'zh', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'hu', 'ar', 'pl'];
+  const codes = ['auto', 'ko', 'en', 'ja', 'zh', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'hu', 'ar', 'pl', 'uk'];
   sel.replaceChildren();
   codes.forEach((code) => {
     const opt = document.createElement('option');
@@ -48,18 +49,63 @@ let _gpuStatusData = null; // { name, computeCap, backend: 'cuda'|'vulkan'|'cpu'
 // GPU 목록은 저장된 설정을 불러온 뒤에 도착하므로 'cuda:N' 선택을 두었다가 그때 복원한다.
 let _savedDevice = null;
 
-// 현재 언어로 장치 상태 문구를 만든다. 감지 전이면 기본 안내를 그대로 쓴다.
-function getDeviceStatusMarkup(lang) {
-  const l = I18N[lang] || I18N[currentUiLang];
-  if (!_gpuStatusData) return l.deviceStatusHtml;
-  // 구형 NVIDIA이면서 Vulkan도 못 쓰는 경우만 기존 경고를 유지한다.
-  if (_gpuStatusData.legacyNvidia && _gpuStatusData.backend === 'cpu' && l.gpuIncompatibleHtml) {
-    return l.gpuIncompatibleHtml(_gpuStatusData.name, _gpuStatusData.computeCap);
+// NVIDIA CUDA 가속 팩(Windows zip에 없고 첫 실행 때 내려받음) 상태. 언어와 분리해 두고 표시할 때 문구를 만든다.
+let _cudaPackStatus = null; // { enabled, state, percent, needGB } | null
+
+function renderCudaPackStatus(lang = currentUiLang) {
+  const box = document.getElementById('cudaPackStatus');
+  if (!box) return;
+  const status = _cudaPackStatus;
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
+  // Installed is the normal state of an NVIDIA PC: the row shows only while the pack is on its way or needs a look.
+  const shown = !!status?.enabled && !['inactive', 'missing', 'active'].includes(status.state);
+  box.style.display = shown ? '' : 'none';
+  if (!shown) return;
+  const l = I18N[lang] || I18N.ko;
+  document.getElementById('modelsPackLabel').textContent = l.modelsPackLabel;
+  document.getElementById('cudaPackText').textContent =
+    status.state === 'active'
+      ? l.modelsPackInstalled
+      : status.state === 'failed' && ['network', 'not-found'].includes(status.reason)
+        ? `${l.chipNoAccel(_gpuStatusData?.backend === 'vulkan' ? 'vulkan' : 'cpu')}. ${l.packFailReason(status.reason)}`
+        : l.cudaPackStatus(status.state, status.percent, status.needGB, status.reason);
+  const retry = document.getElementById('cudaPackRetryBtn');
+  retry.textContent = l.cudaPackRetry;
+  retry.style.display = ['failed', 'disk-space'].includes(status.state) && status.reason !== 'readonly' ? '' : 'none';
+}
+
+// 상태가 바뀔 때마다 호출. 가속 팩이 활성화되면 장치 안내(CUDA/Vulkan)를 다시 읽는다.
+function applyCudaPackStatus(status) {
+  const wasActive = _cudaPackStatus?.state === 'active';
+  const previous = _cudaPackStatus?.state;
+  _cudaPackStatus = status;
+  // The pack finished while the app was running: say so, so the user knows the next jobs use CUDA.
+  if (status?.state === 'active' && ['downloading', 'extracting', 'verifying', 'activating'].includes(previous)) {
+    const l = I18N[currentUiLang] || I18N.ko;
+    showToast(l.gpuReadyToast);
+    addOutput(`${l.gpuReadyLog}\n`);
   }
-  // 특정 GPU를 골랐으면 첫 번째 GPU 대신 그 GPU 이름을 보여준다.
-  const picked = document.getElementById('deviceSelect')?.selectedOptions[0];
-  const name = picked?.value.startsWith('cuda:') ? picked.text.replace(/^GPU \d+: /, '') : _gpuStatusData.name;
-  return l.gpuDetectedHtml ? l.gpuDetectedHtml(name, _gpuStatusData.backend) : l.deviceStatusHtml;
+  renderCudaPackStatus();
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
+  if (status?.state === 'active' && !wasActive) checkGpuCompatibility();
+}
+
+function initCudaPack() {
+  document.getElementById('cudaPackRetryBtn')?.addEventListener('click', async () => {
+    applyCudaPackStatus(await window.electronAPI.retryCudaPack());
+  });
+  window.electronAPI.onCudaPackStatus?.(applyCudaPackStatus);
+}
+
+// Settings shows a device line only when it matters: an old NVIDIA card that CUDA 12 cannot use and no Vulkan, so
+// the work runs on the CPU. The card in use is already on the sidebar's GPU line.
+function renderDeviceStatus() {
+  const el = document.getElementById('deviceStatus');
+  if (!el) return;
+  const l = I18N[currentUiLang] || I18N.ko;
+  const legacy = _gpuStatusData?.legacyNvidia && _gpuStatusData.backend === 'cpu';
+  el.hidden = !legacy;
+  setStatusMarkup(el, legacy ? l.gpuIncompatibleHtml(_gpuStatusData.name, _gpuStatusData.computeCap) : '');
 }
 
 function rebuildDeviceSelectOptions(lang) {
@@ -67,17 +113,13 @@ function rebuildDeviceSelectOptions(lang) {
   if (!sel) return;
   const original = sel.value;
   const map = DEVICE_OPTIONS_I18N(lang);
-  ['auto', 'cuda', 'cpu'].forEach((v) => {
+  ['auto', 'cuda', 'vulkan', 'cpu'].forEach((v) => {
     const o = sel.querySelector(`option[value="${v}"]`);
     if (o) o.textContent = map[v];
   });
   sel.value = original;
-  const deviceStatus = document.getElementById('deviceStatus');
-  if (deviceStatus) {
-    // 감지된 장치와 실제 가속 방식을 보여준다.
-    // (감지 결과는 데이터로 캐시되고 여기서 현재 언어로 생성된다 — 언어 변경 반영)
-    setStatusMarkup(deviceStatus, getDeviceStatusMarkup(lang));
-  }
+  renderDeviceStatus();
+  renderCudaPackStatus(lang);
 }
 
 function rebuildTranslationSelectOptions(lang) {
@@ -89,26 +131,10 @@ function rebuildTranslationSelectOptions(lang) {
     const o = sel.querySelector(`option[value="${v}"]`);
     if (!o) return;
     const model = cachedApiConfig[TR_METHOD_MODEL_FIELDS[v]];
-    o.textContent = model ? `${map[v]} · ${model}` : map[v];
+    o.textContent = model ? `${map[v]}, ${model}` : map[v];
   });
   sel.value = original;
-  const translationStatus = document.getElementById('translationStatus');
-  if (translationStatus) {
-    let statusMarkup = I18N[lang].translationEnabledHtml;
-    if (original === 'none') statusMarkup = I18N[lang].translationDisabledHtml;
-    else if (original === 'local') {
-      updateLocalModelStatus();
-      statusMarkup = null;
-    } else if (original === 'deepl')
-      statusMarkup = I18N[lang].translationDeeplHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'chatgpt')
-      statusMarkup = I18N[lang].translationChatgptHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'gemini')
-      statusMarkup = I18N[lang].translationGeminiHtml || I18N[lang].translationEnabledHtml;
-    else if (original === 'claude')
-      statusMarkup = I18N[lang].translationClaudeHtml || I18N[lang].translationEnabledHtml;
-    if (statusMarkup) setStatusMarkup(translationStatus, statusMarkup);
-  }
+  if (original === 'local') updateLocalModelStatus();
   // Local 서브-셀렉트 가시성 토글 (local일 때만 표시)
   const localGrp = document.getElementById('localModelGroup');
   if (localGrp) localGrp.style.display = original === 'local' ? 'block' : 'none';
@@ -123,27 +149,47 @@ async function checkGpuCompatibility() {
   // 그대로 보여줘서 어떤 가속이 실제로 쓰이는지 한 줄로 알려준다.
   // nvidia-smi가 없는 AMD/Intel 머신은 info.name이 비어 있다. 그대로 보간하면
   // "현재 장치: null · Vulkan 가속"이 된다. Vulkan의 주 대상이 바로 이 경우다.
+  applyCudaPackStatus(info.cudaPack);
   _gpuStatusData = {
     name: info.name || 'GPU',
     computeCap: info.computeCap,
-    backend: info.cudaCompatible ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
+    // CUDA는 가속 팩이 설치되기 전에는 쓰지 않는다(그동안 Vulkan/CPU).
+    backend: info.cudaCompatible && info.cudaReady ? 'cuda' : info.vulkanAvailable ? 'vulkan' : 'cpu',
+    nvidia: !!info.available,
+    gpus: info.gpus || [],
+    vulkanAvailable: !!info.vulkanAvailable,
     legacyNvidia: !!(info.available && !info.cudaCompatible),
+    syncCpuOnly: !!info.syncCpuOnly,
+    syncUnsupported: info.syncUnsupported || [],
   };
-  const deviceStatus = document.getElementById('deviceStatus');
-  if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
+  updateSyncModelUI();
+  if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
+  if (typeof renderGpuStatus === 'function') renderGpuStatus();
+  renderDeviceStatus();
 
   // GPU가 2개 이상이면 특정 GPU 하나만 쓰는 선택지를 추가한다.
   const sel = document.getElementById('deviceSelect');
-  if (!sel || !info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
+  if (!sel) return;
+  // The saved device may be an option added only now (Vulkan, or one GPU of several): select it once it exists.
+  const restoreSavedDevice = () => {
+    if (_savedDevice && sel.value !== _savedDevice && sel.querySelector(`option[value="${_savedDevice}"]`)) {
+      sel.value = _savedDevice;
+      sel.dispatchEvent(new Event('change', { bubbles: false }));
+    }
+  };
+  // Vulkan can be picked by itself (AMD, Intel or NVIDIA through the Vulkan driver), next to Auto, CUDA and CPU.
+  if (info.vulkanAvailable && !sel.querySelector('option[value="vulkan"]')) {
+    sel.add(
+      new Option(I18N[currentUiLang].deviceVulkan || 'Vulkan', 'vulkan'),
+      sel.querySelector('option[value="cpu"]')
+    );
+  }
+  restoreSavedDevice();
+  if (!info.cudaCompatible || !(info.gpus?.length > 1) || sel.querySelector('option[value^="cuda:"]')) return;
   const cpuOption = sel.querySelector('option[value="cpu"]');
   info.gpus.forEach((name, i) => sel.add(new Option(`GPU ${i}: ${name}`, `cuda:${i}`), cpuOption));
-  sel.addEventListener('change', () => {
-    if (deviceStatus) setStatusMarkup(deviceStatus, getDeviceStatusMarkup(currentUiLang));
-  });
-  if (_savedDevice && sel.querySelector(`option[value="${_savedDevice}"]`)) {
-    sel.value = _savedDevice;
-    sel.dispatchEvent(new Event('change', { bubbles: false }));
-  }
+  sel.addEventListener('change', () => updateSyncModelUI());
+  restoreSavedDevice();
 }
 
 function getModelDisplayName(lang, id) {
@@ -217,32 +263,12 @@ function updateLangSummary() {
   }
 }
 
-// 떠오르는 패널 열기/닫기 (position:fixed, 트리거 기준 좌표). 카드 overflow:hidden 탈출.
-function _positionLangPanel() {
-  const trigger = document.getElementById('langMsTrigger');
-  const panel = document.getElementById('targetLanguageList');
-  if (!trigger || !panel) return;
-  const r = trigger.getBoundingClientRect();
-  panel.style.left = r.left + 'px';
-  panel.style.top = r.bottom + 4 + 'px';
-  panel.style.minWidth = Math.max(r.width, 240) + 'px';
-  // 화면 아래로 넘치면 위로 띄움
-  const ph = panel.offsetHeight || 320;
-  if (r.bottom + 4 + ph > window.innerHeight - 8) {
-    panel.style.top = Math.max(8, r.top - 4 - ph) + 'px';
-  }
-}
+// 번역 대상 언어 목록은 인스펙터 안에서 펼쳐지는 인라인 목록이다.
 function openLangPanel() {
   const panel = document.getElementById('targetLanguageList');
   const trigger = document.getElementById('langMsTrigger');
   if (!panel || !trigger) return;
-  // 다른 오버레이(커스텀 셀렉트 드롭다운)가 떠 있으면 함께 떠 있지 않게 닫는다.
-  document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-    if (typeof w.close === 'function') w.close();
-    else w.classList.remove('open');
-  });
   panel.hidden = false;
-  _positionLangPanel();
   trigger.setAttribute('aria-expanded', 'true');
 }
 function closeLangPanel() {
@@ -255,7 +281,7 @@ function isLangPanelOpen() {
   const panel = document.getElementById('targetLanguageList');
   return panel && !panel.hidden;
 }
-// 트리거/외부클릭/ESC/스크롤 배선 (1회만)
+// 트리거 배선 (1회만)
 let _langPanelWired = false;
 function initLangMultiSelect() {
   if (_langPanelWired) return;
@@ -263,21 +289,10 @@ function initLangMultiSelect() {
   const panel = document.getElementById('targetLanguageList');
   if (!trigger || !panel) return;
   _langPanelWired = true;
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
+  trigger.addEventListener('click', () => {
     if (isLangPanelOpen()) closeLangPanel();
     else openLangPanel();
   });
-  panel.addEventListener('click', (e) => e.stopPropagation());
-  document.addEventListener('click', () => {
-    if (isLangPanelOpen()) closeLangPanel();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isLangPanelOpen()) closeLangPanel();
-  });
-  // 스크롤/리사이즈 시 위치가 어긋나므로 닫는다(가장 견고)
-  window.addEventListener('resize', () => closeLangPanel());
-  document.addEventListener('scroll', () => closeLangPanel(), true);
 }
 
 function updateProgressInitial(lang) {
@@ -312,26 +327,22 @@ function applyI18n(lang) {
     const key = el.getAttribute('data-i18n-title');
     if (key && d[key] != null) el.title = d[key];
   });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-aria-label');
+    if (key && d[key] != null) el.setAttribute('aria-label', d[key]);
+  });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (key && d[key] != null) el.placeholder = d[key];
   });
-  setText('titleText', d.titleText);
   setText('dropTitle', d.dropTitle);
   setText('dropHint1', d.dropHint1);
+  setText('selectFileLabel', d.selectFileBtn);
   // dropHint2는 이제 포멧 chip 행이고 도는 textContent로 덮어쓰면 안됨 — 스킵
-  setText('queueTitle', d.queueTitle);
-  setText('clearQueueBtn', d.clearQueueBtn);
-  setText('openFolderBtn', d.openFolderBtn);
+  setText('openFolderLabel', d.openFolderBtn);
   setText('labelModel', d.labelModel);
   setText('labelLanguage', d.labelLanguage);
-  const langInfo = document.getElementById('langStatusInfo');
-  if (langInfo) langInfo.innerText = d.langStatusInfo;
-  setText('labelDevice', d.labelDevice);
-  setText('labelTranslation', d.labelTranslation);
   setText('labelLocalModel', d.labelLocalModel);
-  setText('runBtn', d.runBtn);
-  setText('selectFileBtn', d.selectFileBtn);
   setText('stopBtnText', d.stopBtn);
   setText('logTitle', d.logTitle);
 
@@ -339,24 +350,15 @@ function applyI18n(lang) {
   if (d.historyTitleText) setText('historyTitle', d.historyTitleText);
   if (d.historySubtitleText) setText('historySubtitle', d.historySubtitleText);
   if (d.modelsTitleText) setText('modelsTitle', d.modelsTitleText);
-  if (d.modelsSubtitleText) setText('modelsSubtitle', d.modelsSubtitleText);
-  if (d.refreshBtnText) {
-    const rb = document.getElementById('refreshModelsBtn');
-    if (rb) rb.textContent = d.refreshBtnText;
-  }
-
-  // Sidebar (rail) tooltips
-  const rail = (sel, txt) => {
-    const el = document.querySelector(sel);
-    if (el && txt) el.title = txt;
-  };
-  rail('.rail-btn[data-view="workspace"]', d.railWorkspaceTitle);
-  rail('.rail-btn[data-view="history"]', d.railHistoryTitle);
-  rail('.rail-btn[data-view="models"]', d.railModelsTitle);
-  rail('#railSettingsBtn', d.railSettingsTitle);
+  if (typeof renderEngineCard === 'function') renderEngineCard();
+  setText('modelsTabSpeech', d.modelsTabSpeech);
+  setText('modelsTabTranslation', d.modelsTabTranslation);
+  setText('modelsStoreLabel', d.modelsStoreLabel);
+  setText('modelsPackLabel', d.modelsPackLabel);
 
   // Refresh dynamic views if currently open
   const currentView = document.querySelector('.main-container')?.getAttribute('data-view');
+  document.documentElement.setAttribute('lang', currentUiLang);
   if (currentView === 'history' && typeof renderHistory === 'function') {
     try {
       renderHistory();
@@ -373,29 +375,12 @@ function applyI18n(lang) {
   const tnote = document.getElementById('targetLangNote');
   if (tnote) {
     const method = document.getElementById('translationSelect')?.value;
-    tnote.textContent = tnote.dataset.methodOverride ? d.engineSupportNote?.[method] || '' : d.targetLangNote;
-  }
-
-  // Progress step labels (i18n)
-  if (d.stepExtract) setText('stepLabelExtract', d.stepExtract);
-  if (d.stepTranslate) setText('stepLabelTranslate', d.stepTranslate);
-  if (d.stepDone) setText('stepLabelDone', d.stepDone);
-
-  // Empty queue state
-  if (d.emptyQueueTitle) setText('emptyQueueTitle', d.emptyQueueTitle);
-  if (d.emptyQueueHint) {
-    const hint = document.getElementById('emptyQueueHint');
-    if (hint) setSafeHtml(hint, d.emptyQueueHint.replace(/\n/g, '<br>'));
+    // Only an engine's unsupported-language note; translation off already shows as the greyed list.
+    tnote.textContent = tnote.dataset.methodOverride ? d.engineSupportNote?.[method] || '' : '';
   }
 
   // 설정 모달 i18n
-  setText('settingsModalTitle', d.settingsModalTitle);
-  const soundSection = document.getElementById('soundSectionTitle');
-  if (soundSection)
-    setSafeHtml(
-      soundSection,
-      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> ${d.soundSectionTitle}`
-    );
+  setText('soundSectionTitle', d.soundSectionTitle);
   setText('soundEnabledLabel', d.soundEnabled);
   setText('soundVolumeLabelModal', d.soundVolume);
   setText('soundTestLabelModal', d.soundTest);
@@ -403,12 +388,7 @@ function applyI18n(lang) {
   setText('historySectionTitleText', d.historySectionTitle || d.historyTitleText || '히스토리');
   setText('historyEnabledLabel', d.historyEnabledLabel || '작업 이력 기록');
   if (d.historyToggleHint) setText('historyHint', d.historyToggleHint);
-  const apiSection = document.getElementById('apiSectionTitle');
-  if (apiSection)
-    setSafeHtml(
-      apiSection,
-      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg> ${d.apiSectionTitle}`
-    );
+  setText('apiSectionTitle', d.apiSectionTitle);
   setText('labelDeeplKey', d.labelDeeplKey);
   setText('labelOpenaiKey', d.labelOpenaiKey);
   setText('labelGeminiKey', d.labelGeminiKey);
@@ -430,32 +410,23 @@ function applyI18n(lang) {
   document.querySelectorAll('.model-refresh').forEach((btn) => {
     btn.title = d.modelRefreshTitle || '';
   });
+  document.querySelectorAll('.combo-btn').forEach((btn) => {
+    btn.title = d.comboSelectTitle || '';
+  });
   setText('customProvidersHint', d.customProvidersHint);
-  // placeholders & help
-  const deeplInput = document.getElementById('deeplApiKey');
-  if (deeplInput) deeplInput.placeholder = d.deeplPlaceholder;
+  // help (the placeholders come from data-i18n-placeholder)
   const deeplHelp = document.getElementById('deeplHelp');
   if (deeplHelp) setSafeHtml(deeplHelp, d.deeplHelpHtml);
-  const openaiInput = document.getElementById('openaiApiKey');
-  if (openaiInput) openaiInput.placeholder = d.openaiPlaceholder;
   const openaiHelp = document.getElementById('openaiHelp');
   if (openaiHelp) setSafeHtml(openaiHelp, d.openaiHelpHtml);
-  const geminiInput = document.getElementById('geminiApiKey');
-  if (geminiInput) geminiInput.placeholder = d.geminiPlaceholder;
   const geminiHelp = document.getElementById('geminiHelp');
   if (geminiHelp) setSafeHtml(geminiHelp, d.geminiHelpHtml);
-  const claudeInput = document.getElementById('claudeApiKey');
-  if (claudeInput) claudeInput.placeholder = d.claudePlaceholder;
   const claudeHelp = document.getElementById('claudeHelp');
   if (claudeHelp) setSafeHtml(claudeHelp, d.claudeHelpHtml);
   // 이미 그려진 커스텀 공급자 카드의 라벨도 새 언어로 다시 그린다.
   if (document.getElementById('customProviderList')?.children.length) {
     renderCustomProviders(readCustomProvidersFromUI());
   }
-  // 토글 버튼 툴팁
-  document.querySelectorAll('.toggle-password').forEach((btn) => {
-    btn.title = d.togglePasswordShow || 'Show password';
-  });
 
   // 동적 셀렉트/상태 갱신
   rebuildLanguageSelectOptions(currentUiLang);
@@ -473,6 +444,7 @@ function applyI18n(lang) {
   updateModelSelect();
   updateQueueDisplay(); // 언어 변경 시 큐 표시도 즉시 업데이트
   updateUIMode(); // 언어 변경 시 혼합 파일 경고도 즉시 업데이트
+  if (typeof onLanguageApplied === 'function') onLanguageApplied();
 
   // 업데이트 배너 언어도 업데이트 (배너가 표시 중일 때)
   if (typeof updateBannerLanguage === 'function') {
@@ -483,26 +455,98 @@ function applyI18n(lang) {
 // 싱크 우선 엔진(Faster-Whisper large-v2)이 선택되면 장치 카드에 동작 힌트를 띄운다.
 // 장치 선택은 일반 모델과 동일하게 따른다: CPU=CPU만, GPU=GPU만, 자동=GPU 먼저 후 CPU 폴백.
 // 모델 변경/설정 로드/모델목록 재구성 후 호출.
+// 화자 변경 '-' 표시(실험 기능). 켤 때 필요한 파일이 없으면 받아 두고, 실패·취소면 다시 끈다.
+let speakerDashesDownloading = false;
+async function refreshSpeakerDashesSetting() {
+  const checkbox = document.getElementById('speakerDashesCheckbox');
+  if (!checkbox || speakerDashesDownloading) return;
+  const state = await window.electronAPI?.speakerDiarizationStatus?.().catch(() => null);
+  const supported = !!state?.supported;
+  checkbox.disabled = !supported;
+  const on = supported && localStorage.getItem('speakerDashes') === 'true';
+  // 파일이 없거나 검증에 실패했으면 켜진 것으로 두지 않는다(받아쓰기마다 건너뛴다). 다시 켜면 내려받는다.
+  if (on && !state.installed) localStorage.setItem('speakerDashes', 'false');
+  checkbox.checked = on && state.installed;
+  document.getElementById('speakerDashesUnsupported').hidden = supported;
+}
+
+async function toggleSpeakerDashes(checkbox) {
+  const d = I18N[currentUiLang] || I18N.ko;
+  if (!checkbox.checked) {
+    localStorage.setItem('speakerDashes', 'false');
+    if (speakerDashesDownloading) await window.electronAPI.cancelSpeakerDiarizationDownload();
+    return;
+  }
+  if (speakerDashesDownloading) return;
+  const state = await window.electronAPI.speakerDiarizationStatus().catch(() => null);
+  if (!state?.supported) {
+    checkbox.checked = false;
+    return;
+  }
+  if (!state.installed) {
+    if (!(await uiConfirm(d.speakerDashesLabel, `${d.confirmDownloadModel} (276 MB)`, d.modelDownloadBtn))) {
+      checkbox.checked = false;
+      return;
+    }
+    const status = document.getElementById('speakerDashesStatus');
+    speakerDashesDownloading = true;
+    status.textContent = `${d.speakerDashesDownloading} 0%`;
+    status.hidden = false;
+    let result;
+    try {
+      result = await window.electronAPI.downloadSpeakerDiarization();
+    } catch (error) {
+      result = { success: false, error: error?.message || String(error) };
+    } finally {
+      speakerDashesDownloading = false;
+      status.hidden = true;
+    }
+    if (!result?.success) {
+      checkbox.checked = false;
+      localStorage.setItem('speakerDashes', 'false');
+      if (!result?.userStopped) alert(`${d.toastDownloadFailed}: ${getLocalizedError(result?.error)}`);
+      return;
+    }
+  }
+  localStorage.setItem('speakerDashes', String(checkbox.checked));
+}
+
 function updateSyncModelUI() {
   const _mv = document.getElementById('modelSelect')?.value;
   const isSync = _mv === 'large-v2-sync' || _mv === 'large-v2-sync-lite';
   // 장치 카드에 싱크 엔진 장치 선택 힌트(잠금 아님)를 표시. 싱크 모델일 때만 표시.
   const deviceNote = document.getElementById('deviceSyncLockNote');
   if (deviceNote) deviceNote.style.display = isSync ? '' : 'none';
+  // RTX 50(Blackwell): 싱크 엔진이 이 GPU를 못 써서 CPU로 돈다(transcription.js SYNC_UNSUPPORTED_COMPUTE).
+  // 'cuda:N'을 골랐으면 그 GPU만, 아니면 어느 GPU라도(실행 때와 같은 기준).
+  const gpuIndex = /^cuda:(\d+)$/.exec(document.getElementById('deviceSelect')?.value || '')?.[1];
+  const syncOnCpu =
+    gpuIndex === undefined ? _gpuStatusData?.syncCpuOnly : _gpuStatusData?.syncUnsupported[Number(gpuIndex)];
+  const blackwellNote = document.getElementById('deviceSyncBlackwellNote');
+  if (blackwellNote) blackwellNote.style.display = isSync && syncOnCpu ? '' : 'none';
 }
 
 // updateModelSelect를 현지화 지원하도록 보강
 function updateModelSelect() {
   const modelSelect = document.getElementById('modelSelect');
-  const modelStatus = document.getElementById('modelStatus');
-
   // 현재 선택된 모델 저장 (언어 변경 시 유지)
   const previousValue = modelSelect.value;
 
   modelSelect.replaceChildren();
 
   // 성능 좋은 순서 (위가 더 좋음). large-v2-sync는 별도 엔진(Faster-Whisper-XXL). 장치 선택을 따른다.
-  const ids = ['large-v3-turbo', 'large-v2-sync', 'large-v2-sync-lite', 'large-v3', 'medium', 'small', 'base', 'tiny'];
+  const ids = [
+    'large-v3-turbo',
+    'cohere-2',
+    'cohere-2-nano',
+    'large-v2-sync',
+    'large-v2-sync-lite',
+    'large-v3',
+    'medium',
+    'small',
+    'base',
+    'tiny',
+  ];
   const models = ids.map((id) => ({ id, name: getModelDisplayName(currentUiLang, id) }));
 
   const availableGroup = document.createElement('optgroup');
@@ -515,12 +559,12 @@ function updateModelSelect() {
   let hasNeedDownload = false;
 
   const needTag = I18N[currentUiLang].modelOptionNeedDownload || '↓ Install needed';
-  const readyTag = I18N[currentUiLang].modelOptionReady || '✓';
+  const readyTag = I18N[currentUiLang].modelOptionReady || '';
   models.forEach((model) => {
     const option = document.createElement('option');
     option.value = model.id;
     if (availableModels[model.id]) {
-      option.textContent = `${readyTag}  ${model.name}`;
+      option.textContent = readyTag ? `${readyTag}  ${model.name}` : model.name;
       availableGroup.appendChild(option);
       hasAvailable = true;
     } else {
@@ -542,98 +586,85 @@ function updateModelSelect() {
     modelSelect.value = 'medium';
   }
 
-  // Update status message (localized) (상태 메시지 업데이트, 현지화)
-  const availableCount = Object.keys(availableModels).filter((k) => availableModels[k]).length;
-  if (modelStatus) {
-    const base = I18N[currentUiLang].modelStatusText(availableCount);
-    const manageLabel = I18N[currentUiLang].modelManageHint || 'Pre-download in Model Manager';
-    setSafeHtml(modelStatus, `${base} <a href="#" id="openModelsLink" class="inline-link">${manageLabel} →</a>`);
-    const openLink = document.getElementById('openModelsLink');
-    if (openLink)
-      openLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        const btn = document.querySelector('.rail-btn[data-view="models"]');
-        if (btn) btn.click();
-      });
-  }
-
-  // 모델 요구사항 표시 초기화 및 이벤트 리스너
-  updateModelRequirements(modelSelect.value);
-  modelSelect.onchange = (e) => {
-    updateModelRequirements(e.target.value);
-    updateSyncModelUI();
-  };
-
-  // Rebuild custom dropdown so it reflects new option list
-  const wrapper = modelSelect.closest('.custom-select-wrapper');
-  if (wrapper) {
-    // Remove old custom wrapper and re-init
-    delete modelSelect.dataset.customized;
-    modelSelect.classList.remove('custom-hidden');
-    wrapper.replaceWith(modelSelect);
-  }
-  if (typeof buildCustomSelect === 'function') buildCustomSelect(modelSelect);
+  modelSelect.onchange = () => updateSyncModelUI();
 
   // 모델 목록을 다시 만들면 선택이 바뀥 수 있으므로 싱크 모델 UI 재적용
   updateSyncModelUI();
+  refreshSettingsModelRows();
 }
 
-// 모델별 시스템 요구사항 표시
-function updateModelRequirements(modelId) {
-  const requirementsEl = document.getElementById('modelRequirements');
-  if (!requirementsEl) return;
+// Output folder: "Back to the source folder" only when another folder is set (the empty field already says "same
+// folder as the source"); the policy gets one line on what it does.
+function syncOutputControls() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const dir = document.getElementById('outputDirectory');
+  const reset = document.getElementById('resetOutputDirectory');
+  if (dir && reset) reset.hidden = !dir.value;
+  const policy = document.getElementById('outputPolicy')?.value;
+  const help = document.getElementById('outputPolicyHelp');
+  if (help) help.textContent = (d.outputPolicyHelp && d.outputPolicyHelp[policy]) || '';
+}
 
-  // whisper.cpp uses GGML quantization - requires much less VRAM than PyTorch (~10GB)
-  // Source: https://github.com/ggerganov/whisper.cpp
-  // Tested: large-v3 works on 6GB VRAM GPU
-  const requirements = {
-    tiny: { vram: '~1GB', ram: '~1GB', speed: '★★★★★' },
-    base: { vram: '~1GB', ram: '~1GB', speed: '★★★★☆' },
-    small: { vram: '~1GB', ram: '~2GB', speed: '★★★☆☆' },
-    medium: { vram: '~2GB', ram: '~3GB', speed: '★★★☆☆' },
-    'large-v3': { vram: '~4GB', ram: '~5GB', speed: '★★☆☆☆' },
-    'large-v3-turbo': { vram: '~2GB', ram: '~3GB', speed: '★★★★☆' },
-    'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: '★★☆☆☆' },
-    'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: '★★★☆☆' },
-  };
+// Settings > Speech and Translation: the model in use and whether it is on this PC. Choosing happens on the Models
+// page, the same cards as the first-run setup; the selects behind these rows keep the stored choice.
+let _settingsModelRowsWired = false;
+// "Reduce repeated and made-up lines" works on Whisper (whisper.cpp -mc 0 and VAD, the Sync engine's VAD). Cohere runs
+// without it by design (it hears quiet speech the VAD would drop and does not invent lines on music), so the switch is
+// greyed out there and says why.
+function syncCleanupForModel() {
+  const d = I18N[currentUiLang] || I18N.ko;
+  const cohere = /^cohere/.test(document.getElementById('modelSelect')?.value || '');
+  const box = document.getElementById('reduceRepetitionCheckbox');
+  const help = document.getElementById('reduceRepetitionDesc');
+  if (box) box.disabled = cohere;
+  box?.closest('.row')?.classList.toggle('is-off', cohere);
+  if (help) help.textContent = cohere ? d.reduceRepetitionCohere : d.reduceRepetitionDesc;
+}
 
-  const req = requirements[modelId];
-  if (!req) {
-    requirementsEl.textContent = '';
-    return;
+async function refreshSettingsModelRows() {
+  syncCleanupForModel();
+  const d = I18N[currentUiLang] || I18N.ko;
+  const speechSelect = document.getElementById('modelSelect');
+  const localSelect = document.getElementById('localModelSelect');
+  if (!_settingsModelRowsWired && speechSelect && localSelect) {
+    _settingsModelRowsWired = true;
+    speechSelect.addEventListener('change', () => refreshSettingsModelRows());
+    localSelect.addEventListener('change', () => refreshSettingsModelRows());
+    document.getElementById('translationSelect')?.addEventListener('change', () => refreshSettingsModelRows());
   }
-
-  const texts = {
-    ko: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 속도: ${req.speed}`,
-    en: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Speed: ${req.speed}`,
-    ja: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${req.speed}`,
-    zh: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${req.speed}`,
-    pl: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Prędkość: ${req.speed}`,
-  };
-
-  const reqText = texts[currentUiLang] || texts.en;
-  // 모델 상세 설명(select 드롭다운 잘림 피해 이리로 옮긴 것). select 아래에 풀로 표시.
-  const descMap = I18N[currentUiLang].modelSelectDescs || {};
-  const descText = descMap[modelId] || '';
-  const descHtml = descText ? `<span class="model-req-desc">${descText}</span><br>` : '';
-
-  const isInstalled = !!(typeof availableModels !== 'undefined' && availableModels && availableModels[modelId]);
-  if (isInstalled) {
-    setSafeHtml(requirementsEl, `${descHtml}${reqText}`);
-    requirementsEl.classList.remove('need-download');
-  } else {
-    const warn = {
-      ko: '⚠ 설치 필요 — 시작 시 자동 다운로드되거나, 모델 관리에서 미리 받을 수 있습니다.',
-      en: '⚠ Not installed — will auto-download on start, or fetch ahead in Model Manager.',
-      ja: '⚠ 未インストール — 開始時に自動ダウンロード、またはモデル管理で事前取得できます。',
-      zh: '⚠ 未安装 — 启动时自动下载，或在模型管理中预先下载。',
-      pl: '⚠ Nie zainstalowano — pobierze się automatycznie lub możesz pobrać wcześniej w Menedżerze modeli.',
-    };
-    setSafeHtml(
-      requirementsEl,
-      `${descHtml}${reqText}<br><span class="need-download-msg">${warn[currentUiLang] || warn.en}</span>`
-    );
-    requirementsEl.classList.add('need-download');
+  const methodEl = document.getElementById('settingsTranslationMethod');
+  if (methodEl) methodEl.textContent = _selectedText('translationSelect') || '-';
+  const catalog = typeof MODEL_CATALOG !== 'undefined' ? MODEL_CATALOG : [];
+  const state = (installed) => (installed ? d.modelStateInstalled : d.modelStateNotYet);
+  const speechValue = speechSelect?.value || '';
+  const speech = catalog.find(
+    (m) => m.category === 'asr' && (m.whisperKey === speechValue || m.id === `whisper-${speechValue}`)
+  );
+  const speechInstalled = !!availableModels?.[speechValue];
+  const speechName = speech ? _modelDisplayName(d, speech) : speechValue || '-';
+  const notChosen = !speechInstalled && localStorage.getItem('speechNotChosen') === '1';
+  const speechEl = document.getElementById('settingsSpeechModel');
+  if (speechEl) speechEl.textContent = notChosen ? d.modelNotChosen : speechName;
+  const speechState = document.getElementById('settingsSpeechModelState');
+  if (speechState)
+    speechState.textContent = notChosen
+      ? `${d.modelRecommendedMark}: ${speechName}`
+      : speechValue
+        ? state(speechInstalled)
+        : '';
+  const local = catalog.find((m) => m.hyId && m.hyId === localSelect?.value);
+  const localEl = document.getElementById('settingsLocalModel');
+  if (localEl) localEl.textContent = local ? _modelDisplayName(d, local) : '-';
+  const localState = document.getElementById('settingsLocalModelState');
+  if (localState && local) {
+    let installed = false;
+    try {
+      const r = await window.electronAPI.localModelStatus(local.hyId);
+      installed = !!(r?.installed || r?.exists);
+    } catch (_e) {
+      /* shown as not downloaded */
+    }
+    localState.textContent = state(installed);
   }
 }
 
@@ -644,10 +675,16 @@ function initUiLanguageDropdown() {
 
   const apply = (lang) => {
     applyI18n(lang);
+    try {
+      localStorage.setItem('uiLang', lang);
+    } catch (_e) {
+      /* ignore */
+    }
   };
   const validLangs = ['ko', 'en', 'ja', 'zh', 'pl'];
 
   // 저장된 설정 읽기 전에 기본 적용해 옵션 라벨이 빈 칸으로 표시되는 깜박임 방지
+  sel.value = currentUiLang || 'ko';
   apply(currentUiLang || 'ko');
 
   // 저장된 언어 설정 불러오기 (config 파일에서)
@@ -682,62 +719,42 @@ function initUiLanguageDropdown() {
 function initTranslationSelect() {
   const translationSelect = document.getElementById('translationSelect');
   const targetLanguageGroup = document.getElementById('targetLanguageGroup');
-  const translationStatus = document.getElementById('translationStatus');
   const targetLanguageList = document.getElementById('targetLanguageList');
   if (!translationSelect || !targetLanguageGroup) return;
   const update = () => {
     const method = translationSelect.value;
-    if (method === 'none') {
-      targetLanguageGroup.style.display = 'none';
-      if (translationStatus) setStatusMarkup(translationStatus, I18N[currentUiLang].translationDisabledHtml);
-    } else {
-      targetLanguageGroup.style.display = '';
-      if (translationStatus) {
-        // 선택한 번역 방법에 따라 다른 메시지 표시
-        if (method === 'mymemory') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationEnabledHtml);
-        } else if (method === 'deepl') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationDeeplHtml);
-        } else if (method === 'chatgpt') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationChatgptHtml);
-        } else if (method === 'gemini') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationGeminiHtml);
-        } else if (method === 'claude') {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationClaudeHtml);
-        } else if (method === 'local') {
-          // Check model install status
-          updateLocalModelStatus();
-        } else {
-          setStatusMarkup(translationStatus, I18N[currentUiLang].translationEnabledHtml);
-        }
-      }
-    }
+    // Translation off: the target languages stay in view, greyed out; the method is chosen in the Engine group.
+    const off = method === 'none';
+    targetLanguageGroup.classList.toggle('is-off', off);
+    const trigger = document.getElementById('langMsTrigger');
+    if (trigger) trigger.disabled = off;
+    if (off) closeLangPanel();
+    if (method === 'local') updateLocalModelStatus();
     // Per-method unsupported target languages
     // DeepL: 페르시아어 미지원
-    // Local (Hy-MT2 기반): 헝가리어 미지원 → 드롭다운에서 아예 숨김 + 클라우드 엔진으로 아내
     const unsupportedByMethod = {
       deepl: ['fa'],
-      local: ['hu'],
     };
     if (targetLanguageList) {
       const unsupported = new Set(unsupportedByMethod[method] || []);
+      let unticked = false;
       targetLanguageList.querySelectorAll('.lang-check').forEach((lab) => {
         const cb = lab.querySelector('input');
         if (!cb) return;
         const isUnsupported = unsupported.has(cb.value);
         cb.disabled = isUnsupported;
         lab.style.display = isUnsupported ? 'none' : '';
+        if (isUnsupported && cb.checked) unticked = true;
         if (isUnsupported) cb.checked = false; // 미지원 언어는 자동 선택 해제
       });
+      // 자동으로 해제한 언어가 저장된 목록에 남지 않게 한다.
+      if (unticked) saveTargetLangs();
       const note = document.getElementById('targetLangNote');
       if (note) {
         // 엔진별 미지원 언어 안내는 locales/*.json 의 engineSupportNote 로 이동.
         const localized = I18N[currentUiLang].engineSupportNote || I18N.en.engineSupportNote;
         // 다국어 체크박스 모드: 해당 엔진이 미지원 언어(숨김)를 가질 때 안내를 표시.
-        if (method === 'local') {
-          note.textContent = localized.local;
-          note.dataset.methodOverride = '1';
-        } else if (method === 'deepl') {
+        if (method === 'deepl') {
           note.textContent = localized.deepl;
           note.dataset.methodOverride = '1';
         } else {
@@ -801,7 +818,6 @@ async function loadSavedSettings() {
     if (!res || !res.success || !res.keys) return;
 
     const keys = res.keys;
-    console.log('[Settings] Loading saved settings:', Object.keys(keys));
 
     // 모델 선택
     if (keys.selectedModel) {
@@ -811,13 +827,6 @@ async function loadSavedSettings() {
         const optionExists = Array.from(modelSelect.options).some((opt) => opt.value === keys.selectedModel);
         if (optionExists) {
           modelSelect.value = keys.selectedModel;
-          // 모델 요구사항 표시 업데이트
-          if (typeof updateModelRequirements === 'function') {
-            updateModelRequirements(keys.selectedModel);
-          }
-          console.log('[Settings] Restored model:', keys.selectedModel);
-        } else {
-          console.log('[Settings] Saved model not available:', keys.selectedModel);
         }
       }
     }
@@ -827,7 +836,6 @@ async function loadSavedSettings() {
       const languageSelect = document.getElementById('languageSelect');
       if (languageSelect) {
         languageSelect.value = keys.selectedLanguage;
-        console.log('[Settings] Restored language:', keys.selectedLanguage);
       }
     }
 
@@ -837,7 +845,6 @@ async function loadSavedSettings() {
       _savedDevice = keys.selectedDevice;
       if (deviceSelect && deviceSelect.querySelector(`option[value="${keys.selectedDevice}"]`)) {
         deviceSelect.value = keys.selectedDevice;
-        console.log('[Settings] Restored device:', keys.selectedDevice);
       }
     }
 
@@ -850,7 +857,6 @@ async function loadSavedSettings() {
         if (optionExists) {
           translationSelect.value = saved;
         }
-        console.log('[Settings] Restored translation:', translationSelect.value);
         translationSelect.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
@@ -867,11 +873,8 @@ async function loadSavedSettings() {
     if (localProcessingSelect) {
       localProcessingSelect.value = keys.localProcessingMode === 'auto' ? 'auto' : 'sequential';
     }
-
-    // Sync custom dropdown display values after all native selects are set
-    document.querySelectorAll('.setting-card .setting-select[data-customized]').forEach((sel) => {
-      sel.dispatchEvent(new Event('change', { bubbles: false }));
-    });
+    if (typeof syncLocalProcessingNote === 'function') syncLocalProcessingNote();
+    if (typeof renderEngineCard === 'function') renderEngineCard();
   } catch (error) {
     console.error('[Settings] Failed to load saved settings:', error.message);
   }
@@ -897,7 +900,6 @@ async function autoSaveSettings() {
     if (uiLanguageSelect) keys.uiLanguage = uiLanguageSelect.value;
 
     await window.electronAPI.saveApiKeys(keys);
-    console.log('[Settings] Auto-saved settings');
   } catch (error) {
     console.error('[Settings] Auto-save failed:', error.message);
   }
@@ -911,294 +913,18 @@ function initSettingsAutoSave() {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('change', () => {
-        console.log(`[Settings] ${id} changed to:`, el.value);
         autoSaveSettings();
       });
     }
   });
-  console.log('[Settings] Auto-save listeners initialized');
 }
 
-// 전역 초기화
-/* ============================================================
-   Custom dropdown — replaces native <select> in setting cards
-   ============================================================ */
-// ── Custom Dropdown ─────────────────────────────────────────────────────
-// 커스텀 셀렉트 옵션 id에 쓰는 전역 카운터 (aria-activedescendant 참조용, F3).
-let _customSelectSeq = 0;
-
-function buildCustomSelect(selectEl) {
-  if (!selectEl || selectEl.dataset.customized) return;
-  selectEl.dataset.customized = '1';
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'custom-select-wrapper';
-
-  const trigger = document.createElement('div');
-  trigger.className = 'custom-select-trigger';
-  trigger.setAttribute('tabindex', '0');
-  trigger.setAttribute('role', 'combobox');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-haspopup', 'listbox');
-
-  const valueEl = document.createElement('span');
-  valueEl.className = 'custom-select-value';
-
-  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  chevron.setAttribute('viewBox', '0 0 24 24');
-  chevron.setAttribute('width', '12');
-  chevron.setAttribute('height', '12');
-  chevron.setAttribute('fill', 'none');
-  chevron.setAttribute('stroke', 'currentColor');
-  chevron.setAttribute('stroke-width', '2.5');
-  chevron.className = 'custom-select-chevron';
-  const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  chevPath.setAttribute('d', 'M6 9l6 6 6-6');
-  chevron.appendChild(chevPath);
-
-  trigger.appendChild(valueEl);
-  trigger.appendChild(chevron);
-
-  const dropdown = document.createElement('div');
-  dropdown.className = 'custom-select-dropdown';
-  dropdown.setAttribute('role', 'listbox');
-
-  wrapper.appendChild(trigger);
-  wrapper.appendChild(dropdown);
-
-  // Insert wrapper before the select, move select inside wrapper, hide native
-  selectEl.parentNode.insertBefore(wrapper, selectEl);
-  wrapper.appendChild(selectEl);
-  selectEl.classList.add('custom-hidden');
-
-  function refreshOptions() {
-    dropdown.replaceChildren();
-    const opts = Array.from(selectEl.options);
-    opts.forEach((opt) => {
-      if (opt.hidden) return;
-      const item = document.createElement('div');
-      item.className =
-        'custom-select-option' + (opt.disabled ? ' disabled' : '') + (opt.value === selectEl.value ? ' selected' : '');
-      item.textContent = opt.text;
-      item.dataset.value = opt.value;
-      item.setAttribute('role', 'option');
-      // aria-selected는 실제 선택 상태에만 부여한다 (키보드 강조와 구분 — F3).
-      if (opt.value === selectEl.value) item.setAttribute('aria-selected', 'true');
-      if (!opt.disabled) {
-        item.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          selectEl.value = opt.value;
-          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-          close();
-        });
-      }
-      dropdown.appendChild(item);
-    });
-    dropdown.removeAttribute('aria-activedescendant');
-  }
-
-  function updateValue() {
-    const sel = selectEl.options[selectEl.selectedIndex];
-    valueEl.textContent = sel ? sel.text : '';
-    refreshOptions();
-  }
-
-  function open() {
-    // 다른 오버레이(언어 다중 선택 패널)가 떠 있으면 함께 떠 있지 않게 닫는다.
-    if (typeof closeLangPanel === 'function' && isLangPanelOpen()) closeLangPanel();
-    document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-      if (w !== wrapper) {
-        if (typeof w.close === 'function') w.close();
-        else w.classList.remove('open');
-      }
-    });
-    refreshOptions();
-    // Show first so scrollHeight is accurate
-    dropdown.style.display = 'block';
-    const rect = trigger.getBoundingClientRect();
-    const dropW = Math.max(rect.width, 240);
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    const dropH = Math.min(dropdown.scrollHeight, 280);
-    dropdown.style.width = dropW + 'px';
-    // Local controls share a row; align each menu with its own field.
-    const card = wrapper.closest('.local-setting, .setting-card');
-    const cardRect = card ? card.getBoundingClientRect() : rect;
-    const leftEdge = cardRect.left;
-    dropdown.style.left = Math.min(leftEdge, window.innerWidth - dropW - 8) + 'px';
-    if (spaceBelow >= dropH || spaceBelow >= spaceAbove) {
-      dropdown.style.top = rect.bottom + 4 + 'px';
-      dropdown.style.bottom = '';
-      dropdown.style.maxHeight = Math.max(spaceBelow - 4, 120) + 'px';
-    } else {
-      dropdown.style.top = '';
-      dropdown.style.bottom = window.innerHeight - rect.top + 4 + 'px';
-      dropdown.style.maxHeight = Math.max(spaceAbove - 4, 120) + 'px';
-    }
-    dropdown.style.display = '';
-    wrapper.classList.add('open');
-    trigger.setAttribute('aria-expanded', 'true');
-  }
-
-  function close() {
-    wrapper.classList.remove('open');
-    trigger.setAttribute('aria-expanded', 'false');
-  }
-  // 외부에서 닫을 때(openLangPanel/글로벌 mousedown) aria-expanded까지 동기화되도록 노출
-  wrapper.close = close;
-
-  // 키보드 탐색: 현재 강조/선택된 옵션 인덱스를 트래킹해 ArrowUp/Down으로 이동하고
-  // Enter로 확정한다. dropdown의 옵션은 refreshOptions()에서 재생성되므로 그때 읽는다.
-  function focusOptionByIndex(index) {
-    const items = Array.from(dropdown.querySelectorAll('.custom-select-option:not(.disabled)'));
-    if (!items.length) return;
-    const clamped = Math.max(0, Math.min(index, items.length - 1));
-    items.forEach((it, i) => {
-      it.classList.toggle('kbd-active', i === clamped);
-      // aria-selected는 실제 선택에만 쓰고, 키보드 강조는 aria-activedescendant로
-      // 표현한다 (화면낭독기가 '선택됨'과 '이동 중'을 구분하게 한다 — F3).
-      if (i === clamped) {
-        if (!it.id) it.id = `custom-select-opt-${++_customSelectSeq}`;
-        dropdown.setAttribute('aria-activedescendant', it.id);
-      }
-    });
-    // 강조 옵션이 max-height(280px) 스크롤 밖이면 보이도록 스크롤한다 (F4).
-    const active = items[clamped];
-    if (active) active.scrollIntoView({ block: 'nearest' });
-    return clamped;
-  }
-
-  function activeOptionIndex() {
-    const items = Array.from(dropdown.querySelectorAll('.custom-select-option:not(.disabled)'));
-    const current = items.findIndex((it) => it.classList.contains('kbd-active'));
-    return current >= 0
-      ? current
-      : Math.max(
-          0,
-          items.findIndex((it) => it.classList.contains('selected'))
-        );
-  }
-
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (selectEl.disabled) return; // 싱크 우선 엔진 등으로 잠긴 select는 열지 않음
-    wrapper.classList.contains('open') ? close() : open();
-  });
-
-  trigger.addEventListener('keydown', (e) => {
-    if (selectEl.disabled) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (!wrapper.classList.contains('open')) {
-        open();
-        focusOptionByIndex(activeOptionIndex());
-      } else {
-        // 열린 상태에서 Enter/Space: 현재 강조된 옵션을 선택하고 닫는다.
-        const active = dropdown.querySelector('.custom-select-option.kbd-active');
-        if (active && !active.classList.contains('disabled')) {
-          selectEl.value = active.dataset.value;
-          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        close();
-      }
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!wrapper.classList.contains('open')) {
-        open();
-        focusOptionByIndex(activeOptionIndex());
-      }
-      const dir = e.key === 'ArrowDown' ? 1 : -1;
-      focusOptionByIndex(activeOptionIndex() + dir);
-      return;
-    }
-    if (e.key === 'Escape') {
-      close();
-    }
-  });
-
-  // Tab/blur 시 드롭다운을 닫아 키보드 포커스가 떠난 뒤에도 열린 채 남지 않게 한다.
-  trigger.addEventListener('blur', () => close());
-
-  // 카드 클릭 위임은 initCustomSelects 내 본문 delegation으로 처리함. 여기서는 cursor만 설정.
-  const clickArea = wrapper.closest('.local-setting, #localModelGroup, .setting-card');
-  if (clickArea) {
-    clickArea.style.cursor = 'pointer';
-  }
-
-  // 바깥 클릭 닫기 리스너는 문서당 한 번만 등록한다 (buildCustomSelect는 모델
-  // 목록 갱신마다 재호출돼 여기서 등록하면 리스너가 계속 쌓인다).
-  // 열려 있는 wrapper 중 클릭 지점을 포함하지 않는 것만 닫는다.
-  if (!document.body.dataset.customSelectMousedownBound) {
-    document.body.dataset.customSelectMousedownBound = '1';
-    document.addEventListener(
-      'mousedown',
-      (e) => {
-        document.querySelectorAll('.custom-select-wrapper.open').forEach((w) => {
-          const area = w.closest('.local-setting, #localModelGroup, .setting-card');
-          if (!w.contains(e.target) && !(area && area.contains(e.target))) {
-            if (typeof w.close === 'function') w.close();
-            else w.classList.remove('open');
-          }
-        });
-      },
-      true
-    );
-  }
-
-  // Sync when native select changes (e.g. from loadSavedSettings)
-  selectEl.addEventListener('change', updateValue);
-
-  // Watch for option mutations (e.g. hidden/disabled changes)
-  const obs = new MutationObserver(updateValue);
-  obs.observe(selectEl, { childList: true, subtree: true, attributes: true });
-
-  updateValue();
-}
-
-function initCustomSelects() {
-  document.querySelectorAll('.setting-card .setting-select').forEach(buildCustomSelect);
-  const obs = new MutationObserver(() => {
-    document.querySelectorAll('.setting-card .setting-select:not([data-customized])').forEach(buildCustomSelect);
-  });
-  obs.observe(document.querySelector('.settings-grid') || document.body, { childList: true, subtree: true });
-
-  // 카드 전체 클릭시 dropdown trigger를 직접 호출 (이전 buildCustomSelect 안의 cardClickBoundFor 핸들러가 점유되었습니다 잘 안 동작하므로 원샷 위임하기)
-  if (!document.body.dataset.cardDelegationBound) {
-    document.body.dataset.cardDelegationBound = '1';
-    document.body.addEventListener('click', (e) => {
-      const card = e.target.closest('.local-setting, .setting-card, #localModelGroup');
-      if (!card) return;
-      // Help disclosure and form controls handle their own interaction.
-      if (e.target.closest('input, textarea, button, a, details, .custom-select-trigger, .custom-select-dropdown'))
-        return;
-      // 그동안 이우어서 다른 wrapper를 직접 클릭한 경우도 양보
-      if (e.target.closest('.custom-select-wrapper')) return;
-      const wrappers = card.querySelectorAll(':scope > .custom-select-wrapper, :scope > * > .custom-select-wrapper');
-      if (wrappers.length === 1) {
-        const trig = wrappers[0].querySelector('.custom-select-trigger');
-        trig?.click();
-      }
-    });
-  }
-}
-
-// Call after loadSavedSettings — fires change event so custom display syncs
+// ===== Settings view 초기화 =====
 // pi-lens-ignore: no-unused-vars
-function syncCustomSelects() {
-  document.querySelectorAll('.setting-card .setting-select[data-customized]').forEach((sel) => {
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-}
-
-// ===== Settings Modal 초기화 =====
-// pi-lens-ignore: no-unused-vars
-function initSettingsModal() {
-  // 실제 설정 진입점은 사이드바 railSettingsBtn (기존 우상단 settingsBtn은
-  // display:none 데드 요소여서 제거됨).
-  const settingsBtn = document.getElementById('railSettingsBtn');
-  const settingsModal = document.getElementById('settingsModal');
+function initSettingsView() {
+  // 진입점은 사이드바의 설정 버튼과 Ctrl+, 이다.
+  const settingsBtn = document.getElementById('navSettingsBtn');
+  const settingsModal = document.getElementById('viewSettings');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
   const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 
@@ -1217,9 +943,9 @@ function initSettingsModal() {
   soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
   updateVolumeRowState();
 
-  // 설정 모달 열기 (railSettingsBtn; 우상단 settingsBtn은 데드 요소로 제거)
   settingsBtn.addEventListener('click', () => {
-    showSettingsModal();
+    if (isSettingsViewOpen()) requestHideSettingsView();
+    else showSettingsView();
   });
 
   initNavigation();
@@ -1229,13 +955,13 @@ function initSettingsModal() {
   if (clearHistoryBtn) {
     clearHistoryBtn.addEventListener('click', async () => {
       const D = I18N[currentUiLang] || I18N.ko;
-      if (!confirm(D.confirmClearHistory || 'Clear all history?')) return;
+      if (!(await uiConfirm(D.clearHistoryBtnTitle, D.confirmClearHistory, D.clearHistoryBtn))) return;
       // 먼저 렌더러 측 조기 제거 (UI 즉시 반영)
       try {
         localStorage.removeItem(HISTORY_KEY);
       } catch (_e) {}
       try {
-        localStorage.removeItem('wst_history');
+        localStorage.removeItem(HISTORY_LEGACY_KEY);
       } catch (_e) {}
       // IPC로 LevelDB 디스크 공간 안전 회수 — 실패 시 캐시를 유지해
       // 화면만 비어 보이고 재시작 시 기록이 부활하는 상태를 방지한다
@@ -1264,19 +990,6 @@ function initSettingsModal() {
   if (refreshModelsBtn) {
     refreshModelsBtn.addEventListener('click', () => renderModels());
   }
-  // 모델 저장 폴더 열기 — 수동으로 받은 모델을 어디에 넣어야 하는지 바로 보여준다.
-  const openModelsFolderBtn = document.getElementById('openModelsFolderBtn');
-  if (openModelsFolderBtn && window.electronAPI?.openModelsFolder) {
-    openModelsFolderBtn.addEventListener('click', async () => {
-      try {
-        const res = await window.electronAPI.openModelsFolder();
-        // 파일 관리자가 없는 환경에서는 버튼이 먹힌 것처럼 보이므로 경로라도 알린다.
-        if (!res?.success && res?.path) showToast(res.path);
-      } catch (e) {
-        console.log('[Models] Failed to open models folder:', e.message);
-      }
-    });
-  }
 
   // API/provider 입력만 저장 버튼 대상이다. 사운드·정리 토글은 즉시 저장되므로
   // 닫기 경고 대상에서 제외한다. 동적으로 추가되는 custom provider도 위임으로 잡는다.
@@ -1295,39 +1008,19 @@ function initSettingsModal() {
 
   // 설정 모달 닫기
   closeSettingsBtn.addEventListener('click', () => {
-    requestHideSettingsModal();
+    requestHideSettingsView();
   });
 
-  // 모달 열림 중 키보드: ESC 닫기 + 포커스 트랩 (Tab 순환)
+  // ESC closes the settings page (a combo list that is open handles its own ESC first).
   settingsModal.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      requestHideSettingsModal();
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (document.querySelector('.combo-menu:not([hidden])')) {
+      closeAllCombos();
       return;
     }
-    if (e.key === 'Tab') {
-      // 포커스 트랩: 모달 안의 포커스 가능 요소 사이에서만 순환
-      const focusables = settingsModal.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  });
-
-  // 모달 외부 클릭시 닫기
-  settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) {
-      requestHideSettingsModal();
-    }
+    if (e.target?.matches?.('input[type="search"]') && e.target.value) return;
+    e.preventDefault();
+    requestHideSettingsView();
   });
 
   // 알림음 토글
@@ -1354,21 +1047,14 @@ function initSettingsModal() {
     soundMuted = wasMuted;
   });
 
-  // 저장 버튼 (API 키 저장 + 설정 저장)
+  // 저장 버튼 (API 키 저장 + 설정 저장). 설정은 페이지라 저장해도 닫히지 않는다.
   saveSettingsBtn.addEventListener('click', async () => {
     const saveRevision = _settingsEditRevision;
     const saved = await saveApiKeys();
+    showSaveFeedback(!!saved);
     if (!saved || saveRevision !== _settingsEditRevision) return;
     _settingsApiDirty = false;
-    // 성공 메시지를 읽을 시간을 주되, 같은 세션에서 새 입력이 생기거나 모달을
-    // 닫았다 다시 열었으면 이전 timer가 현재 입력을 닫지 못하게 한다.
-    const savedSession = _settingsLoadToken;
-    setTimeout(() => {
-      const modal = document.getElementById('settingsModal');
-      if (savedSession === _settingsLoadToken && !_settingsApiDirty && modal?.classList.contains('active')) {
-        hideSettingsModal();
-      }
-    }, 1500);
+    refreshSaveButton();
   });
 
   initProviderSettings();
@@ -1377,14 +1063,17 @@ function initSettingsModal() {
     if (!result.canceled && result.filePaths?.[0]) {
       localStorage.setItem('outputDirectory', result.filePaths[0]);
       document.getElementById('outputDirectory').value = result.filePaths[0];
+      syncOutputControls();
     }
   });
   document.getElementById('resetOutputDirectory').addEventListener('click', () => {
     localStorage.removeItem('outputDirectory');
     document.getElementById('outputDirectory').value = '';
+    syncOutputControls();
   });
   document.getElementById('outputPolicy').addEventListener('change', (event) => {
     localStorage.setItem('outputPolicy', event.target.value);
+    syncOutputControls();
   });
   document.getElementById('copyDiagnostics').addEventListener('click', async () => {
     const d = I18N[currentUiLang];
@@ -1397,6 +1086,18 @@ function initSettingsModal() {
     }
   });
 
+  // 문제 보고: the same redacted report a failed job offers, without an error, shown before anything is shared.
+  document.getElementById('openReportSheet')?.addEventListener('click', () => {
+    openReportSheet(null, { diagnosticsOnly: true });
+  });
+  document.getElementById('openAppDataFolder')?.addEventListener('click', async () => {
+    try {
+      const result = await window.electronAPI.openAppDataFolder();
+      if (!result?.success) showToast(I18N[currentUiLang].errorLogOpenFailed);
+    } catch (_error) {
+      showToast(I18N[currentUiLang].errorLogOpenFailed);
+    }
+  });
   document.getElementById('openErrorLogLocation').addEventListener('click', async () => {
     const d = I18N[currentUiLang];
     try {
@@ -1427,10 +1128,32 @@ function initSettingsModal() {
       localStorage.setItem('reduceRepetition', reduceRepetitionCheckbox.checked.toString());
     });
   }
+  const speakerDashesCheckbox = document.getElementById('speakerDashesCheckbox');
+  if (speakerDashesCheckbox) {
+    speakerDashesCheckbox.addEventListener('change', () => toggleSpeakerDashes(speakerDashesCheckbox));
+  }
+  window.electronAPI?.onWhisperModelProgress?.(({ modelName, percent, stage }) => {
+    const status = document.getElementById('speakerDashesStatus');
+    if (modelName !== 'speaker-diarization' || !status || !speakerDashesDownloading) return;
+    const d = I18N[currentUiLang] || I18N.ko;
+    status.textContent = (stage && d.downloadStage[stage]) || `${d.speakerDashesDownloading} ${percent}%`;
+  });
   const autoRetryCheckbox = document.getElementById('autoRetryCheckbox');
   if (autoRetryCheckbox) {
     autoRetryCheckbox.addEventListener('change', () => {
       localStorage.setItem('autoRetryFailed', autoRetryCheckbox.checked.toString());
+    });
+  }
+  // The main process reads these two at startup, so they live in the saved config, not localStorage.
+  for (const [id, key] of [
+    ['autoUpdateCheckbox', 'autoDownloadUpdates'],
+    ['usageStatsCheckbox', 'usageStats'],
+  ]) {
+    const checkbox = document.getElementById(id);
+    checkbox?.addEventListener('change', () => {
+      window.electronAPI.saveApiKeys({ [key]: checkbox.checked }).catch((error) => {
+        console.error(`[Settings] Failed to save ${key}:`, error.message);
+      });
     });
   }
 
@@ -1443,6 +1166,52 @@ function initSettingsModal() {
   }
 }
 
+// "Also save the original subtitles": on by default; off removes the original SRT after every translation succeeded.
+function isSaveOriginalOn() {
+  return localStorage.getItem('saveOriginalSubtitle') !== 'false';
+}
+
+// The inspector toggle and the Settings > Output switch show the same saved option.
+function syncSaveOriginalControls() {
+  const on = isSaveOriginalOn();
+  // With translation off the original is the only output: the inspector box shows it checked and greyed out.
+  const translating = (document.getElementById('translationSelect')?.value || 'none') !== 'none';
+  const setting = document.getElementById('saveOriginalSetting');
+  if (setting) setting.checked = on;
+  const box = document.getElementById('saveOriginalCheck');
+  if (box) {
+    box.checked = translating ? on : true;
+    box.disabled = !translating;
+  }
+  document.getElementById('inspSaveOriginalRow')?.classList.toggle('is-off', !translating);
+}
+
+function initSaveOriginal() {
+  for (const id of ['saveOriginalCheck', 'saveOriginalSetting']) {
+    document.getElementById(id)?.addEventListener('change', (event) => {
+      localStorage.setItem('saveOriginalSubtitle', String(event.target.checked));
+      syncSaveOriginalControls();
+    });
+  }
+  document.getElementById('translationSelect')?.addEventListener('change', syncSaveOriginalControls);
+  syncSaveOriginalControls();
+}
+
+// After a setup with the online-translator pick: Settings > Translation with a line asking for an engine (and a key).
+// The line goes away once an engine is chosen.
+function showEngineSetupHint() {
+  const hint = document.getElementById('engineSetupHint');
+  const select = document.getElementById('translationSelect');
+  if (!hint || !select) return;
+  hint.hidden = false;
+  select.addEventListener('change', function hideOnEngine() {
+    if (select.value === 'none') return;
+    hint.hidden = true;
+    select.removeEventListener('change', hideOnEngine);
+  });
+  showSettingsView('translation');
+}
+
 function getOutputOptions() {
   return {
     directory: localStorage.getItem('outputDirectory') || '',
@@ -1450,8 +1219,12 @@ function getOutputOptions() {
   };
 }
 
+function isSettingsViewOpen() {
+  return document.getElementById('mainContainer')?.getAttribute('data-view') === 'settings';
+}
+
 function setProviderSettingsLoading(loading) {
-  const modal = document.getElementById('settingsModal');
+  const modal = document.getElementById('viewSettings');
   if (!modal) return;
   modal.setAttribute('aria-busy', loading ? 'true' : 'false');
   modal
@@ -1463,8 +1236,8 @@ function setProviderSettingsLoading(loading) {
     });
 }
 
-function showSettingsLoadError(error, loadToken, modal, retryLoad) {
-  if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+function showSettingsLoadError(error, loadToken, _modal, retryLoad) {
+  if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
   const status = document.getElementById('apiKeyStatus');
   if (!status) return;
   const retryButton = document.createElement('button');
@@ -1472,8 +1245,8 @@ function showSettingsLoadError(error, loadToken, modal, retryLoad) {
   retryButton.className = 'btn-warning btn-sm';
   retryButton.textContent = (I18N[currentUiLang] || I18N.ko).btnRetry || 'Retry';
   retryButton.addEventListener('click', () => {
-    if (loadToken === _settingsLoadToken && modal.classList.contains('active')) {
-      showSettingsModal(retryLoad);
+    if (loadToken === _settingsLoadToken && isSettingsViewOpen()) {
+      showSettingsView(undefined, retryLoad);
     }
   });
   status.className = 'api-status error';
@@ -1481,24 +1254,27 @@ function showSettingsLoadError(error, loadToken, modal, retryLoad) {
   status.style.display = 'block';
 }
 
-function requestHideSettingsModal() {
-  if (_settingsApiDirty) {
-    const prompts = {
-      ko: '저장하지 않은 API 및 공급자 설정이 있습니다. 변경사항을 버리고 닫을까요?',
-      en: 'You have unsaved API and provider settings. Discard them and close?',
-      ja: '保存していないAPI・プロバイダー設定があります。変更を破棄して閉じますか？',
-      zh: 'API 和服务商设置尚未保存。要放弃更改并关闭吗？',
-      pl: 'Masz niezapisane ustawienia API i dostawców. Odrzucić zmiany i zamknąć?',
-    };
-    if (!confirm(prompts[currentUiLang] || prompts.ko)) return false;
+// Closes Settings, then runs then(). With unsaved API settings it asks first in the app's own dialog and returns
+// false at once; Settings closes (and then() runs) only if the user chooses to discard.
+function requestHideSettingsView(then) {
+  const close = () => {
+    _settingsApiDirty = false;
+    hideSettingsView();
+    then?.();
+  };
+  if (!_settingsApiDirty) {
+    close();
+    return true;
   }
-  _settingsApiDirty = false;
-  hideSettingsModal();
-  return true;
+  const d = I18N[currentUiLang] || I18N.ko;
+  uiConfirm(d.unsavedSettingsTitle, d.unsavedSettingsBody, d.unsavedSettingsDiscard).then((discard) => {
+    if (discard) close();
+  });
+  return false;
 }
 
-function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys()) {
-  const modal = document.getElementById('settingsModal');
+function showSettingsView(category, loadApiKeys = () => window.electronAPI.loadApiKeys()) {
+  const modal = document.getElementById('viewSettings');
   if (modal) {
     _settingsApiDirty = false;
     setProviderSettingsLoading(true);
@@ -1508,10 +1284,8 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
       status.style.display = 'none';
     }
     // 포커스 복원용: 열기 직전 활성 요소 저장
-    _lastFocusedBeforeModal = document.activeElement || null;
-    modal.classList.add('active');
-    // 배경(앱 본문/사이드 패널)을 접근성 트리에서 제외해 모달 바깥 포커스 이동 차단
-    document.querySelectorAll('.main-container, .right-panel').forEach((el) => el.setAttribute('inert', ''));
+    if (!isSettingsViewOpen()) _lastFocusedBeforeModal = document.activeElement || null;
+    if (typeof openSettingsShell === 'function') openSettingsShell(category);
     // 모달이 열릴 때마다 현재 설정값 반영
     const soundEnabledCheckbox = document.getElementById('soundEnabledCheckbox');
     const soundVolumeSlider = document.getElementById('soundVolumeSliderModal');
@@ -1531,10 +1305,13 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
     const reduceRepetitionCheckbox = document.getElementById('reduceRepetitionCheckbox');
     if (reduceRepetitionCheckbox)
       reduceRepetitionCheckbox.checked = localStorage.getItem('reduceRepetition') !== 'false';
+    refreshSpeakerDashesSetting();
     updateSyncModelUI();
     const outputOptions = getOutputOptions();
     document.getElementById('outputDirectory').value = outputOptions.directory;
     document.getElementById('outputPolicy').value = outputOptions.policy;
+    syncOutputControls();
+    syncSaveOriginalControls();
     const autoRetryCheckbox = document.getElementById('autoRetryCheckbox');
     if (autoRetryCheckbox) autoRetryCheckbox.checked = localStorage.getItem('autoRetryFailed') === 'true';
     if (soundVolumeRow) {
@@ -1543,17 +1320,6 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
       } else {
         soundVolumeRow.classList.remove('disabled');
       }
-    }
-    // 포커스를 모달 안으로 이동 (키보드 사용자가 모달 밖에 계속 있지 않게)
-    const closeBtn = document.getElementById('closeSettingsBtn');
-    const firstFocusable = settingsModal.querySelector(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const target = closeBtn || firstFocusable;
-    if (target && typeof target.focus === 'function') {
-      try {
-        target.focus();
-      } catch (_e) {}
     }
     // 히스토리 토글 반영
     const historyChk = document.getElementById('historyEnabledCheckbox');
@@ -1573,7 +1339,7 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
   try {
     loadApiKeys()
       .then(async (res) => {
-        if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+        if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
         if (res && res.success && res.keys) {
           cachedApiConfig = res.keys;
           // 기본 프롬프트를 미리 받아 둔다 — 저장 시 기본값과 같으면 비워 저장해 향후 기본값 개선을 따라가게 한다.
@@ -1584,7 +1350,7 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
               cachedModelPresets = defaultsRes.defaults.modelPresets || {};
             }
           } catch (_) {}
-          if (loadToken !== _settingsLoadToken || !modal?.classList.contains('active')) return;
+          if (loadToken !== _settingsLoadToken || !isSettingsViewOpen()) return;
           const setValue = (id, value) => {
             const el = document.getElementById(id);
             if (el) el.value = value || '';
@@ -1602,6 +1368,8 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
           setValue('claudeBaseUrl', res.keys.claudeBaseUrl);
           // 저장된 값이 없으면 기본 프롬프트를 보여 준다 (적용은 동일).
           setValue('translationPrompt', res.keys.translationPrompt || cachedDefaultPrompt);
+          document.getElementById('autoUpdateCheckbox').checked = res.keys.autoDownloadUpdates !== false;
+          document.getElementById('usageStatsCheckbox').checked = res.keys.usageStats !== false;
           renderCustomProviders(res.keys.customProviders || []);
           updateProviderTabBadges();
           // 알려진 모델 목록을 채워 키 없이도 드롭다운에서 고를 수 있게 한다.
@@ -1621,15 +1389,13 @@ function showSettingsModal(loadApiKeys = () => window.electronAPI.loadApiKeys())
   }
 }
 
-function hideSettingsModal() {
-  const modal = document.getElementById('settingsModal');
+function hideSettingsView() {
+  const modal = document.getElementById('viewSettings');
   _settingsLoadToken++;
   closeAllCombos();
   setProviderSettingsLoading(false);
   if (modal) {
-    modal.classList.remove('active');
-    // 모달 닫히면 배경 다시 접근 가능하게
-    document.querySelectorAll('.main-container, .right-panel').forEach((el) => el.removeAttribute('inert'));
+    if (typeof closeSettingsShell === 'function') closeSettingsShell();
     // 모달을 열었던 요소로 포커스 복원 (키보드 사용자 컨텍스트 유지)
     const prev = _lastFocusedBeforeModal;
     _lastFocusedBeforeModal = null;
@@ -1650,24 +1416,18 @@ function hideSettingsModal() {
 let cachedAudioDataUrl = null;
 
 async function playCompletionSound() {
-  console.log('[Audio] playCompletionSound called, muted:', soundMuted, 'volume:', soundVolume);
-
   // 음소거 상태면 재생 안 함
   if (soundMuted || soundVolume <= 0) {
-    console.log('[Audio] Skipping: muted or volume is 0');
     return;
   }
 
   try {
     // base64 data URL 가져오기 (캐시 사용)
     if (!cachedAudioDataUrl) {
-      console.log('[Audio] Fetching audio data from main process...');
       cachedAudioDataUrl = await window.electronAPI.getAudioData('nya.wav');
-      console.log('[Audio] Got audio data:', cachedAudioDataUrl ? `${cachedAudioDataUrl.length} chars` : 'null');
     }
 
     if (cachedAudioDataUrl) {
-      console.log('[Audio] Playing nya.wav via data URL');
       const audio = new Audio(cachedAudioDataUrl);
       audio.volume = soundVolume;
 
@@ -1690,7 +1450,6 @@ async function playCompletionSound() {
       });
 
       await audio.play();
-      console.log('[Audio] nya.wav played successfully');
       return;
     } else {
       console.warn('[Audio] No audio data available, using fallback');
@@ -1738,65 +1497,119 @@ async function playCompletionSound() {
   }
 }
 
-// =============================================
-// Panel Resize Functionality (패널 리사이즈 기능)
-// =============================================
-(function initPanelResize() {
-  const resizeHandle = document.getElementById('resizeHandle');
-  const rightPanel = document.getElementById('queueContainer');
+// ---- Settings > Translation: processing note, current-engine card, save feedback ----
+const ONLINE_ENGINE_NAMES = { deepl: 'DeepL', chatgpt: 'OpenAI', gemini: 'Gemini', claude: 'Claude' };
 
-  if (!resizeHandle || !rightPanel) return;
+// "Run several subtitles in parallel" is an experiment of the automatic mode only.
+function syncLocalProcessingNote() {
+  const select = document.getElementById('localProcessingSelect');
+  const note = document.getElementById('localProcessingNote');
+  if (select && note) note.hidden = select.value !== 'auto';
+}
 
-  let isResizing = false;
-  let startX = 0;
-  let startWidth = 0;
-
-  // Load saved width from localStorage
-  const savedWidth = localStorage.getItem('queuePanelWidth');
-  if (savedWidth) {
-    const width = parseInt(savedWidth, 10);
-    if (width >= 280 && width <= 600) {
-      rightPanel.style.width = width + 'px';
-    }
+// What the chosen engine means for the user: local (on this PC, no internet) or online (who receives the text).
+function renderEngineCard() {
+  const section = document.getElementById('engineCardSection');
+  const select = document.getElementById('translationSelect');
+  if (!section || !select) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  const method = select.value;
+  // Local translation: the model row below already says which model runs on this PC. An online engine shows this card
+  // in place of the plain "method in use" row.
+  section.hidden = method === 'none' || method === 'local';
+  const methodGroup = document.getElementById('translationMethodGroup');
+  if (methodGroup) methodGroup.hidden = !section.hidden;
+  if (section.hidden) return;
+  const card = document.getElementById('engineCard');
+  const art = document.getElementById('engineCardArt');
+  const online = method !== 'local';
+  card.dataset.kind = online ? 'online' : 'local';
+  const custom = method.startsWith('custom:')
+    ? (cachedApiConfig.customProviders || []).find((p) => `custom:${p.id}` === method)
+    : null;
+  const provider = custom ? custom.name || 'Custom' : method === 'mymemory' ? 'MyMemory' : ONLINE_ENGINE_NAMES[method];
+  const model = TR_METHOD_MODEL_FIELDS[method] ? cachedApiConfig[TR_METHOD_MODEL_FIELDS[method]] : custom?.model || '';
+  art.replaceChildren();
+  if (online) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon icon-20');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#i-cloud');
+    svg.appendChild(use);
+    art.appendChild(svg);
+  } else {
+    art.appendChild(wispyElement('idle', 'wispy-xs'));
   }
+  const localName = (document.getElementById('localModelSelect')?.selectedOptions[0]?.textContent || 'Hy-MT3').replace(
+    /\s*[·,、，(（].*$/,
+    ''
+  );
+  document.getElementById('engineCardTitle').textContent = online
+    ? `${provider}${model ? `, ${model}` : ''}`
+    : localName;
+  document.getElementById('engineCardLine').textContent = !online
+    ? d.engineCardLocal
+    : method === 'mymemory'
+      ? d.engineCardOnlineFree
+      : d.engineCardOnline;
+  document.getElementById('engineCardNote').textContent = online ? d.engineCardSends(provider) : '';
+}
 
-  resizeHandle.addEventListener('mousedown', (e) => {
-    isResizing = true;
-    startX = e.clientX;
-    startWidth = rightPanel.offsetWidth;
-    resizeHandle.classList.add('dragging');
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-  });
+let _saveFeedbackTimer = null;
+function showSaveFeedback(ok) {
+  const el = document.getElementById('saveFeedback');
+  if (!el) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  el.textContent = ok ? d.saveFeedbackSaved : d.saveFeedbackFailed;
+  el.dataset.state = ok ? 'saved' : 'error';
+  el.classList.add('is-visible');
+  clearTimeout(_saveFeedbackTimer);
+  if (ok) _saveFeedbackTimer = setTimeout(() => el.classList.remove('is-visible'), 2600);
+}
 
-  document.addEventListener('mousemove', (e) => {
-    if (!isResizing) return;
+// Save is only offered when something changed.
+function refreshSaveButton() {
+  const button = document.getElementById('saveSettingsBtn');
+  if (button) button.disabled = !_settingsApiDirty;
+}
 
-    // Calculate new width (dragging left increases width)
-    const deltaX = startX - e.clientX;
-    let newWidth = startWidth + deltaX;
+function initTranslationPageFeedback() {
+  ['localProcessingSelect', 'translationSelect', 'localModelSelect'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', () => {
+      syncLocalProcessingNote();
+      renderEngineCard();
+    })
+  );
+  const pane = document.getElementById('settingsPane');
+  ['input', 'change', 'click'].forEach((type) =>
+    pane?.addEventListener(type, () => setTimeout(refreshSaveButton, 0), true)
+  );
+  syncLocalProcessingNote();
+  renderEngineCard();
+  refreshSaveButton();
+}
 
-    // Clamp to min/max (280px ~ 70% of viewport)
-    const maxWidth = Math.floor(window.innerWidth * 0.7);
-    newWidth = Math.max(280, Math.min(maxWidth, newWidth));
-
-    rightPanel.style.width = newWidth + 'px';
-  });
-
-  document.addEventListener('mouseup', () => {
-    if (!isResizing) return;
-
-    isResizing = false;
-    resizeHandle.classList.remove('dragging');
-    document.body.style.cursor = '';
-    document.body.style.userSelect = '';
-
-    // Save width to localStorage
-    localStorage.setItem('queuePanelWidth', rightPanel.offsetWidth);
-  });
-
-  console.log('[Renderer] Panel resize initialized');
-})();
-
-// =============================================
+// Settings > About: the real app data folder (settings, models, history), its size, and where the speech models are
+// when they live outside it.
+async function updateAppDataInfo() {
+  const pathEl = document.getElementById('appDataPath');
+  const metaEl = document.getElementById('appDataMeta');
+  if (!pathEl || !metaEl || !window.electronAPI?.getAppDataInfo) return;
+  let info = null;
+  try {
+    info = await window.electronAPI.getAppDataInfo();
+  } catch (_error) {
+    /* the row keeps its plain line */
+  }
+  if (!info) return;
+  const d = I18N[currentUiLang] || I18N.ko;
+  pathEl.textContent = info.dir;
+  const gb = info.bytes / 1024 ** 3;
+  const size = gb >= 0.1 ? `${gb.toFixed(1)} GB` : `${Math.max(1, Math.round(info.bytes / 1024 ** 2))} MB`;
+  const lines = [String(d.appDataSize || '{size}').replace('{size}', size)];
+  if (info.portable && d.appDataPortable) lines.push(d.appDataPortable);
+  if (info.modelsDir && d.appDataModelsElsewhere)
+    lines.push(d.appDataModelsElsewhere.replace('{path}', info.modelsDir));
+  metaEl.textContent = lines.join(', ');
+}

@@ -25,6 +25,8 @@ let _lastFocusedBeforeModal = null; // 설정 모달 열기 직전 포커스 (�
 let _settingsApiDirty = false;
 let _settingsEditRevision = 0;
 let _settingsLoadToken = 0;
+// A model download that is running as part of the current job: { percent, text } shown instead of "preparing".
+let _downloadPhase = null;
 let _maxTranslatedCurrent = 0; // monotonic counter for parallel translation progress display
 let _curLangIndex = 0; // 다국어 번역 시 현재 언어 순번(변경되면 X/total 카운터 리셋)
 
@@ -39,4 +41,8 @@ let soundMuted = localStorage.getItem('soundMuted') === 'true';
 // 실패 항목 자동 재시도 상한 — 무한루프 방지 (파일당 autoRetryCount로 추적)
 const AUTO_RETRY_MAX = 2;
 
-let currentUiLang = 'ko';
+// The saved UI language is mirrored in localStorage so the first paint already uses it (the config file stays the source of truth).
+// Nothing saved yet (a first start): follow the system language instead of assuming Korean.
+let currentUiLang = UI_LANGUAGES.includes(localStorage.getItem('uiLang'))
+  ? localStorage.getItem('uiLang')
+  : detectUiLanguage(systemLanguageTags());

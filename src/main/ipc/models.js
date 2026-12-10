@@ -22,8 +22,13 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
   ipcMain.handle(C.DELETE_WHISPER_MODEL, (_event, modelName) => transcription.deleteWhisperModel(modelName));
   ipcMain.handle(C.DOWNLOAD_SYNC_ENGINE, () => transcription.downloadSyncEngine());
   ipcMain.handle(C.DELETE_SYNC_ENGINE, () => transcription.deleteSyncEngine());
-  ipcMain.handle(C.OPEN_MODELS_FOLDER, async () => {
-    const dir = transcription.getGgmlModelsDir();
+  ipcMain.handle(C.SPEAKER_DIARIZATION_STATUS, () => transcription.getSpeakerDiarizationStatus());
+  ipcMain.handle(C.DOWNLOAD_SPEAKER_DIARIZATION, () => transcription.downloadSpeakerDiarization());
+  ipcMain.handle(C.CANCEL_SPEAKER_DIARIZATION_DOWNLOAD, () => transcription.cancelSpeakerDiarizationDownload());
+  ipcMain.handle(C.GET_MODELS_STORAGE, () => transcription.getModelsStorage());
+  // One folder per click: the translation models' folder for kind 'mt', the speech models' folder otherwise.
+  ipcMain.handle(C.OPEN_MODELS_FOLDER, async (_event, kind) => {
+    const dir = kind === 'mt' ? localTranslator.getModelsDirectory() : transcription.getGgmlModelsDir();
     try {
       fs.mkdirSync(dir, { recursive: true });
       const opened = await openPathSafely(dir);
@@ -45,6 +50,15 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
       sizeMB: Math.round((meta?.sizeBytes || 0) / 1024 / 1024),
       requirements: meta?.requirements,
     };
+  });
+  // The fit plus what is free right now (other programs included), which the Models page draws its bars from.
+  ipcMain.handle(C.LOCAL_MODEL_FIT, async (_event, modelId) => {
+    const fit = await localTranslator.checkHardwareFit(
+      modelId || localTranslator.DEFAULT_MODEL_ID,
+      transcription.nvidiaVramGB()
+    );
+    const freeVramGB = await transcription.nvidiaFreeVramGB().catch(() => null);
+    return { ...fit, freeVramGB, freeRamGB: require('os').freemem() / 1024 ** 3 };
   });
   ipcMain.handle(C.LOCAL_MODEL_DOWNLOAD, async (event, modelId) => {
     const id = modelId || localTranslator.DEFAULT_MODEL_ID;
@@ -77,9 +91,20 @@ function registerModelHandlers(ipcMain, transcription, mainWindowProvider) {
     return true;
   });
   ipcMain.handle(C.LOCAL_MODEL_DELETE, async (_event, modelId) => {
+    const id = modelId || localTranslator.DEFAULT_MODEL_ID;
+    if (!Object.hasOwn(localTranslator.MODELS, id)) return false;
     await localTranslator.unloadModel();
-    localTranslator.deleteModel(modelId || localTranslator.DEFAULT_MODEL_ID);
+    localTranslator.deleteModel(id);
     return true;
+  });
+  ipcMain.handle(C.LOCAL_HY_MT2_FILES, () => localTranslator.findHyMt2Files().map((file) => file.sizeBytes));
+  ipcMain.handle(C.LOCAL_HY_MT2_DELETE, () => {
+    try {
+      localTranslator.deleteHyMt2Files();
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
   });
 }
 

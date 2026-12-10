@@ -12,3 +12,5 @@ RELEASE_BODY.md
 /portable-data/
 /_models/
 /hy-mt-models/
+.dev.vars
+.wrangler/

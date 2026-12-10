@@ -1,1120 +1,1960 @@
 <!doctype html>
-<html>
+<html lang="ko" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <title>WhisperSubTranslate</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
+    <!-- src/main/window.js의 CSP 헤더와 같은 정책. file:// 로드에도 적용되도록 meta로도 둔다(frame-ancestors는 meta에서 무시됨). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'none'"
     />
-    <link rel="icon" type="image/png" sizes="256x256" href="../../assets/app-icon-256.png?v=v4w" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/app-icon-32.png?v=v4w" />
-    <link rel="stylesheet" href="styles.css?v=v4log17" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cueaxis</title>
+    <!-- Runs before the first paint so the saved appearance never flashes. -->
+    <script src="theme-init.js"></script>
+    <link rel="icon" type="image/png" sizes="256x256" href="../../assets/app-icon-256.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/app-icon-32.png" />
+    <link rel="stylesheet" href="styles.css?v=v6" />
   </head>
   <body>
-    <!-- 복사 토스트 -->
-    <div id="copyToast" class="copy-toast" data-i18n="copyToastText">복사됨</div>
+    <!-- Icons: Lucide (ISC), 1.5px stroke, drawn with <svg class="icon"><use href="#i-name" /></svg> -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <!-- App mark: full artwork and the simplified variant for 16-32 px (assets/logo-mark*.svg) -->
+        <symbol id="logo-mark-sm" viewBox="0 0 1024 1024">
+          <path
+            d="M932.0 512.0 L931.9 609.8 L931.8 641.1 L931.5 663.7 L931.1 682.2 L930.6 698.0 L929.9 712.0 L929.2 724.6 L928.3 736.1 L927.3 746.7 L926.2 756.6 L925.0 765.9 L923.7 774.6 L922.2 782.8 L920.6 790.6 L918.9 798.0 L917.1 805.1 L915.1 811.8 L913.1 818.2 L910.8 824.4 L908.5 830.3 L906.1 836.0 L903.5 841.4 L900.7 846.6 L897.9 851.6 L894.9 856.4 L891.7 861.0 L888.4 865.4 L885.0 869.6 L881.4 873.7 L877.6 877.6 L873.7 881.4 L869.6 885.0 L865.4 888.4 L861.0 891.7 L856.4 894.9 L851.6 897.9 L846.6 900.7 L841.4 903.5 L836.0 906.1 L830.3 908.5 L824.4 910.8 L818.2 913.1 L811.8 915.1 L805.1 917.1 L798.0 918.9 L790.6 920.6 L782.8 922.2 L774.6 923.7 L765.9 925.0 L756.6 926.2 L746.7 927.3 L736.1 928.3 L724.6 929.2 L712.0 929.9 L698.0 930.6 L682.2 931.1 L663.7 931.5 L641.1 931.8 L609.8 931.9 L512.0 932.0 L414.2 931.9 L382.9 931.8 L360.3 931.5 L341.8 931.1 L326.0 930.6 L312.0 929.9 L299.4 929.2 L287.9 928.3 L277.3 927.3 L267.4 926.2 L258.1 925.0 L249.4 923.7 L241.2 922.2 L233.4 920.6 L226.0 918.9 L218.9 917.1 L212.2 915.1 L205.8 913.1 L199.6 910.8 L193.7 908.5 L188.0 906.1 L182.6 903.5 L177.4 900.7 L172.4 897.9 L167.6 894.9 L163.0 891.7 L158.6 888.4 L154.4 885.0 L150.3 881.4 L146.4 877.6 L142.6 873.7 L139.0 869.6 L135.6 865.4 L132.3 861.0 L129.1 856.4 L126.1 851.6 L123.3 846.6 L120.5 841.4 L117.9 836.0 L115.5 830.3 L113.2 824.4 L110.9 818.2 L108.9 811.8 L106.9 805.1 L105.1 798.0 L103.4 790.6 L101.8 782.8 L100.3 774.6 L99.0 765.9 L97.8 756.6 L96.7 746.7 L95.7 736.1 L94.8 724.6 L94.1 712.0 L93.4 698.0 L92.9 682.2 L92.5 663.7 L92.2 641.1 L92.1 609.8 L92.0 512.0 L92.1 414.2 L92.2 382.9 L92.5 360.3 L92.9 341.8 L93.4 326.0 L94.1 312.0 L94.8 299.4 L95.7 287.9 L96.7 277.3 L97.8 267.4 L99.0 258.1 L100.3 249.4 L101.8 241.2 L103.4 233.4 L105.1 226.0 L106.9 218.9 L108.9 212.2 L110.9 205.8 L113.2 199.6 L115.5 193.7 L117.9 188.0 L120.5 182.6 L123.3 177.4 L126.1 172.4 L129.1 167.6 L132.3 163.0 L135.6 158.6 L139.0 154.4 L142.6 150.3 L146.4 146.4 L150.3 142.6 L154.4 139.0 L158.6 135.6 L163.0 132.3 L167.6 129.1 L172.4 126.1 L177.4 123.3 L182.6 120.5 L188.0 117.9 L193.7 115.5 L199.6 113.2 L205.8 110.9 L212.2 108.9 L218.9 106.9 L226.0 105.1 L233.4 103.4 L241.2 101.8 L249.4 100.3 L258.1 99.0 L267.4 97.8 L277.3 96.7 L287.9 95.7 L299.4 94.8 L312.0 94.1 L326.0 93.4 L341.8 92.9 L360.3 92.5 L382.9 92.2 L414.2 92.1 L512.0 92.0 L609.8 92.1 L641.1 92.2 L663.7 92.5 L682.2 92.9 L698.0 93.4 L712.0 94.1 L724.6 94.8 L736.1 95.7 L746.7 96.7 L756.6 97.8 L765.9 99.0 L774.6 100.3 L782.8 101.8 L790.6 103.4 L798.0 105.1 L805.1 106.9 L811.8 108.9 L818.2 110.9 L824.4 113.2 L830.3 115.5 L836.0 117.9 L841.4 120.5 L846.6 123.3 L851.6 126.1 L856.4 129.1 L861.0 132.3 L865.4 135.6 L869.6 139.0 L873.7 142.6 L877.6 146.4 L881.4 150.3 L885.0 154.4 L888.4 158.6 L891.7 163.0 L894.9 167.6 L897.9 172.4 L900.7 177.4 L903.5 182.6 L906.1 188.0 L908.5 193.7 L910.8 199.6 L913.1 205.8 L915.1 212.2 L917.1 218.9 L918.9 226.0 L920.6 233.4 L922.2 241.2 L923.7 249.4 L925.0 258.1 L926.2 267.4 L927.3 277.3 L928.3 287.9 L929.2 299.4 L929.9 312.0 L930.6 326.0 L931.1 341.8 L931.5 360.3 L931.8 382.9 L931.9 414.2Z"
+            fill="#FBF7F2"
+            stroke="#E6DDD2"
+            stroke-width="3"
+          />
+          <g transform="translate(0,-6)" stroke-linejoin="round" stroke-linecap="round">
+            <path
+              d="M312 424 C312 306 396 220 512 220 C628 220 712 306 712 424 C712 500 746 560 758 636 C764 668 752 684 736 684 A76 40 0 0 1 584 684 A76 40 0 0 1 432 684 A76 40 0 0 1 280 684 C264 684 258 668 266 636 C278 560 312 500 312 424 Z"
+              fill="#FFFDF9"
+              stroke="#18181B"
+              stroke-width="34"
+            />
+            <path
+              d="M292 480 Q512 580 732 480 L740 570 Q512 676 284 570 Z"
+              fill="#F0533B"
+              stroke="#18181B"
+              stroke-width="34"
+            />
+            <ellipse cx="450" cy="362" rx="30" ry="46" fill="#18181B" />
+            <ellipse cx="574" cy="362" rx="30" ry="46" fill="#18181B" />
+            <rect x="318" y="770" width="388" height="76" rx="38" fill="#F0533B" />
+          </g>
+        </symbol>
+        <symbol id="logo-mark" viewBox="0 0 1024 1024">
+          <path
+            d="M932.0 512.0 L931.9 609.8 L931.8 641.1 L931.5 663.7 L931.1 682.2 L930.6 698.0 L929.9 712.0 L929.2 724.6 L928.3 736.1 L927.3 746.7 L926.2 756.6 L925.0 765.9 L923.7 774.6 L922.2 782.8 L920.6 790.6 L918.9 798.0 L917.1 805.1 L915.1 811.8 L913.1 818.2 L910.8 824.4 L908.5 830.3 L906.1 836.0 L903.5 841.4 L900.7 846.6 L897.9 851.6 L894.9 856.4 L891.7 861.0 L888.4 865.4 L885.0 869.6 L881.4 873.7 L877.6 877.6 L873.7 881.4 L869.6 885.0 L865.4 888.4 L861.0 891.7 L856.4 894.9 L851.6 897.9 L846.6 900.7 L841.4 903.5 L836.0 906.1 L830.3 908.5 L824.4 910.8 L818.2 913.1 L811.8 915.1 L805.1 917.1 L798.0 918.9 L790.6 920.6 L782.8 922.2 L774.6 923.7 L765.9 925.0 L756.6 926.2 L746.7 927.3 L736.1 928.3 L724.6 929.2 L712.0 929.9 L698.0 930.6 L682.2 931.1 L663.7 931.5 L641.1 931.8 L609.8 931.9 L512.0 932.0 L414.2 931.9 L382.9 931.8 L360.3 931.5 L341.8 931.1 L326.0 930.6 L312.0 929.9 L299.4 929.2 L287.9 928.3 L277.3 927.3 L267.4 926.2 L258.1 925.0 L249.4 923.7 L241.2 922.2 L233.4 920.6 L226.0 918.9 L218.9 917.1 L212.2 915.1 L205.8 913.1 L199.6 910.8 L193.7 908.5 L188.0 906.1 L182.6 903.5 L177.4 900.7 L172.4 897.9 L167.6 894.9 L163.0 891.7 L158.6 888.4 L154.4 885.0 L150.3 881.4 L146.4 877.6 L142.6 873.7 L139.0 869.6 L135.6 865.4 L132.3 861.0 L129.1 856.4 L126.1 851.6 L123.3 846.6 L120.5 841.4 L117.9 836.0 L115.5 830.3 L113.2 824.4 L110.9 818.2 L108.9 811.8 L106.9 805.1 L105.1 798.0 L103.4 790.6 L101.8 782.8 L100.3 774.6 L99.0 765.9 L97.8 756.6 L96.7 746.7 L95.7 736.1 L94.8 724.6 L94.1 712.0 L93.4 698.0 L92.9 682.2 L92.5 663.7 L92.2 641.1 L92.1 609.8 L92.0 512.0 L92.1 414.2 L92.2 382.9 L92.5 360.3 L92.9 341.8 L93.4 326.0 L94.1 312.0 L94.8 299.4 L95.7 287.9 L96.7 277.3 L97.8 267.4 L99.0 258.1 L100.3 249.4 L101.8 241.2 L103.4 233.4 L105.1 226.0 L106.9 218.9 L108.9 212.2 L110.9 205.8 L113.2 199.6 L115.5 193.7 L117.9 188.0 L120.5 182.6 L123.3 177.4 L126.1 172.4 L129.1 167.6 L132.3 163.0 L135.6 158.6 L139.0 154.4 L142.6 150.3 L146.4 146.4 L150.3 142.6 L154.4 139.0 L158.6 135.6 L163.0 132.3 L167.6 129.1 L172.4 126.1 L177.4 123.3 L182.6 120.5 L188.0 117.9 L193.7 115.5 L199.6 113.2 L205.8 110.9 L212.2 108.9 L218.9 106.9 L226.0 105.1 L233.4 103.4 L241.2 101.8 L249.4 100.3 L258.1 99.0 L267.4 97.8 L277.3 96.7 L287.9 95.7 L299.4 94.8 L312.0 94.1 L326.0 93.4 L341.8 92.9 L360.3 92.5 L382.9 92.2 L414.2 92.1 L512.0 92.0 L609.8 92.1 L641.1 92.2 L663.7 92.5 L682.2 92.9 L698.0 93.4 L712.0 94.1 L724.6 94.8 L736.1 95.7 L746.7 96.7 L756.6 97.8 L765.9 99.0 L774.6 100.3 L782.8 101.8 L790.6 103.4 L798.0 105.1 L805.1 106.9 L811.8 108.9 L818.2 110.9 L824.4 113.2 L830.3 115.5 L836.0 117.9 L841.4 120.5 L846.6 123.3 L851.6 126.1 L856.4 129.1 L861.0 132.3 L865.4 135.6 L869.6 139.0 L873.7 142.6 L877.6 146.4 L881.4 150.3 L885.0 154.4 L888.4 158.6 L891.7 163.0 L894.9 167.6 L897.9 172.4 L900.7 177.4 L903.5 182.6 L906.1 188.0 L908.5 193.7 L910.8 199.6 L913.1 205.8 L915.1 212.2 L917.1 218.9 L918.9 226.0 L920.6 233.4 L922.2 241.2 L923.7 249.4 L925.0 258.1 L926.2 267.4 L927.3 277.3 L928.3 287.9 L929.2 299.4 L929.9 312.0 L930.6 326.0 L931.1 341.8 L931.5 360.3 L931.8 382.9 L931.9 414.2Z"
+            fill="#FBF7F2"
+            stroke="#E6DDD2"
+            stroke-width="3"
+          />
+          <g transform="translate(0,-4)" stroke-linejoin="round" stroke-linecap="round">
+            <path
+              d="M318 420 C318 310 400 226 512 226 C624 226 706 310 706 420 C706 500 740 560 752 640 C758 672 748 690 734 690 A74 36 0 0 1 586 690 A74 36 0 0 1 438 690 A74 36 0 0 1 290 690 C276 690 266 672 272 640 C284 560 318 500 318 420 Z"
+              fill="#FFFDF9"
+              stroke="#18181B"
+              stroke-width="20"
+            />
+            <path d="M640 594 L714 564 L744 640 L682 668 Z" fill="#F0533B" stroke="#18181B" stroke-width="20" />
+            <path
+              d="M300 470 Q512 562 724 470 L732 540 Q512 644 292 540 Z"
+              fill="#F0533B"
+              stroke="#18181B"
+              stroke-width="20"
+            />
+            <ellipse cx="452" cy="366" rx="21" ry="33" fill="#18181B" />
+            <ellipse cx="572" cy="366" rx="21" ry="33" fill="#18181B" />
+            <path
+              d="M480 410 L544 410 Q544 464 512 466 Q480 464 480 410 Z"
+              fill="#18181B"
+              stroke="#18181B"
+              stroke-width="6"
+            />
+            <rect x="332" y="770" width="360" height="56" rx="28" fill="#F0533B" />
+          </g>
+        </symbol>
 
-    <!-- 업데이트 알림 배너 -->
-    <div id="updateBanner" class="update-banner" style="display: none">
-      <div class="update-banner-content">
-        <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <symbol id="i-audio-waveform" viewBox="0 0 24 24">
+          <path
+            d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"
+          />
+        </symbol>
+        <symbol id="i-file-video" viewBox="0 0 24 24">
+          <path
+            d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path
+            d="M15.033 13.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56v-4.704a.645.645 0 0 1 .967-.56z"
+          />
+        </symbol>
+        <symbol id="i-file-audio" viewBox="0 0 24 24">
+          <path
+            d="M4 6.835V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-.343"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path d="M2 19a2 2 0 0 1 4 0v1a2 2 0 0 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 0 1-4 0v-1a2 2 0 0 1 4 0" />
+        </symbol>
+        <symbol id="i-file-text" viewBox="0 0 24 24">
+          <path
+            d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path d="M10 9H8" />
+          <path d="M16 13H8" />
+          <path d="M16 17H8" />
+        </symbol>
+        <symbol id="i-file" viewBox="0 0 24 24">
+          <path
+            d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+        </symbol>
+        <symbol id="i-file-plus" viewBox="0 0 24 24">
+          <path
+            d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+          />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path d="M9 15h6" />
+          <path d="M12 18v-6" />
+        </symbol>
+        <symbol id="i-history" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l4 2" />
+        </symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24">
+          <path
+            d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+          />
+          <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+          <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <path
+            d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </symbol>
+        <symbol id="i-x" viewBox="0 0 24 24">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+        <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-folder-open" viewBox="0 0 24 24">
+          <path
+            d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+          />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+        </symbol>
+        <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24">
+          <path d="m21 21-4.34-4.34" />
+          <circle cx="11" cy="11" r="8" />
+        </symbol>
+        <symbol id="i-cpu" viewBox="0 0 24 24">
+          <path d="M12 20v2" />
+          <path d="M12 2v2" />
+          <path d="M17 20v2" />
+          <path d="M17 2v2" />
+          <path d="M2 12h2" />
+          <path d="M2 17h2" />
+          <path d="M2 7h2" />
+          <path d="M20 12h2" />
+          <path d="M20 17h2" />
+          <path d="M20 7h2" />
+          <path d="M7 20v2" />
+          <path d="M7 2v2" />
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <rect x="8" y="8" width="8" height="8" rx="1" />
+        </symbol>
+        <symbol id="i-languages" viewBox="0 0 24 24">
+          <path d="m5 8 6 6" />
+          <path d="m4 14 6-6 2-3" />
+          <path d="M2 5h12" />
+          <path d="M7 2h1" />
+          <path d="m22 22-5-10-5 10" />
+          <path d="M14 18h6" />
+        </symbol>
+        <symbol id="i-cloud" viewBox="0 0 24 24">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+        </symbol>
+        <symbol id="i-globe" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
+        </symbol>
+        <symbol id="i-shield-check" viewBox="0 0 24 24">
+          <path
+            d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+          />
+          <path d="m9 12 2 2 4-4" />
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </symbol>
+        <symbol id="i-download" viewBox="0 0 24 24">
+          <path d="M12 15V3" />
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
+          <path d="m7 10 5 5 5-5" />
+        </symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="m4.93 4.93 1.41 1.41" />
+          <path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="m6.34 17.66-1.41 1.41" />
+          <path d="m19.07 4.93-1.41 1.41" />
+        </symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24">
+          <path
+            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+          />
+        </symbol>
+        <symbol id="i-monitor" viewBox="0 0 24 24">
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <line x1="8" x2="16" y1="21" y2="21" />
+          <line x1="12" x2="12" y1="17" y2="21" />
+        </symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24">
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24">
+          <path
+            d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24">
+          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />
+          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+          <path d="m2 2 20 20" />
+        </symbol>
+        <symbol id="i-circle-alert" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" x2="12" y1="8" y2="12" />
+          <line x1="12" x2="12.01" y1="16" y2="16" />
+        </symbol>
+        <symbol id="i-external-link" viewBox="0 0 24 24">
+          <path d="M15 3h6v6" />
+          <path d="M10 14 21 3" />
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path
+            d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+          />
+        </symbol>
+        <symbol id="i-rotate-cw" viewBox="0 0 24 24">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 6v6l4 2" />
+        </symbol>
+        <symbol id="i-zap" viewBox="0 0 24 24">
+          <path
+            d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+          />
+        </symbol>
+        <symbol id="i-grip-vertical" viewBox="0 0 24 24">
+          <circle cx="9" cy="12" r="1" />
+          <circle cx="9" cy="5" r="1" />
+          <circle cx="9" cy="19" r="1" />
+          <circle cx="15" cy="12" r="1" />
+          <circle cx="15" cy="5" r="1" />
+          <circle cx="15" cy="19" r="1" />
+        </symbol>
+        <symbol id="i-ellipsis" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="19" cy="12" r="1" />
+          <circle cx="5" cy="12" r="1" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="tour" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
+      <div class="tour-catch"></div>
+      <div class="tour-hole" id="tourHole"></div>
+      <!-- On a step the user must press, a pointer taps the highlighted control. -->
+      <svg class="tour-tap" id="tourTap" viewBox="0 0 24 24" aria-hidden="true" hidden>
+        <path
+          d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"
+        />
+      </svg>
+      <div class="tour-card" id="tourCard" tabindex="-1">
+        <div class="tour-card-head">
+          <div class="wispy wispy-xs" id="tourWispy" data-pose="waving" aria-hidden="true"></div>
+          <h2 class="tour-title" id="tourTitle"></h2>
+          <span class="tour-count mono" id="tourCount"></span>
+        </div>
+        <p class="tour-text" id="tourText" aria-live="polite"></p>
+        <div class="tour-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="tourSkip">건너뛰기</button>
+          <span class="tour-actions-end">
+            <button type="button" class="btn btn-secondary btn-sm" id="tourPrev">이전</button>
+            <button type="button" class="btn btn-primary btn-sm" id="tourNext">다음</button>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="log-menu" id="logMenu" role="menu" hidden>
+      <button type="button" role="menuitem" data-log-copy="selection" data-i18n="logCopy">복사</button>
+      <button type="button" role="menuitem" data-log-copy="all" data-i18n="logCopyAll">전체 복사</button>
+    </div>
+    <div id="copyToast" class="copy-toast" role="status" data-i18n="copyToastText">복사됨</div>
+
+    <div id="updateBanner" class="update-banner" role="status" style="display: none">
+      <div class="update-banner-content">
+        <svg class="icon update-icon" aria-hidden="true"><use href="#i-download" /></svg>
         <span id="updateMessage" class="update-message"></span>
       </div>
       <div class="update-banner-actions">
-        <button id="updateDownloadBtn" class="update-btn update-btn-primary" data-i18n="updateDownloadBtn">
-          다운로드
-        </button>
-        <button id="updateLaterBtn" class="update-btn update-btn-secondary" data-i18n="updateLaterBtn">나중에</button>
+        <button id="updateDownloadBtn" class="btn btn-primary btn-sm" data-i18n="updateDownloadBtn">다운로드</button>
+        <button id="updateLaterBtn" class="btn btn-ghost btn-sm" data-i18n="updateLaterBtn">나중에</button>
       </div>
     </div>
 
-    <!-- Header -->
-    <header class="header">
-      <div class="header-left">
-        <div class="logo">
-          <img src="../../assets/app-icon-96.png?v=v4w" alt="" aria-hidden="true" class="logo-img" />
-          <span class="logo-text">WhisperSubTranslate</span>
-        </div>
-        <span id="versionBadge" class="version-badge">v2.5.0</span>
-      </div>
-      <div class="header-right">
-        <select id="uiLanguageSelect" class="lang-select" title="UI Language">
-          <option value="ko" selected>한국어</option>
-          <option value="en">English</option>
-          <option value="ja">日本語</option>
-          <option value="zh">中文</option>
-          <option value="pl">Polski</option>
-        </select>
-      </div>
-    </header>
-
-    <!-- Main Content -->
-    <main class="main-container">
-      <!-- Sidebar Rail -->
-      <nav class="sidebar-rail" aria-label="Navigation">
-        <button class="rail-btn active" data-view="workspace" data-i18n-title="railWorkspaceTitleAttr" title="작업공간">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect x="3" y="4" width="18" height="14" rx="2" />
-            <line x1="8" y1="21" x2="16" y2="21" />
-            <line x1="12" y1="18" x2="12" y2="21" />
-          </svg>
-          <span class="rail-kbd">1</span>
-        </button>
-        <button class="rail-btn" data-view="history" data-i18n-title="railHistoryTitleAttr" title="히스토리">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M3 12a9 9 0 1 0 3-6.7" />
-            <polyline points="3 4 3 9 8 9" />
-            <polyline points="12 7 12 12 15 14" />
-          </svg>
-          <span class="rail-kbd">2</span>
-        </button>
-        <button class="rail-btn" data-view="models" data-i18n-title="railModelsTitleAttr" title="모델 관리">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <ellipse cx="12" cy="5" rx="9" ry="3" />
-            <path d="M3 5v6c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
-            <path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6" />
-          </svg>
-          <span class="rail-kbd">3</span>
-        </button>
-        <div class="rail-divider"></div>
-        <div class="rail-spacer"></div>
-        <button class="rail-btn" id="railSettingsBtn" data-i18n-title="railSettingsTitleAttr" title="설정">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-            <path
-              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-            />
-          </svg>
-          <span class="rail-kbd">,</span>
-        </button>
-      </nav>
-
-      <!-- Left Panel - Settings -->
-      <section class="left-panel">
-        <!-- Drop Zone -->
-        <div id="dropZone" class="dropzone">
-          <!-- ambient hero — 뒤 양옆으로 은은한 분위기 -->
-          <div class="drop-hero-bg" aria-hidden="true">
-            <img src="../../assets/px-hero-scene.png?v=v4rice4" alt="" />
-          </div>
-
-          <!-- 중앙 수직 스택 -->
-          <div class="drop-stack">
-            <div class="drop-mascot-frame">
-              <img class="drop-mascot-img" src="../../assets/px-mascot-asr.png?v=v4w" alt="" aria-hidden="true" />
-            </div>
-            <h3 id="dropTitle" class="drop-title">여기에 파일을 놓아주세요</h3>
-            <p id="dropHint1" class="drop-hint">동영상이나 SRT 파일을 드래그 또는 클릭하세요</p>
-            <button id="selectFileBtn" class="btn-select-file">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                style="width: 14px; height: 14px"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-              </svg>
-              <span>파일 선택</span>
-            </button>
-            <div class="drop-formats-row" id="dropHint2">
-              <span class="drop-format-chip">MP4</span>
-              <span class="drop-format-chip">MKV</span>
-              <span class="drop-format-chip">MOV</span>
-              <span class="drop-format-chip">WEBM</span>
-              <span class="drop-format-chip">AVI</span>
-              <span class="drop-format-chip">WMV</span>
-              <span class="drop-format-chip">FLV</span>
-              <span class="drop-format-chip">M4V</span>
-              <span class="drop-format-chip drop-format-chip--alt">SRT</span>
-            </div>
-          </div>
+    <div class="app-shell" id="appShell">
+      <!-- ============ Sidebar ============ -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sb-brand">
+          <svg class="logo-mark logo-sb" aria-hidden="true"><use href="#logo-mark-sm" /></svg>
+          <span class="sb-name">Cueaxis</span>
         </div>
 
-        <!-- Settings -->
-        <div class="settings-grid">
-          <!-- Model Selection -->
-          <div class="setting-card">
-            <label class="setting-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="3" />
-                <path
-                  d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"
-                />
-              </svg>
-              <span id="labelModel">모델</span>
-            </label>
-            <select id="modelSelect" class="setting-select"></select>
-            <details class="setting-help">
-              <summary data-i18n="modelDetailsHelp">모델 설명 및 설치 안내</summary>
-              <div id="modelStatus" class="setting-hint" data-i18n="modelStatusInitial">모델 상태 확인 중...</div>
-              <div id="modelRequirements" class="setting-hint"></div>
-            </details>
-          </div>
-
-          <!-- Language Selection -->
-          <div class="setting-card">
-            <label class="setting-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="2" y1="12" x2="22" y2="12" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-              <span id="labelLanguage">언어</span>
-            </label>
-            <select id="languageSelect" class="setting-select">
-              <option value="auto" selected>자동 감지</option>
-              <option value="ko">한국어</option>
-              <option value="en">영어</option>
-              <option value="ja">일본어</option>
-              <option value="zh">중국어</option>
-              <option value="es">스페인어</option>
-              <option value="fr">프랑스어</option>
-              <option value="de">독일어</option>
-              <option value="it">이탈리아어</option>
-              <option value="pt">포르투갈어</option>
-              <option value="ru">러시아어</option>
-              <option value="hu">헝가리어</option>
-              <option value="ar">아랍어</option>
-              <option value="pl">폴란드어</option>
-            </select>
-            <div id="langStatusInfo" class="setting-hint"></div>
-          </div>
-
-          <!-- Device Selection -->
-          <div class="setting-card">
-            <label class="setting-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="4" y="4" width="16" height="16" rx="2" ry="2" />
-                <rect x="9" y="9" width="6" height="6" />
-                <line x1="9" y1="1" x2="9" y2="4" />
-                <line x1="15" y1="1" x2="15" y2="4" />
-                <line x1="9" y1="20" x2="9" y2="23" />
-                <line x1="15" y1="20" x2="15" y2="23" />
-                <line x1="20" y1="9" x2="23" y2="9" />
-                <line x1="20" y1="14" x2="23" y2="14" />
-                <line x1="1" y1="9" x2="4" y2="9" />
-                <line x1="1" y1="14" x2="4" y2="14" />
-              </svg>
-              <span id="labelDevice">처리 장치</span>
-            </label>
-            <select id="deviceSelect" class="setting-select">
-              <option value="auto" selected>자동 (GPU/CPU)</option>
-              <option value="cuda">GPU (CUDA/Vulkan)</option>
-              <option value="cpu">CPU</option>
-            </select>
-            <div id="deviceStatus" class="setting-hint"></div>
-            <div
-              id="deviceSyncLockNote"
-              class="setting-hint sync-lock-note"
-              data-i18n="deviceSyncLockNote"
-              style="display: none"
-            >
-              large-v2 싱크 모델은 GPU가 있으면 자동으로 GPU 가속을 사용합니다 (자동/GPU 선택 시, 없으면 CPU)
-            </div>
-          </div>
-
-          <!-- Translation -->
-          <div class="setting-card">
-            <label class="setting-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M5 8l6 6" />
-                <path d="M4 14l6-6 2-3" />
-                <path d="M2 5h12" />
-                <path d="M7 2v3" />
-                <path d="M22 22l-5-10-5 10" />
-                <path d="M14 18h6" />
-              </svg>
-              <span id="labelTranslation">번역</span>
-            </label>
-            <select id="translationSelect" class="setting-select">
-              <option value="none" selected></option>
-              <option value="local"></option>
-              <option value="mymemory"></option>
-              <option value="deepl"></option>
-              <option value="chatgpt"></option>
-              <option value="gemini"></option>
-              <option value="claude"></option>
-            </select>
-            <div id="translationStatus" class="setting-hint"></div>
-          </div>
-
-          <!-- Local controls share one row instead of stretching the device card. -->
-          <div id="localModelGroup" class="setting-card local-model-sub" style="display: none">
-            <div class="local-controls-grid">
-              <div class="local-setting">
-                <label for="localModelSelect" class="setting-label">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <path d="M9 9h6v6H9z" />
-                  </svg>
-                  <span id="labelLocalModel">로컬 모델</span>
-                </label>
-                <select id="localModelSelect" class="setting-select">
-                  <option value="1.8b" data-i18n="localModel18bOption">Hy-MT2 1.8B · 빠름 (권장)</option>
-                  <option value="7b" data-i18n="localModel7bOption">Hy-MT2 7B · 고품질</option>
-                </select>
-                <div id="localModelRequirements" class="setting-hint"></div>
-              </div>
-              <div class="local-setting">
-                <label for="localProcessingSelect" class="setting-label" data-i18n="localProcessingLabel">
-                  로컬 번역 처리
-                </label>
-                <select id="localProcessingSelect" class="setting-select">
-                  <option value="sequential" data-i18n="localProcessingSequential">하나씩 번역</option>
-                  <option value="auto" data-i18n="localProcessingAuto">자동 조절</option>
-                </select>
-              </div>
-            </div>
-            <details class="local-processing-help">
-              <summary data-i18n="localProcessingHelp">자동 조절 안내 (실험 기능)</summary>
-              <div class="setting-hint" data-i18n="localProcessingHint">
-                여러 자막의 병렬 처리를 자동으로 조절하는 실험 기능입니다. 항상 가장 빠른 설정을 보장하지는 않습니다.
-                문제가 있으면 ‘하나씩 번역’을 선택하세요.
-              </div>
-            </details>
-          </div>
-
-          <!-- Target Language (shown when translation selected) -->
-          <div class="setting-card" id="targetLanguageGroup" style="display: none">
-            <label class="setting-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-              <span id="labelTargetLanguage">번역 대상 언어</span>
-            </label>
-            <button type="button" id="langMsTrigger" class="lang-ms-trigger" aria-haspopup="true" aria-expanded="false">
-              <span id="langMsSummary">한국어</span>
-            </button>
-            <div id="targetLanguageList" class="lang-ms-panel" hidden>
-              <label class="lang-check"><input type="checkbox" value="ko" checked /><span>한국어 (ko)</span></label>
-              <label class="lang-check"><input type="checkbox" value="en" /><span>영어 (en)</span></label>
-              <label class="lang-check"><input type="checkbox" value="ja" /><span>일본어 (ja)</span></label>
-              <label class="lang-check"><input type="checkbox" value="zh" /><span>중국어 (zh)</span></label>
-              <label class="lang-check"><input type="checkbox" value="es" /><span>스페인어 (es)</span></label>
-              <label class="lang-check"><input type="checkbox" value="fr" /><span>프랑스어 (fr)</span></label>
-              <label class="lang-check"><input type="checkbox" value="de" /><span>독일어 (de)</span></label>
-              <label class="lang-check"><input type="checkbox" value="it" /><span>이탈리아어 (it)</span></label>
-              <label class="lang-check"><input type="checkbox" value="pt" /><span>포르투갈어 (pt)</span></label>
-              <label class="lang-check"><input type="checkbox" value="ru" /><span>러시아어 (ru)</span></label>
-              <label class="lang-check"><input type="checkbox" value="hu" /><span>헝가리어 (hu)</span></label>
-              <label class="lang-check"><input type="checkbox" value="ar" /><span>아랍어 (ar)</span></label>
-              <label class="lang-check"><input type="checkbox" value="pl" /><span>폴란드어 (pl)</span></label>
-              <label class="lang-check"><input type="checkbox" value="tr" /><span>터키어 (tr)</span></label>
-              <label class="lang-check"><input type="checkbox" value="fa" /><span>페르시아어 (fa)</span></label>
-            </div>
-            <div id="targetLangNote" class="setting-hint"></div>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="action-bar">
-          <button id="runBtn" class="btn-primary">자막 추출 시작</button>
-          <button id="stopBtn" class="btn-control" style="display: none">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="6" y="6" width="12" height="12" />
-            </svg>
-            <span id="stopBtnText">중지</span>
+        <nav class="sb-nav" aria-label="Navigation">
+          <button type="button" class="nav-item active" id="navWorkspace" data-view="workspace">
+            <svg class="icon" aria-hidden="true"><use href="#i-file-plus" /></svg>
+            <span data-i18n="navNew">새 자막 만들기</span>
           </button>
-        </div>
-      </section>
+          <button type="button" class="nav-item" id="navHistory" data-view="history">
+            <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg>
+            <span data-i18n="navHistory">기록</span>
+          </button>
+          <button type="button" class="nav-item" id="navModels" data-view="models">
+            <svg class="icon" aria-hidden="true"><use href="#i-layers" /></svg>
+            <span data-i18n="navModels">모델</span>
+          </button>
+        </nav>
 
-      <!-- Resize Handle -->
-      <div id="resizeHandle" class="resize-handle" title="Drag to resize"></div>
+        <section class="sb-block" id="sbRecent" aria-labelledby="sbRecentTitle" hidden>
+          <h2 class="sb-heading" id="sbRecentTitle" data-i18n="sbRecent">최근</h2>
+          <ul class="sb-list" id="recentList"></ul>
+        </section>
 
-      <!-- Right Panel - Queue & Log -->
-      <aside id="queueContainer" class="right-panel">
-        <div class="panel-header">
-          <div class="panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="8" y1="6" x2="21" y2="6" />
-              <line x1="8" y1="12" x2="21" y2="12" />
-              <line x1="8" y1="18" x2="21" y2="18" />
-              <line x1="3" y1="6" x2="3.01" y2="6" />
-              <line x1="3" y1="12" x2="3.01" y2="12" />
-              <line x1="3" y1="18" x2="3.01" y2="18" />
-            </svg>
-            <span id="queueTitle">처리 대기열</span>
-            <span id="queueCount" class="queue-count">0</span>
+        <section class="sb-block" id="sbProgress" aria-labelledby="sbProgressTitle" hidden>
+          <h2 class="sb-heading" id="sbProgressTitle" data-i18n="sbInProgress">작업 중</h2>
+          <ul class="sb-list sb-list-files" id="progressFileList"></ul>
+        </section>
+
+        <div class="sb-spacer"></div>
+
+        <section class="sb-status" id="sbStatus" aria-live="polite" hidden>
+          <div class="sb-status-row sb-gpu" id="gpuStatusRow" hidden>
+            <div class="sb-status-head">
+              <!-- Information only: the device is changed in the Engine group's Device row. -->
+              <div class="sb-gpu-main">
+                <svg class="icon sb-gpu-icon" id="gpuIcon" aria-hidden="true">
+                  <use id="gpuIconUse" href="#i-cpu" />
+                </svg>
+                <span class="sb-gpu-text">
+                  <span class="sb-status-label" id="gpuStatusLabel"></span>
+                  <span class="sb-gpu-sub" id="gpuStatusSub"></span>
+                </span>
+              </div>
+              <button type="button" class="link-btn" id="gpuRetryBtn" hidden></button>
+            </div>
+            <div class="thin-progress" id="gpuProgress" hidden><div id="gpuProgressFill"></div></div>
+            <p class="sb-status-note" id="gpuStatusNote"></p>
           </div>
-          <div class="queue-actions">
-            <button id="openFolderBtn" class="btn-sm" data-i18n-title="openFolderBtnTitle" title="출력 폴더 열기">
-              출력 폴더
-            </button>
+          <div id="downloadStatusList"></div>
+        </section>
+
+        <div class="sb-bottom">
+          <button type="button" class="nav-item nav-settings" id="navSettingsBtn">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>
+            <span data-i18n="navSettings">설정</span>
+            <kbd class="kbd" aria-hidden="true">Ctrl ,</kbd>
+          </button>
+          <div class="sb-lang-wrap">
             <button
-              id="clearCompletedBtn"
-              class="btn-sm"
-              data-i18n="clearCompletedBtn"
-              data-i18n-title="clearCompletedBtnTitle"
-              title="완료 항목 제거"
+              type="button"
+              class="sb-lang-btn"
+              id="sbLangBtn"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="sbLangMenu"
             >
-              완료 제거
+              <svg class="icon" aria-hidden="true"><use href="#i-globe" /></svg>
             </button>
-            <button id="clearQueueBtn" class="btn-sm" data-i18n-title="clearQueueBtnTitle" title="대기열 삭제">
-              대기열 삭제
-            </button>
+            <div class="sb-lang-menu" id="sbLangMenu" role="menu" hidden></div>
           </div>
-        </div>
-
-        <!-- Queue List -->
-        <div id="queueList" class="queue-list">
-          <div class="queue-empty">
-            <div class="queue-empty-icon queue-empty-pixel">
-              <img src="../../assets/px-empty-queue.png?v=v4w" alt="" aria-hidden="true" />
-            </div>
-            <p id="emptyQueueTitle" class="queue-empty-title">대기열 비어 있음</p>
-            <p id="emptyQueueHint" class="queue-empty-hint">동영상이나 SRT 파일을<br />왼쪽 드랍존에 드래그하세요</p>
-          </div>
-        </div>
-
-        <!-- Progress -->
-        <div id="progressContainer" class="progress-section" style="display: none">
-          <!-- Step stepper -->
-          <div class="progress-steps">
-            <div class="progress-step" id="stepExtract">
-              <div class="progress-step-dot"></div>
-              <span id="stepLabelExtract">추출</span>
-            </div>
-            <div class="progress-step-line" id="stepLine1"></div>
-            <div class="progress-step" id="stepTranslate">
-              <div class="progress-step-dot"></div>
-              <span id="stepLabelTranslate">번역</span>
-            </div>
-            <div class="progress-step-line" id="stepLine2"></div>
-            <div class="progress-step" id="stepDone">
-              <div class="progress-step-dot"></div>
-              <span id="stepLabelDone">완료</span>
-            </div>
-          </div>
-          <div class="progress-header">
-            <span id="progressTitle" class="progress-title" data-i18n="progressTitleText">처리 중...</span>
-            <span id="progressPercent" class="progress-percent">0%</span>
-          </div>
-          <div class="progress-bar">
-            <div id="progressFill" class="progress-fill"></div>
-          </div>
-          <div id="progressText" class="progress-status" data-i18n="progressTextInitial">준비 중...</div>
-        </div>
-
-        <!-- Log Panel -->
-        <div class="log-panel">
-          <div class="log-header">
-            <div class="log-title">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
-                <polyline points="13 2 13 9 20 9" />
-              </svg>
-              <span id="logTitle">처리 로그</span>
-            </div>
-          </div>
-          <div id="output" class="log-content"></div>
         </div>
       </aside>
 
-      <!-- View: History -->
-      <section id="viewHistory" class="view-panel">
-        <header class="view-header">
-          <div class="view-header-inner">
-            <div class="view-title-block">
-              <h1 class="view-title" id="historyTitle">히스토리</h1>
-              <p class="view-subtitle" id="historySubtitle">최근 처리한 파일 · 최대 200개 자동 보관</p>
-            </div>
-            <div class="view-actions">
-              <input
-                id="historySearch"
-                type="search"
-                class="view-search"
-                data-i18n-placeholder="historySearchPlaceholder"
-                placeholder="검색"
-              />
-              <button
-                id="clearHistoryBtn"
-                class="btn-sm"
-                data-i18n="clearHistoryBtn"
-                data-i18n-title="clearHistoryBtnTitle"
-                title="히스토리 지우기"
-              >
-                전체 지우기
-              </button>
-            </div>
-          </div>
-          <div class="view-stats" id="historyStats">
-            <div class="stat-pill">
-              <span class="stat-label" data-i18n="statTotalFilesLabel">총 파일</span
-              ><span class="stat-value" id="statTotalFiles">0</span>
-            </div>
-            <div class="stat-pill">
-              <span class="stat-label" data-i18n="statSuccessLabel">성공</span
-              ><span class="stat-value" id="statSuccess">0</span>
-            </div>
-            <div class="stat-pill">
-              <span class="stat-label" data-i18n="statFailedLabel">실패</span
-              ><span class="stat-value" id="statFailed">0</span>
-            </div>
-            <div class="stat-pill">
-              <span class="stat-label" data-i18n="statThisWeekLabel">이번 주</span
-              ><span class="stat-value" id="statThisWeek">0</span>
-            </div>
-          </div>
-        </header>
-        <div id="historyList" class="history-list">
-          <div class="history-empty">
-            <div class="history-empty-pixel">
-              <img src="../../assets/px-empty-history.png?v=v4w" alt="" aria-hidden="true" />
-            </div>
-            <p class="history-empty-title" id="historyEmptyTitle" data-i18n="historyEmptyTitleStatic">
-              아직 작업 이력이 없습니다
-            </p>
-            <p class="history-empty-hint" id="historyEmptyHint" data-i18n="historyEmptyHintStatic">
-              파일을 처리하면 여기에 자동으로 기록돼요
-            </p>
-          </div>
-        </div>
-      </section>
+      <!-- ============ Main ============ -->
+      <main class="main-container" id="mainContainer">
+        <!-- ---- Workspace ---- -->
+        <section class="view view-workspace" id="viewWorkspace" data-mode="compose">
+          <div class="ws-center" id="wsCenter">
+            <!-- compose: file list + drop target -->
+            <div class="ws-pane" id="composeView">
+              <header class="page-head">
+                <h1 class="page-title" id="composeTitle" data-i18n="composeTitle">새 자막 만들기</h1>
+                <p class="page-sub">
+                  <span id="composeHint" data-i18n="composeHint">파일을 끌어 놓거나</span>
+                  <kbd class="kbd" aria-hidden="true">Ctrl O</kbd>
+                  <span class="queue-meta" id="queueMeta"></span>
+                </p>
+                <div class="wispy wispy-sm" id="composeWispy" data-pose="idle" aria-hidden="true"></div>
+                <div class="queue-actions" id="queueActions" hidden>
+                  <button
+                    id="clearCompletedBtn"
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-i18n="clearCompletedBtn"
+                    data-i18n-title="clearCompletedBtnTitle"
+                  >
+                    완료 제거
+                  </button>
+                  <button
+                    id="clearQueueBtn"
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-i18n="clearQueueBtn"
+                    data-i18n-title="clearQueueBtnTitle"
+                  >
+                    대기열 삭제
+                  </button>
+                </div>
+              </header>
 
-      <!-- View: Models -->
-      <section id="viewModels" class="view-panel">
-        <header class="view-header">
-          <div class="view-header-inner">
-            <div class="view-title-block">
-              <h1 class="view-title" id="modelsTitle">모델 관리</h1>
-              <p class="view-subtitle" id="modelsSubtitle">다운로드된 음성 인식 · 번역 모델</p>
-            </div>
-            <div class="view-actions">
-              <button
-                id="openModelsFolderBtn"
-                class="btn-sm"
-                data-i18n="modelsFolderBtnText"
-                data-i18n-title="modelsFolderBtnTitle"
-                title="모델이 저장된 폴더를 엽니다"
-              >
-                모델 폴더
-              </button>
-              <button
-                id="refreshModelsBtn"
-                class="btn-sm"
-                data-i18n="refreshBtnText"
-                data-i18n-title="refreshBtnTitle"
-                title="상태 새로고침"
-              >
-                새로고침
-              </button>
-            </div>
-          </div>
-        </header>
-        <div class="models-grid" id="modelsGrid">
-          <!-- Model cards are rendered by features/models.js -->
-        </div>
-      </section>
-    </main>
-
-    <!-- Unified Settings Modal -->
-    <div id="settingsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-      <div class="modal">
-        <div class="modal-header">
-          <h3 id="settingsModalTitle" class="modal-title">설정</h3>
-          <button id="closeSettingsBtn" class="modal-close">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div class="modal-body">
-          <!-- Sound Settings Section -->
-          <div class="settings-section">
-            <h4 id="soundSectionTitle" class="settings-section-title">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                style="width: 16px; height: 16px"
-              >
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
-              </svg>
-              알림음
-            </h4>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="soundEnabledCheckbox" checked />
-                <span class="toggle-slider"></span>
-                <span id="soundEnabledLabel" class="toggle-text">알림음 사용</span>
-              </label>
-            </div>
-            <div class="sound-volume-row" id="soundVolumeRow">
-              <span id="soundVolumeLabelModal" class="volume-label">볼륨</span>
-              <input
-                type="range"
-                id="soundVolumeSliderModal"
-                min="0"
-                max="100"
-                value="60"
-                class="volume-slider-modal"
-              />
-              <span id="soundVolumeValueModal" class="volume-value-modal">60%</span>
-              <button id="soundTestBtnModal" class="btn-test-sound">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  style="width: 12px; height: 12px"
-                >
-                  <polygon points="5 3 19 12 5 21 5 3" />
-                </svg>
-                <span id="soundTestLabelModal">테스트</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- History Section -->
-          <div class="settings-section">
-            <h4 id="historySectionTitle" class="settings-section-title">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                style="width: 16px; height: 16px"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <span id="historySectionTitleText">히스토리</span>
-            </h4>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="historyEnabledCheckbox" checked />
-                <span class="toggle-slider"></span>
-                <span id="historyEnabledLabel" class="toggle-text">작업 이력 기록</span>
-              </label>
-            </div>
-            <p id="historyHint" class="settings-hint">
-              꺼면 이후 처리 파일이 기록되지 않아요. 기존 히스토리는 보존되며 '전체 지우기' 로 안전하게 삭제할 수
-              있어요.
-            </p>
-          </div>
-
-          <!-- Output Cleanup Section -->
-          <div class="settings-section">
-            <h4 id="cleanupSectionTitle" class="settings-section-title" data-i18n="cleanupSectionTitle">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                style="width: 16px; height: 16px"
-              >
-                <path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2" />
-              </svg>
-              출력 정리
-            </h4>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="reduceRepetitionCheckbox" checked />
-                <span class="toggle-slider"></span>
-                <span id="reduceRepetitionLabel" class="toggle-text" data-i18n="reduceRepetitionLabel"
-                  >반복·환각 자막 억제 (권장)</span
-                >
-              </label>
-            </div>
-            <p id="reduceRepetitionDesc" class="settings-hint cleanup-desc" data-i18n="reduceRepetitionDesc">
-              무음·음악·효과음 구간에서 같은 줄이 계속 반복되거나 없는 말이 지어나는 현상을 막아요. 말소리 구간만 골라
-              처리합니다. 대부분의 영상에 켜두는 걸 권장해요.
-            </p>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="removeSpeakerTagsCheckbox" />
-                <span class="toggle-slider"></span>
-                <span id="removeSpeakerTagsLabel" class="toggle-text" data-i18n="removeSpeakerTagsLabel"
-                  >화자 변경 표시(&gt;&gt;) 제거</span
-                >
-              </label>
-            </div>
-            <p id="removeSpeakerTagsDesc" class="settings-hint cleanup-desc" data-i18n="removeSpeakerTagsDesc">
-              화자가 바뀔 때 줄 앞에 붙는 '&gt;&gt;' 기호를 지웁니다. 대사 내용은 그대로 유지돼요.
-            </p>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="removeSDHCheckbox" />
-                <span class="toggle-slider"></span>
-                <span id="removeSDHLabel" class="toggle-text" data-i18n="removeSDHLabel"
-                  >청각장애인용(SDH) 태그 제거</span
-                >
-              </label>
-            </div>
-            <p id="removeSDHDesc" class="settings-hint cleanup-desc" data-i18n="removeSDHDesc">
-              [music]·(applause)·♪ 처럼 소리를 설명하는 자막을 삭제해요. 줄 전체가 소리 설명일 때만 지우고, 대사 중간에
-              들어간 괄호는 건드리지 않아요.
-            </p>
-          </div>
-
-          <!-- Processing Section -->
-          <div class="settings-section">
-            <h4 id="processingSectionTitle" class="settings-section-title" data-i18n="processingSectionTitle">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                style="width: 16px; height: 16px"
-              >
-                <path d="M21 12a9 9 0 1 1-3-6.7" />
-                <path d="M21 3v6h-6" />
-              </svg>
-              작업 처리
-            </h4>
-            <div class="sound-settings-row">
-              <label class="toggle-label">
-                <input type="checkbox" id="autoRetryCheckbox" />
-                <span class="toggle-slider"></span>
-                <span id="autoRetryLabel" class="toggle-text" data-i18n="autoRetryLabel">실패 항목 자동 재시도</span>
-              </label>
-            </div>
-            <p id="autoRetryDesc" class="settings-hint cleanup-desc" data-i18n="autoRetryDesc">
-              큐 처리가 끝난 뒤 실패한 파일을 자동으로 다시 시도해요(최대 2회). 긴 작업을 켜두고 자리를 비울 때
-              유용해요.
-            </p>
-          </div>
-
-          <div class="settings-section">
-            <h4 class="settings-section-title" data-i18n="outputSettingsTitle">Output files</h4>
-            <label class="form-label" for="outputDirectory" data-i18n="outputDirectoryLabel">Output folder</label>
-            <div class="output-folder-row">
-              <div class="output-folder-field">
-                <input
-                  id="outputDirectory"
-                  class="form-input"
-                  type="text"
-                  readonly
-                  data-i18n-placeholder="outputSameFolder"
-                />
+              <p class="tour-offer" id="tourOffer" hidden>
+                <span data-i18n="tourOfferText">화면이 새로 바뀌었어요.</span>
+                <button type="button" class="link-btn" id="tourOfferStart" data-i18n="tourOfferBtn">
+                  새 화면 둘러보기
+                </button>
                 <button
-                  id="chooseOutputDirectory"
                   type="button"
-                  class="settings-action output-folder-picker"
-                  aria-labelledby="outputChooseLabel"
-                  data-i18n-title="outputChooseFolder"
+                  class="coach-close"
+                  id="tourOfferClose"
+                  data-i18n-title="coachClose"
+                  data-i18n-aria-label="coachClose"
+                  title="닫기"
+                  aria-label="닫기"
                 >
-                  <span aria-hidden="true">…</span>
-                  <span id="outputChooseLabel" hidden data-i18n="outputChooseFolder">Choose folder</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                </button>
+              </p>
+
+              <div id="mixedFileSlot"></div>
+
+              <div id="queueContainer" class="queue-container">
+                <div id="queueList" class="file-list" role="list"></div>
+
+                <div id="dropZone" class="dropzone is-empty" tabindex="-1">
+                  <div class="drop-empty">
+                    <div class="stage-art">
+                      <div class="wispy wispy-stage" id="stageWispy" data-pose="waving" aria-hidden="true"></div>
+                      <div class="sub-stack" id="subStack" aria-hidden="true">
+                        <div class="sub-card sub-3">
+                          <span class="sub-tc">00:00:01,200 → 00:00:03,400</span><span class="sub-tx"></span>
+                        </div>
+                        <div class="sub-card sub-2">
+                          <span class="sub-tc">00:00:01,200 → 00:00:03,400</span><span class="sub-tx"></span>
+                        </div>
+                        <div class="sub-card sub-1">
+                          <span class="sub-tc">00:00:01,200 → 00:00:03,400</span><span class="sub-tx"></span>
+                        </div>
+                      </div>
+                    </div>
+                    <h2 id="dropTitle" class="drop-title">영상을 놓으면 자막을 만들어 드려요</h2>
+                    <p id="dropHint1" class="drop-hint">동영상, 오디오, SRT, 모든 처리는 이 PC 안에서 해요</p>
+                    <div class="drop-actions">
+                      <button id="selectFileBtn" type="button" class="btn btn-primary btn-lg btn-pill">
+                        <svg class="icon icon-20" aria-hidden="true"><use href="#i-folder-open" /></svg>
+                        <span id="selectFileLabel">파일 고르기</span>
+                        <kbd class="kbd kbd-on-accent" aria-hidden="true">Ctrl O</kbd>
+                      </button>
+                    </div>
+                    <p class="drop-formats" id="dropHint2" translate="no">
+                      MP4, MKV, MOV, WEBM, AVI, MP3, WAV, M4A, SRT
+                    </p>
+                  </div>
+                  <div class="drop-more">
+                    <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                    <span id="addMoreLabel" data-i18n="addMoreFiles">파일 더 추가</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- progress: live subtitle document -->
+            <div class="ws-pane" id="progressView" hidden>
+              <header class="run-head">
+                <div class="run-head-main">
+                  <div class="run-title-row">
+                    <h1 class="page-title run-title" id="runFileName"></h1>
+                    <span class="chip chip-accent" id="progressTitle" data-i18n="progressTitleText">처리 중...</span>
+                  </div>
+                  <p class="run-meta">
+                    <span id="runDuration" class="mono"></span>
+                    <span id="runPair" class="run-pair"></span>
+                    <span id="progressText" class="run-step" data-i18n="progressTextInitial">준비 중...</span>
+                  </p>
+                  <ol class="pipeline" id="pipeline" aria-label="Progress">
+                    <li class="pipe-step" data-step="listen">
+                      <svg class="icon" aria-hidden="true"><use href="#i-audio-waveform" /></svg>
+                      <span class="pipe-label" data-i18n="pipeListen">듣기</span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                    <li class="pipe-step" data-step="write">
+                      <svg class="icon" aria-hidden="true"><use href="#i-file-text" /></svg>
+                      <span class="pipe-label" data-i18n="pipeWrite">자막 쓰기</span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                    <li class="pipe-step" data-step="translate">
+                      <svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg>
+                      <span class="pipe-label" data-i18n="pipeTranslate">번역</span>
+                      <span class="pipe-pct mono"></span>
+                      <svg class="icon pipe-check" aria-hidden="true"><use href="#i-check" /></svg>
+                    </li>
+                  </ol>
+                </div>
+                <div class="run-side">
+                  <div class="wispy wispy-md" id="runWispy" data-pose="listening" aria-hidden="true"></div>
+                  <div class="run-actions">
+                    <button id="stopBtn" type="button" class="btn btn-secondary btn-pill" style="display: none">
+                      <svg class="icon icon-fill" aria-hidden="true"><use href="#i-square" /></svg>
+                      <span id="stopBtnText">중지</span>
+                    </button>
+                    <button id="runRetryBtn" type="button" class="btn btn-secondary btn-pill" hidden>
+                      <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
+                      <span id="runRetryLabel" data-i18n="runRetry">다시 시도</span>
+                    </button>
+                    <!-- A failed file offers Report a problem as its own button; a one-time hint points at it. -->
+                    <span class="coach-anchor" id="runReportWrap" hidden>
+                      <button id="runReportBtn" type="button" class="btn btn-secondary btn-pill" hidden>
+                        <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+                        <span id="runReportLabel" data-i18n="reportBtn">문제 보고</span>
+                      </button>
+                      <span class="coach-hint" id="reportCoach" role="status" hidden>
+                        <span class="coach-text" data-i18n="reportCoachText">문제가 계속되면 여기서 알려 주세요</span>
+                        <button
+                          type="button"
+                          class="coach-close"
+                          id="reportCoachClose"
+                          data-i18n-title="coachClose"
+                          data-i18n-aria-label="coachClose"
+                          title="닫기"
+                          aria-label="닫기"
+                        >
+                          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                        </button>
+                      </span>
+                    </span>
+                    <!-- Less used actions of a failed file sit in a menu, so the title keeps its room. -->
+                    <div class="run-more" id="runMore" hidden>
+                      <button
+                        id="runMoreBtn"
+                        type="button"
+                        class="btn btn-secondary btn-pill run-more-btn"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="runMoreMenu"
+                        data-i18n-title="runMoreLabel"
+                        data-i18n-aria-label="runMoreLabel"
+                        title="더 보기"
+                        aria-label="더 보기"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-ellipsis" /></svg>
+                      </button>
+                      <div class="run-more-menu" id="runMoreMenu" role="menu" hidden>
+                        <button id="runRemoveBtn" type="button" role="menuitem" hidden>
+                          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                          <span id="runRemoveLabel" data-i18n="runRemove">목록에서 제거</span>
+                        </button>
+                      </div>
+                    </div>
+                    <button id="runBackBtn" type="button" class="btn btn-secondary btn-pill" hidden>
+                      <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                      <span id="runBackLabel" data-i18n="runBackToFiles">새 자막 만들기</span>
+                    </button>
+                  </div>
+                </div>
+                <div id="progressContainer" class="run-progress" style="display: none">
+                  <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+                    <div id="progressFill" class="progress-fill"></div>
+                  </div>
+                  <span id="progressPercent" class="progress-percent mono">0%</span>
+                </div>
+              </header>
+
+              <div class="doc-scroll" id="docScroll">
+                <ol class="doc" id="liveDoc" aria-live="off"></ol>
+              </div>
+
+              <details class="activity" id="activityPanel">
+                <summary>
+                  <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                  <span id="logTitle" data-i18n="logTitle">작업 기록</span>
+                  <span class="log-copied" id="logCopied" role="status" hidden></span>
+                  <button type="button" class="log-copy-btn" id="logCopyAllBtn" data-i18n="logCopyAll">
+                    전체 복사
+                  </button>
+                </summary>
+                <div id="output" class="log-content" role="log"></div>
+              </details>
+            </div>
+          </div>
+
+          <!-- ---- Inspector ---- -->
+          <aside class="inspector" id="inspector" aria-label="Inspector">
+            <div class="insp-compose" id="inspectorCompose">
+              <div class="insp-scroll">
+                <section class="insp-group" id="groupLanguage">
+                  <button type="button" class="insp-head" aria-expanded="true">
+                    <h2 data-i18n="inspLanguage">언어</h2>
+                    <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                  </button>
+                  <div class="insp-body">
+                    <div class="insp-row" id="rowSpoken">
+                      <label class="insp-label" for="languageSelect" id="labelLanguage">말하는 언어</label>
+                      <div class="select-wrap">
+                        <select id="languageSelect" class="select">
+                          <option value="auto" selected>자동 감지</option>
+                          <option value="ko">한국어</option>
+                          <option value="en">영어</option>
+                          <option value="ja">일본어</option>
+                          <option value="zh">중국어</option>
+                          <option value="es">스페인어</option>
+                          <option value="fr">프랑스어</option>
+                          <option value="de">독일어</option>
+                          <option value="it">이탈리아어</option>
+                          <option value="pt">포르투갈어</option>
+                          <option value="ru">러시아어</option>
+                          <option value="hu">헝가리어</option>
+                          <option value="ar">아랍어</option>
+                          <option value="pl">폴란드어</option>
+                          <option value="uk">우크라이나어</option>
+                        </select>
+                        <svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="insp-group" id="groupSubtitles">
+                  <button type="button" class="insp-head" aria-expanded="true">
+                    <h2 data-i18n="inspSubtitles">자막</h2>
+                    <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                  </button>
+                  <div class="insp-body">
+                    <div id="targetLanguageGroup">
+                      <button
+                        type="button"
+                        id="langMsTrigger"
+                        class="insp-expand"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                        aria-controls="targetLanguageList"
+                      >
+                        <span class="insp-label" id="labelTargetLanguage">번역 대상 언어</span>
+                        <span class="insp-value" id="langMsSummary">한국어</span>
+                        <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                      </button>
+                      <div id="targetLanguageList" class="lang-list" hidden>
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="ko" checked /><span>한국어 (ko)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="en" /><span>영어 (en)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="ja" /><span>일본어 (ja)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="zh" /><span>중국어 (zh)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="es" /><span>스페인어 (es)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="fr" /><span>프랑스어 (fr)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="de" /><span>독일어 (de)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="it" /><span>이탈리아어 (it)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="pt" /><span>포르투갈어 (pt)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="ru" /><span>러시아어 (ru)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="hu" /><span>헝가리어 (hu)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="ar" /><span>아랍어 (ar)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="pl" /><span>폴란드어 (pl)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input value="tr" type="checkbox" class="check" /><span>터키어 (tr)</span></label
+                        >
+                        <label class="lang-check"
+                          ><input type="checkbox" class="check" value="fa" /><span>페르시아어 (fa)</span></label
+                        >
+                      </div>
+                      <p id="targetLangNote" class="helper"></p>
+                    </div>
+                    <label class="insp-check" id="inspSaveOriginalRow">
+                      <span class="insp-label" data-i18n="inspSaveOriginal">원문 자막도 저장</span>
+                      <input type="checkbox" class="check" id="saveOriginalCheck" checked />
+                    </label>
+                  </div>
+                </section>
+
+                <section class="insp-group" id="groupEngine">
+                  <button type="button" class="insp-head" aria-expanded="true">
+                    <h2 data-i18n="inspEngine">엔진</h2>
+                    <svg class="icon chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                  </button>
+                  <div class="insp-body">
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowSpeech"
+                      data-pick="speech"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
+                      <span class="insp-label" data-i18n="inspSpeech">음성 인식</span>
+                      <span class="insp-value" id="engineValueSpeech">-</span>
+                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowTranslation"
+                      data-pick="translation"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
+                      <span class="insp-label" data-i18n="inspTranslation">번역</span>
+                      <span class="insp-value" id="engineValueTranslation">-</span>
+                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="insp-link"
+                      id="engineRowDevice"
+                      data-pick="device"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                    >
+                      <span class="insp-label" data-i18n="inspDevice">장치</span>
+                      <span class="insp-value" id="engineValueDevice">-</span>
+                      <svg class="icon chev-right" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <footer class="insp-foot">
+                <button id="runBtn" type="button" class="btn btn-primary btn-lg btn-block" disabled>
+                  <span id="runBtnLabel">자막 만들기</span>
+                  <kbd class="kbd kbd-on-accent" aria-hidden="true">Ctrl ↵</kbd>
+                </button>
+                <p class="insp-foot-note" id="runSummary"></p>
+              </footer>
+            </div>
+
+            <div class="insp-run" id="inspectorRun" hidden>
+              <div class="insp-scroll">
+                <section class="insp-group static">
+                  <h2 class="insp-title" data-i18n="runThisFile">이 파일</h2>
+                  <dl class="kv" id="runKv"></dl>
+                </section>
+                <section class="insp-group static">
+                  <h2 class="insp-title" data-i18n="runOutput">결과 파일</h2>
+                  <ul class="out-list" id="runOutputList"></ul>
+                  <p class="helper" id="runOutputEmpty" data-i18n="runOutputEmpty">처리가 끝나면 여기에 나타나요.</p>
+                  <button
+                    id="openFolderBtn"
+                    type="button"
+                    class="btn btn-secondary btn-block btn-pill out-folder-btn"
+                    data-i18n-title="openFolderBtnTitle"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg>
+                    <span id="openFolderLabel" data-i18n="openFolderBtn">폴더에서 보기</span>
+                  </button>
+                </section>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- ---- History ---- -->
+        <section class="view view-panel" id="viewHistory">
+          <div class="panel-scroll">
+            <header class="page-head">
+              <h1 class="page-title" id="historyTitle">기록</h1>
+              <p class="page-sub" id="historySubtitle">최근 처리한 파일, 최대 200개 자동 보관</p>
+              <div class="view-actions">
+                <div class="search-field">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+                  <input
+                    id="historySearch"
+                    type="search"
+                    data-i18n-placeholder="historySearchPlaceholder"
+                    placeholder="검색"
+                    aria-label="검색"
+                  />
+                </div>
+                <button
+                  id="clearHistoryBtn"
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  data-i18n="clearHistoryBtn"
+                  data-i18n-title="clearHistoryBtnTitle"
+                >
+                  전체 지우기
                 </button>
               </div>
-              <button id="resetOutputDirectory" type="button" class="settings-action" data-i18n="outputSameFolder">
-                Beside source file
-              </button>
+            </header>
+            <div class="stat-row" id="historyStats">
+              <div class="stat">
+                <span class="stat-value mono" id="statTotalFiles">0</span
+                ><span class="stat-label" data-i18n="statTotalFilesLabel">총 파일</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value mono" id="statSuccess">0</span
+                ><span class="stat-label" data-i18n="statSuccessLabel">성공</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value mono" id="statFailed">0</span
+                ><span class="stat-label" data-i18n="statFailedLabel">실패</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value mono" id="statThisWeek">0</span
+                ><span class="stat-label" data-i18n="statThisWeekLabel">이번 주</span>
+              </div>
             </div>
-            <label class="form-label" for="outputPolicy" data-i18n="outputPolicyLabel">When a file exists</label>
-            <select id="outputPolicy" class="form-input">
-              <option value="rename" data-i18n="outputRename">Save with a new name</option>
-              <option value="skip" data-i18n="outputSkip">Skip</option>
-              <option value="overwrite" data-i18n="outputOverwrite">Replace after success</option>
-            </select>
+            <div id="historyList" class="history-list"></div>
           </div>
-          <div class="settings-section">
-            <h4 class="settings-section-title" data-i18n="diagnosticsTitle">Troubleshooting</h4>
-            <p class="settings-hint" data-i18n="diagnosticsHint">
-              Copies version, backend availability and an error category only. No keys, paths or subtitle content.
-            </p>
-            <div class="diagnostics-actions">
-              <button id="copyDiagnostics" type="button" class="settings-action">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <rect x="8" y="8" width="12" height="13" />
-                  <path d="M16 8V3H4v13h4" />
-                </svg>
-                <span data-i18n="diagnosticsCopy">Copy diagnostics</span>
-              </button>
-              <button id="openErrorLogLocation" type="button" class="settings-action">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M3 7V4h6l3 3h9v13H3V7Z" />
-                </svg>
-                <span data-i18n="errorLogOpen">Show error log in folder</span>
-              </button>
+        </section>
+
+        <!-- ---- Models ---- -->
+        <section class="view view-panel" id="viewModels">
+          <div class="panel-scroll">
+            <header class="models-head">
+              <div class="models-head-left">
+                <h1 class="page-title" id="modelsTitle">모델</h1>
+                <div class="segmented models-tabs" id="modelsTabs" role="tablist">
+                  <button type="button" role="tab" aria-selected="true" data-models-tab="asr">
+                    <svg class="icon" aria-hidden="true"><use href="#i-audio-waveform" /></svg
+                    ><span id="modelsTabSpeech">음성 인식</span>
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-models-tab="mt">
+                    <svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg
+                    ><span id="modelsTabTranslation">번역</span>
+                  </button>
+                </div>
+              </div>
+            </header>
+            <!-- Storage gets its own row under the header, on the same grid as the lists below. -->
+            <div class="models-storage" id="modelsStorage">
+              <div class="storage-line">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+                <span class="storage-label" id="modelsStoreLabel">저장 위치</span>
+                <span class="storage-path" id="modelsStoragePath"></span>
+                <button
+                  id="openModelsFolderBtn"
+                  type="button"
+                  class="link-btn"
+                  data-open-models-folder
+                  data-i18n="setOpenFolder"
+                  data-i18n-title="modelsFolderBtnTitle"
+                >
+                  폴더 열기
+                </button>
+              </div>
+              <div class="storage-usage">
+                <div class="storage-bar" aria-hidden="true">
+                  <i class="seg-app" id="modelsStorageFill"></i><i class="seg-other" id="modelsStorageOther"></i>
+                </div>
+                <p class="storage-text" id="modelsStorageText"></p>
+              </div>
             </div>
-            <p class="settings-hint" data-i18n="errorLogHint">
-              Error logs may contain file paths and detailed error information. Check for private information before
-              attaching them to an issue.
-            </p>
+            <div class="models-grid" id="modelsGrid"></div>
+            <footer class="models-foot">
+              <div class="pack-line" id="cudaPackStatus" style="display: none">
+                <svg class="icon" aria-hidden="true"><use href="#i-cpu" /></svg>
+                <span class="pack-name" id="modelsPackLabel">NVIDIA 가속 부품</span>
+                <span class="pack-text" id="cudaPackText"></span>
+                <button id="cudaPackRetryBtn" type="button" class="link-btn" style="display: none"></button>
+              </div>
+            </footer>
           </div>
+        </section>
 
-          <!-- API Keys Section -->
-          <div class="settings-section">
-            <h4 id="apiSectionTitle" class="settings-section-title">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                style="width: 16px; height: 16px"
-              >
-                <path
-                  d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"
-                />
-              </svg>
-              번역 API 키
-            </h4>
-
-            <div class="provider-tabs" id="providerTabs">
-              <button type="button" class="provider-tab active" data-panel="deepl">DeepL</button>
-              <button type="button" class="provider-tab" data-panel="openai">OpenAI</button>
-              <button type="button" class="provider-tab" data-panel="gemini">Gemini</button>
-              <button type="button" class="provider-tab" data-panel="claude">Claude</button>
-              <button type="button" class="provider-tab" data-panel="custom" id="customProviderTab">커스텀</button>
+        <!-- ---- Settings ---- -->
+        <section class="view view-settings" id="viewSettings" aria-busy="false" aria-labelledby="settingsTitle">
+          <nav class="set-nav" aria-label="Settings">
+            <button type="button" class="back-btn" id="closeSettingsBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+              <span data-i18n="settingsBack">앱으로 돌아가기</span>
+            </button>
+            <div class="set-brand">
+              <h1 id="settingsTitle" class="set-brand-name" data-i18n="settingsModalTitle">설정</h1>
+              <p class="set-brand-sub" data-i18n="settingsTagline">내 PC에서 돌아가는 AI 자막 도구</p>
             </div>
-
-            <div class="provider-panel" data-panel="deepl">
-              <div class="form-group">
-                <label id="labelDeeplKey" class="form-label">DeepL API 키</label>
-                <div class="input-with-toggle">
-                  <input
-                    type="password"
-                    id="deeplApiKey"
-                    class="form-input"
-                    data-i18n-placeholder="deeplApiKeyPlaceholder"
-                    placeholder="DeepL API 키를 입력하세요"
-                  />
-                  <button
-                    type="button"
-                    class="toggle-password"
-                    data-target="deeplApiKey"
-                    data-i18n-title="togglePasswordTitle"
-                    title="비밀번호 표시/숨기기"
-                  >
-                    <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    <svg
-                      class="eye-off-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      style="display: none"
-                    >
-                      <path
-                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                      />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  </button>
-                </div>
-                <p id="deeplHelp" class="form-hint"></p>
-              </div>
+            <div class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+              <input
+                id="settingsSearch"
+                type="search"
+                data-i18n-placeholder="settingsSearch"
+                placeholder="설정 검색"
+                aria-label="설정 검색"
+              />
             </div>
+            <ul class="set-cats" id="settingsCats" role="tablist" aria-orientation="vertical">
+              <li>
+                <button type="button" class="set-cat active" data-cat="general" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg
+                  ><span data-i18n="catGeneral">일반</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="set-cat" data-cat="transcription" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-audio-waveform" /></svg
+                  ><span data-i18n="catTranscription">음성 인식</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="set-cat" data-cat="translation" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-languages" /></svg
+                  ><span data-i18n="catTranslation">번역</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="set-cat" data-cat="output" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg
+                  ><span data-i18n="catOutputDownload">출력과 다운로드</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="set-cat" data-cat="privacy" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-shield-check" /></svg
+                  ><span data-i18n="catPrivacy">업데이트와 개인정보</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="set-cat" data-cat="about" role="tab">
+                  <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg
+                  ><span data-i18n="catAbout">정보</span>
+                </button>
+              </li>
+            </ul>
+          </nav>
 
-            <div class="provider-panel" data-panel="openai" hidden>
-              <div class="form-group">
-                <label id="labelOpenaiKey" class="form-label">OpenAI API 키</label>
-                <div class="input-with-toggle">
-                  <input
-                    type="password"
-                    id="openaiApiKey"
-                    class="form-input"
-                    data-i18n-placeholder="openaiApiKeyPlaceholder"
-                    placeholder="OpenAI API 키를 입력하세요"
-                  />
-                  <button
-                    type="button"
-                    class="toggle-password"
-                    data-target="openaiApiKey"
-                    data-i18n-title="togglePasswordTitle"
-                    title="비밀번호 표시/숨기기"
-                  >
-                    <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    <svg
-                      class="eye-off-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      style="display: none"
-                    >
-                      <path
-                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                      />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  </button>
-                </div>
-                <p id="openaiHelp" class="form-hint"></p>
-              </div>
-              <div class="provider-grid">
-                <label class="provider-field provider-field-wide">
-                  <span class="provider-field-label" id="openaiBaseUrlLabel">Base URL</span>
-                  <input
-                    type="text"
-                    id="openaiBaseUrl"
-                    class="form-input"
-                    placeholder="https://api.openai.com/v1"
-                    spellcheck="false"
-                  />
-                </label>
-
-                <label class="provider-field">
-                  <span id="labelOpenaiModel" class="provider-field-label">모델</span>
-                  <div class="input-with-refresh">
-                    <input
-                      type="text"
-                      id="openaiModel"
-                      class="form-input"
-                      list="openaiModelList"
-                      placeholder="gpt-6-sol"
-                      spellcheck="false"
-                    />
-                    <button
-                      type="button"
-                      class="model-refresh"
-                      data-method="chatgpt"
-                      data-target="openaiModel"
-                      data-list="openaiModelList"
-                      title="모델 목록 불러오기"
-                    >
-                      ↻
-                    </button>
+          <div class="set-pane" id="settingsPane">
+            <div class="set-scroll settings-scroll" id="settingsScroll">
+              <!-- General -->
+              <div class="set-page" data-cat="general">
+                <h2 class="set-page-title" data-i18n="catGeneral">일반</h2>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setLanguageAppearance">언어와 화면</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <label class="row-label" for="uiLanguageSelect" data-i18n="setUiLanguage">화면 언어</label>
+                      </div>
+                      <div class="select-wrap">
+                        <select id="uiLanguageSelect" class="select" title="UI Language">
+                          <option value="ko" selected>한국어</option>
+                          <option value="en">English</option>
+                          <option value="ja">日本語</option>
+                          <option value="zh">中文</option>
+                          <option value="pl">Polski</option></select
+                        ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="appearanceLabel" data-i18n="setAppearance">모양</span>
+                        <p class="row-help" data-i18n="setAppearanceHelp">
+                          밝게가 기본값이에요. ‘Windows 설정 따라가기’는 Windows의 밝은/어두운 모드를 따라요.
+                        </p>
+                      </div>
+                      <div class="segmented" id="appearanceSegment" role="radiogroup" aria-labelledby="appearanceLabel">
+                        <button type="button" role="radio" aria-checked="true" data-appearance="light">
+                          <svg class="icon" aria-hidden="true"><use href="#i-sun" /></svg
+                          ><span data-i18n="appearanceLight">밝게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-appearance="dark">
+                          <svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg
+                          ><span data-i18n="appearanceDark">어둡게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-appearance="system">
+                          <svg class="icon" aria-hidden="true"><use href="#i-monitor" /></svg
+                          ><span data-i18n="appearanceSystem">Windows 설정 따라가기</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="textSizeLabel" data-i18n="setTextSize">글자 크기</span>
+                        <p class="row-help" data-i18n="setTextSizeHelp">모든 화면의 글자 크기를 바꿔요.</p>
+                      </div>
+                      <div class="segmented" id="textSizeSegment" role="radiogroup" aria-labelledby="textSizeLabel">
+                        <button type="button" role="radio" aria-checked="false" data-text-size="small">
+                          <span data-i18n="textSizeSmall">작게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="true" data-text-size="normal">
+                          <span data-i18n="textSizeNormal">보통</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-text-size="large">
+                          <span data-i18n="textSizeLarge">크게</span>
+                        </button>
+                        <button type="button" role="radio" aria-checked="false" data-text-size="xlarge">
+                          <span data-i18n="textSizeXlarge">아주 크게</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="setTourAgain">사용법 다시 보기</span>
+                        <p class="row-help" data-i18n="setTourAgainHelp">화면의 각 부분을 한 단계씩 짚어 줘요.</p>
+                      </div>
+                      <button id="startTourBtn" type="button" class="btn btn-secondary btn-sm">
+                        <span data-i18n="setTourAgainBtn">둘러보기</span>
+                      </button>
+                    </div>
                   </div>
-                  <datalist id="openaiModelList"></datalist>
-                </label>
-              </div>
-            </div>
-
-            <div class="provider-panel" data-panel="gemini" hidden>
-              <div class="form-group">
-                <label id="labelGeminiKey" class="form-label">Gemini API 키</label>
-                <div class="input-with-toggle">
-                  <input
-                    type="password"
-                    id="geminiApiKey"
-                    class="form-input"
-                    data-i18n-placeholder="geminiApiKeyPlaceholder"
-                    placeholder="Gemini API 키를 입력하세요"
-                  />
-                  <button
-                    type="button"
-                    class="toggle-password"
-                    data-target="geminiApiKey"
-                    data-i18n-title="togglePasswordTitle"
-                    title="비밀번호 표시/숨기기"
-                  >
-                    <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    <svg
-                      class="eye-off-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      style="display: none"
-                    >
-                      <path
-                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                      />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  </button>
-                </div>
-                <p id="geminiHelp" class="form-hint"></p>
-              </div>
-              <div class="provider-grid">
-                <label class="provider-field provider-field-wide">
-                  <span class="provider-field-label" id="geminiBaseUrlLabel">Base URL</span>
-                  <input
-                    type="text"
-                    id="geminiBaseUrl"
-                    class="form-input"
-                    placeholder="https://generativelanguage.googleapis.com/v1beta"
-                    spellcheck="false"
-                  />
-                </label>
-
-                <label class="provider-field">
-                  <span id="labelGeminiModel" class="provider-field-label">모델</span>
-                  <div class="input-with-refresh">
-                    <input
-                      type="text"
-                      id="geminiModel"
-                      class="form-input"
-                      list="geminiModelList"
-                      placeholder="gemini-3.8-flash"
-                      spellcheck="false"
-                    />
-                    <button
-                      type="button"
-                      class="model-refresh"
-                      data-method="gemini"
-                      data-target="geminiModel"
-                      data-list="geminiModelList"
-                      title="모델 목록 불러오기"
-                    >
-                      ↻
-                    </button>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="soundSectionTitle">알림음</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text"><span class="row-label" id="soundEnabledLabel">알림음 사용</span></div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="soundEnabledCheckbox"
+                          checked
+                          aria-labelledby="soundEnabledLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                    <div class="row" id="soundVolumeRow">
+                      <div class="row-text"><span class="row-label" id="soundVolumeLabelModal">볼륨</span></div>
+                      <div class="row-controls">
+                        <input
+                          type="range"
+                          id="soundVolumeSliderModal"
+                          min="0"
+                          max="100"
+                          value="60"
+                          class="slider"
+                          aria-labelledby="soundVolumeLabelModal"
+                        />
+                        <span id="soundVolumeValueModal" class="mono value-fixed">60%</span>
+                        <button id="soundTestBtnModal" type="button" class="btn btn-secondary btn-sm">
+                          <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg
+                          ><span id="soundTestLabelModal">테스트</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <datalist id="geminiModelList"></datalist>
-                </label>
-              </div>
-            </div>
-
-            <div class="provider-panel" data-panel="claude" hidden>
-              <div class="form-group">
-                <label id="labelClaudeKey" class="form-label">Claude API 키</label>
-                <div class="input-with-toggle">
-                  <input
-                    type="password"
-                    id="claudeApiKey"
-                    class="form-input"
-                    data-i18n-placeholder="claudeApiKeyPlaceholder"
-                    placeholder="Claude API 키를 입력하세요"
-                  />
-                  <button
-                    type="button"
-                    class="toggle-password"
-                    data-target="claudeApiKey"
-                    data-i18n-title="togglePasswordTitle"
-                    title="비밀번호 표시/숨기기"
-                  >
-                    <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    <svg
-                      class="eye-off-icon"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      style="display: none"
-                    >
-                      <path
-                        d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                      />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  </button>
-                </div>
-                <p id="claudeHelp" class="form-hint"></p>
-              </div>
-              <div class="provider-grid">
-                <label class="provider-field provider-field-wide">
-                  <span class="provider-field-label" id="claudeBaseUrlLabel">Base URL</span>
-                  <input
-                    type="text"
-                    id="claudeBaseUrl"
-                    class="form-input"
-                    placeholder="https://api.anthropic.com/v1"
-                    spellcheck="false"
-                  />
-                </label>
-
-                <label class="provider-field">
-                  <span id="labelClaudeModel" class="provider-field-label">모델</span>
-                  <div class="input-with-refresh">
-                    <input
-                      type="text"
-                      id="claudeModel"
-                      class="form-input"
-                      list="claudeModelList"
-                      placeholder="claude-opus-5-5"
-                      spellcheck="false"
-                    />
-                    <button
-                      type="button"
-                      class="model-refresh"
-                      data-method="claude"
-                      data-target="claudeModel"
-                      data-list="claudeModelList"
-                      title="모델 목록 불러오기"
-                    >
-                      ↻
-                    </button>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="historySectionTitle"><span id="historySectionTitleText">기록</span></h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="historyEnabledLabel">작업 이력 기록</span>
+                        <p id="historyHint" class="row-help"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="historyEnabledCheckbox"
+                          checked
+                          aria-labelledby="historyEnabledLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
                   </div>
-                  <datalist id="claudeModelList"></datalist>
-                </label>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="processingSectionTitle" data-i18n="processingSectionTitle">작업 처리</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="autoRetryLabel" data-i18n="autoRetryLabel"
+                          >실패 항목 자동 재시도</span
+                        >
+                        <p id="autoRetryDesc" class="row-help" data-i18n="autoRetryDesc"></p>
+                      </div>
+                      <label class="switch"
+                        ><input type="checkbox" id="autoRetryCheckbox" aria-labelledby="autoRetryLabel" /><span
+                          class="switch-track"
+                        ></span
+                      ></label>
+                    </div>
+                  </div>
+                </section>
               </div>
-            </div>
 
-            <div class="provider-panel" data-panel="custom" hidden>
-              <div class="form-group">
-                <div class="form-group-header">
-                  <label id="labelCustomProviders" class="form-label">커스텀 공급자</label>
-                  <button type="button" id="addCustomProviderBtn" class="btn-inline">공급자 추가</button>
-                </div>
-                <p id="customProvidersHint" class="form-hint"></p>
-                <div id="customProviderList" class="custom-provider-list"></div>
+              <!-- Transcription -->
+              <div class="set-page" data-cat="transcription" hidden>
+                <h2 class="set-page-title" data-i18n="catTranscription">음성 인식</h2>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setSpeechModel">음성 인식 모델</h3>
+                  <div class="group">
+                    <!-- What the inspector's Engine group runs. It is chosen there (shell.js openEnginePicker), not here. -->
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="labelModel">지금 쓰는 모델</span>
+                        <p class="row-help" id="settingsSpeechModelState"></p>
+                        <div id="deviceStatus" class="row-help" hidden></div>
+                        <div
+                          id="deviceSyncLockNote"
+                          class="row-help note-info"
+                          data-i18n="deviceSyncLockNote"
+                          style="display: none"
+                        ></div>
+                        <div
+                          id="deviceSyncBlackwellNote"
+                          class="row-help note-info"
+                          data-i18n="deviceSyncBlackwellNote"
+                          style="display: none"
+                        ></div>
+                      </div>
+                      <span class="row-value" id="settingsSpeechModel">-</span>
+                    </div>
+                    <!-- The stored choices the inspector writes (Engine > speech and device). -->
+                    <div hidden>
+                      <select id="modelSelect" class="select" aria-labelledby="labelModel"></select>
+                      <select id="deviceSelect" class="select" aria-label="Device">
+                        <option value="auto" selected>자동 (GPU/CPU)</option>
+                        <option value="cuda">GPU (CUDA/Vulkan)</option>
+                        <option value="cpu">CPU</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="cleanupSectionTitle" data-i18n="cleanupSectionTitle">출력 정리</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="reduceRepetitionLabel" data-i18n="reduceRepetitionLabel"
+                          >반복, 환각 자막 억제 (권장)</span
+                        >
+                        <p id="reduceRepetitionDesc" class="row-help" data-i18n="reduceRepetitionDesc"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="reduceRepetitionCheckbox"
+                          checked
+                          aria-labelledby="reduceRepetitionLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="removeSpeakerTagsLabel" data-i18n="removeSpeakerTagsLabel"
+                          >화자 변경 표시(&gt;&gt;) 제거</span
+                        >
+                        <p id="removeSpeakerTagsDesc" class="row-help" data-i18n="removeSpeakerTagsDesc"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="removeSpeakerTagsCheckbox"
+                          aria-labelledby="removeSpeakerTagsLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="removeSDHLabel" data-i18n="removeSDHLabel"
+                          >청각장애인용(SDH) 태그 제거</span
+                        >
+                        <p id="removeSDHDesc" class="row-help" data-i18n="removeSDHDesc"></p>
+                      </div>
+                      <label class="switch"
+                        ><input type="checkbox" id="removeSDHCheckbox" aria-labelledby="removeSDHLabel" /><span
+                          class="switch-track"
+                        ></span
+                      ></label>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label"
+                          ><span id="speakerDashesLabel" data-i18n="speakerDashesLabel">화자가 바뀔 때 ‘-’ 표시</span>
+                          <span class="chip chip-neutral" data-i18n="chipExperimental">실험 기능</span></span
+                        >
+                        <p id="speakerDashesDesc" class="row-help" data-i18n="speakerDashesDesc"></p>
+                        <p
+                          id="speakerDashesUnsupported"
+                          class="row-help"
+                          data-i18n="speakerDashesUnsupported"
+                          hidden
+                        ></p>
+                        <p id="speakerDashesStatus" class="row-help" hidden></p>
+                      </div>
+                      <label class="switch"
+                        ><input type="checkbox" id="speakerDashesCheckbox" aria-labelledby="speakerDashesLabel" /><span
+                          class="switch-track"
+                        ></span
+                      ></label>
+                    </div>
+                  </div>
+                </section>
               </div>
-            </div>
 
-            <details class="prompt-details">
-              <summary id="labelTranslationPrompt">번역 프롬프트</summary>
-              <textarea id="translationPrompt" class="form-input form-textarea" rows="6" spellcheck="false"></textarea>
-              <p id="promptHint" class="form-hint"></p>
-              <button type="button" id="resetPromptBtn" class="btn-inline">기본 프롬프트로 되돌리기</button>
-              <p id="resetPromptHint" class="form-hint"></p>
-            </details>
-            <div id="apiKeyStatus" class="api-status"></div>
+              <!-- Translation -->
+              <div class="set-page" data-cat="translation" hidden>
+                <h2 class="set-page-title" data-i18n="catTranslation">번역</h2>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setEngine">번역 방식</h3>
+                  <div class="group" id="translationMethodGroup">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="labelMethodInUse">지금 쓰는 방식</span>
+                        <p
+                          id="engineSetupHint"
+                          class="row-help engine-setup-hint"
+                          data-i18n="setEngineSetupHint"
+                          hidden
+                        ></p>
+                      </div>
+                      <span class="row-value" id="settingsTranslationMethod">-</span>
+                    </div>
+                    <!-- The stored choice the inspector writes (Engine > translation). -->
+                    <div hidden>
+                      <select id="translationSelect" class="select" aria-label="Translation method">
+                        <option value="none" selected></option>
+                        <option value="local"></option>
+                        <option value="mymemory"></option>
+                        <option value="deepl"></option>
+                        <option value="chatgpt"></option>
+                        <option value="gemini"></option>
+                        <option value="claude"></option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="engineCardSection" hidden>
+                    <div class="engine-card" id="engineCard">
+                      <div class="engine-card-art" id="engineCardArt" aria-hidden="true"></div>
+                      <div class="engine-card-body">
+                        <p class="engine-card-title" id="engineCardTitle"></p>
+                        <p class="engine-card-line" id="engineCardLine"></p>
+                        <p class="engine-card-note" id="engineCardNote"></p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section" id="localModelGroup" style="display: none">
+                  <h3 class="set-heading" data-i18n="setLocalModel">오프라인 번역 모델</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="labelLocalModel">지금 쓰는 모델</span>
+                        <p class="row-help" id="settingsLocalModelState"></p>
+                      </div>
+                      <span class="row-value" id="settingsLocalModel">-</span>
+                    </div>
+                    <div hidden>
+                      <div>
+                        <div>
+                          <select id="localModelSelect" class="select" aria-labelledby="labelLocalModel">
+                            <option value="mt3-1.8b" data-i18n="localModelMt3_18bLabel">
+                              Hy-MT3 1.8B Q4, 빠름 (권장)
+                            </option>
+                            <option value="mt3-1.8b-q8" data-i18n="localModelMt3_18bQ8Label">
+                              Hy-MT3 1.8B Q8, 4GB 이상 GPU
+                            </option>
+                            <option value="mt3-7b-q4" data-i18n="localModelMt3_7bQ4Label">
+                              Hy-MT3 7B Q4, 고품질 (6GB GPU용)
+                            </option>
+                            <option value="mt3-7b-q6" data-i18n="localModelMt3_7bQ6Label">
+                              Hy-MT3 7B Q6, 고품질 (8GB 이상 GPU)
+                            </option>
+                            <option value="mt3-7b-q8" data-i18n="localModelMt3_7bQ8Label">
+                              Hy-MT3 7B Q8, 고정밀 (12GB 이상 GPU)
+                            </option>
+                            <option value="mt3-30b-iq2" data-i18n="localModelMt3_30bIq2Label">
+                              Hy-MT3 30B-A3B IQ2, 대형 모델 (16GB 이상 GPU)
+                            </option>
+                            <option value="mt3-30b-q4" data-i18n="localModelMt3_30bQ4Label">
+                              Hy-MT3 30B-A3B Q4, 고품질 (24GB 이상 GPU / Mac 32GB 이상)
+                            </option>
+                            <option value="mt3-30b-q8" data-i18n="localModelMt3_30bQ8Label">
+                              Hy-MT3 30B-A3B Q8, 최고 품질 (36GB 이상 GPU / Mac 48GB 이상)
+                            </option>
+                          </select>
+                          <svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row row-stack">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <label for="localProcessingSelect" class="row-label" data-i18n="localProcessingLabel"
+                            >로컬 번역 처리</label
+                          >
+                        </div>
+                        <div class="select-wrap select-wide">
+                          <select id="localProcessingSelect" class="select">
+                            <option value="sequential" data-i18n="localProcessingSequential">하나씩 번역</option>
+                            <option value="auto" data-i18n="localProcessingAuto">자동 조절</option></select
+                          ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                        </div>
+                      </div>
+                      <p class="row-help" id="localProcessingNote" hidden>
+                        <span class="chip chip-neutral" data-i18n="chipExperimental">실험 기능</span>
+                        <span data-i18n="localProcessingHint"></span>
+                      </p>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="apiSectionTitle">번역 API 키</h3>
+                  <div class="group group-pad">
+                    <div class="provider-tabs" id="providerTabs">
+                      <button type="button" class="provider-tab active" data-panel="deepl">DeepL</button>
+                      <button type="button" class="provider-tab" data-panel="openai">OpenAI</button>
+                      <button type="button" class="provider-tab" data-panel="gemini">Gemini</button>
+                      <button type="button" class="provider-tab" data-panel="claude">Claude</button>
+                      <button type="button" class="provider-tab" data-panel="custom" id="customProviderTab">
+                        커스텀
+                      </button>
+                    </div>
+
+                    <div class="provider-panel" data-panel="deepl">
+                      <div class="form-group">
+                        <label id="labelDeeplKey" class="form-label">DeepL API 키</label>
+                        <div class="input-with-toggle">
+                          <input
+                            type="password"
+                            id="deeplApiKey"
+                            class="form-input"
+                            data-i18n-placeholder="deeplApiKeyPlaceholder"
+                            placeholder="DeepL API 키를 입력하세요"
+                          />
+                          <button
+                            type="button"
+                            class="toggle-password"
+                            data-target="deeplApiKey"
+                            data-i18n-title="togglePasswordTitle"
+                            title="비밀번호 표시/숨기기"
+                          >
+                            <svg class="icon eye-icon" aria-hidden="true"><use href="#i-eye" /></svg>
+                            <svg class="icon eye-off-icon" aria-hidden="true" style="display: none">
+                              <use href="#i-eye-off" />
+                            </svg>
+                          </button>
+                        </div>
+                        <p id="deeplHelp" class="form-hint"></p>
+                      </div>
+                    </div>
+
+                    <div class="provider-panel" data-panel="openai" hidden>
+                      <div class="form-group">
+                        <label id="labelOpenaiKey" class="form-label">OpenAI API 키</label>
+                        <div class="input-with-toggle">
+                          <input
+                            type="password"
+                            id="openaiApiKey"
+                            class="form-input"
+                            data-i18n-placeholder="openaiApiKeyPlaceholder"
+                            placeholder="OpenAI API 키를 입력하세요"
+                          />
+                          <button
+                            type="button"
+                            class="toggle-password"
+                            data-target="openaiApiKey"
+                            data-i18n-title="togglePasswordTitle"
+                            title="비밀번호 표시/숨기기"
+                          >
+                            <svg class="icon eye-icon" aria-hidden="true"><use href="#i-eye" /></svg>
+                            <svg class="icon eye-off-icon" aria-hidden="true" style="display: none">
+                              <use href="#i-eye-off" />
+                            </svg>
+                          </button>
+                        </div>
+                        <p id="openaiHelp" class="form-hint"></p>
+                      </div>
+                      <div class="provider-grid">
+                        <label class="provider-field provider-field-wide">
+                          <span class="provider-field-label" id="openaiBaseUrlLabel">Base URL</span>
+                          <input
+                            type="text"
+                            id="openaiBaseUrl"
+                            class="form-input"
+                            placeholder="https://api.openai.com/v1"
+                            spellcheck="false"
+                          />
+                        </label>
+
+                        <label class="provider-field">
+                          <span id="labelOpenaiModel" class="provider-field-label">모델</span>
+                          <div class="input-with-refresh">
+                            <input
+                              type="text"
+                              id="openaiModel"
+                              class="form-input"
+                              list="openaiModelList"
+                              placeholder="gpt-6.2-sol"
+                              spellcheck="false"
+                            />
+                            <button
+                              type="button"
+                              class="model-refresh"
+                              data-method="chatgpt"
+                              data-target="openaiModel"
+                              data-list="openaiModelList"
+                              title="모델 목록 불러오기"
+                            >
+                              <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
+                            </button>
+                          </div>
+                          <datalist id="openaiModelList"></datalist>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="provider-panel" data-panel="gemini" hidden>
+                      <div class="form-group">
+                        <label id="labelGeminiKey" class="form-label">Gemini API 키</label>
+                        <div class="input-with-toggle">
+                          <input
+                            type="password"
+                            id="geminiApiKey"
+                            class="form-input"
+                            data-i18n-placeholder="geminiApiKeyPlaceholder"
+                            placeholder="Gemini API 키를 입력하세요"
+                          />
+                          <button
+                            type="button"
+                            class="toggle-password"
+                            data-target="geminiApiKey"
+                            data-i18n-title="togglePasswordTitle"
+                            title="비밀번호 표시/숨기기"
+                          >
+                            <svg class="icon eye-icon" aria-hidden="true"><use href="#i-eye" /></svg>
+                            <svg class="icon eye-off-icon" aria-hidden="true" style="display: none">
+                              <use href="#i-eye-off" />
+                            </svg>
+                          </button>
+                        </div>
+                        <p id="geminiHelp" class="form-hint"></p>
+                      </div>
+                      <div class="provider-grid">
+                        <label class="provider-field provider-field-wide">
+                          <span class="provider-field-label" id="geminiBaseUrlLabel">Base URL</span>
+                          <input
+                            type="text"
+                            id="geminiBaseUrl"
+                            class="form-input"
+                            placeholder="https://generativelanguage.googleapis.com/v1beta"
+                            spellcheck="false"
+                          />
+                        </label>
+
+                        <label class="provider-field">
+                          <span id="labelGeminiModel" class="provider-field-label">모델</span>
+                          <div class="input-with-refresh">
+                            <input
+                              type="text"
+                              id="geminiModel"
+                              class="form-input"
+                              list="geminiModelList"
+                              placeholder="gemini-4-hydrogen"
+                              spellcheck="false"
+                            />
+                            <button
+                              type="button"
+                              class="model-refresh"
+                              data-method="gemini"
+                              data-target="geminiModel"
+                              data-list="geminiModelList"
+                              title="모델 목록 불러오기"
+                            >
+                              <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
+                            </button>
+                          </div>
+                          <datalist id="geminiModelList"></datalist>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="provider-panel" data-panel="claude" hidden>
+                      <div class="form-group">
+                        <label id="labelClaudeKey" class="form-label">Claude API 키</label>
+                        <div class="input-with-toggle">
+                          <input
+                            type="password"
+                            id="claudeApiKey"
+                            class="form-input"
+                            data-i18n-placeholder="claudeApiKeyPlaceholder"
+                            placeholder="Claude API 키를 입력하세요"
+                          />
+                          <button
+                            type="button"
+                            class="toggle-password"
+                            data-target="claudeApiKey"
+                            data-i18n-title="togglePasswordTitle"
+                            title="비밀번호 표시/숨기기"
+                          >
+                            <svg class="icon eye-icon" aria-hidden="true"><use href="#i-eye" /></svg>
+                            <svg class="icon eye-off-icon" aria-hidden="true" style="display: none">
+                              <use href="#i-eye-off" />
+                            </svg>
+                          </button>
+                        </div>
+                        <p id="claudeHelp" class="form-hint"></p>
+                      </div>
+                      <div class="provider-grid">
+                        <label class="provider-field provider-field-wide">
+                          <span class="provider-field-label" id="claudeBaseUrlLabel">Base URL</span>
+                          <input
+                            type="text"
+                            id="claudeBaseUrl"
+                            class="form-input"
+                            placeholder="https://api.anthropic.com/v1"
+                            spellcheck="false"
+                          />
+                        </label>
+
+                        <label class="provider-field">
+                          <span id="labelClaudeModel" class="provider-field-label">모델</span>
+                          <div class="input-with-refresh">
+                            <input
+                              type="text"
+                              id="claudeModel"
+                              class="form-input"
+                              list="claudeModelList"
+                              placeholder="claude-sonnet-5-5"
+                              spellcheck="false"
+                            />
+                            <button
+                              type="button"
+                              class="model-refresh"
+                              data-method="claude"
+                              data-target="claudeModel"
+                              data-list="claudeModelList"
+                              title="모델 목록 불러오기"
+                            >
+                              <svg class="icon" aria-hidden="true"><use href="#i-rotate-cw" /></svg>
+                            </button>
+                          </div>
+                          <datalist id="claudeModelList"></datalist>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="provider-panel" data-panel="custom" hidden>
+                      <div class="form-group">
+                        <div class="form-group-header">
+                          <label id="labelCustomProviders" class="form-label">커스텀 공급자</label>
+                          <button type="button" id="addCustomProviderBtn" class="btn-inline">공급자 추가</button>
+                        </div>
+                        <p id="customProvidersHint" class="form-hint"></p>
+                        <div id="customProviderList" class="custom-provider-list"></div>
+                      </div>
+                    </div>
+
+                    <details class="prompt-details">
+                      <summary id="labelTranslationPrompt">번역 프롬프트</summary>
+                      <textarea
+                        id="translationPrompt"
+                        class="form-input form-textarea"
+                        rows="6"
+                        spellcheck="false"
+                      ></textarea>
+                      <p id="promptHint" class="form-hint"></p>
+                      <button type="button" id="resetPromptBtn" class="btn-inline">기본 프롬프트로 되돌리기</button>
+                      <p id="resetPromptHint" class="form-hint"></p>
+                    </details>
+                    <div id="apiKeyStatus" class="api-status"></div>
+                  </div>
+                  <div class="set-actions">
+                    <button id="testApiKeysBtn" type="button" class="btn btn-secondary">연결 테스트</button>
+                    <span class="save-feedback" id="saveFeedback" role="status" aria-live="polite"></span>
+                    <button id="saveSettingsBtn" type="button" class="btn btn-primary" disabled>저장</button>
+                  </div>
+                </section>
+              </div>
+
+              <!-- Output -->
+              <div class="set-page" data-cat="output" hidden>
+                <h2 class="set-page-title" data-i18n="catOutputDownload">출력과 다운로드</h2>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="outputSettingsTitle">출력 파일</h3>
+                  <div class="group">
+                    <div class="row row-stack">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <label class="row-label" for="outputDirectory" data-i18n="outputDirectoryLabel"
+                            >출력 폴더</label
+                          >
+                        </div>
+                        <div class="row-controls">
+                          <input
+                            id="outputDirectory"
+                            class="input"
+                            type="text"
+                            readonly
+                            data-i18n-placeholder="outputSameFolder"
+                          />
+                          <button
+                            id="chooseOutputDirectory"
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            aria-labelledby="outputChooseLabel"
+                          >
+                            <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
+                            ><span id="outputChooseLabel" data-i18n="outputChooseFolder">폴더 선택</span>
+                          </button>
+                          <button
+                            id="resetOutputDirectory"
+                            type="button"
+                            class="btn btn-ghost btn-sm"
+                            data-i18n="outputResetToSource"
+                            hidden
+                          >
+                            원본 폴더로
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="saveOriginalLabel" data-i18n="setSaveOriginal"
+                          >원문 자막도 저장</span
+                        >
+                        <p class="row-help" data-i18n="setSaveOriginalHelp"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="saveOriginalSetting"
+                          aria-labelledby="saveOriginalLabel"
+                          checked /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <label class="row-label" for="outputPolicy" data-i18n="outputPolicyLabel"
+                          >같은 이름의 파일이 있을 때</label
+                        >
+                        <p class="row-help" id="outputPolicyHelp"></p>
+                      </div>
+                      <div class="select-wrap select-wide">
+                        <select id="outputPolicy" class="select">
+                          <option value="rename" data-i18n="outputRename">새 이름으로 저장</option>
+                          <option value="skip" data-i18n="outputSkip">건너뛰기</option>
+                          <option value="overwrite" data-i18n="outputOverwrite">성공하면 바꿔 쓰기</option></select
+                        ><svg class="icon select-chev" aria-hidden="true"><use href="#i-chevron-down" /></svg>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="setDownloadSection">다운로드</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="setModelFolder">모델 저장 위치</span>
+                        <p class="row-help" data-i18n="setDownloadNote"></p>
+                      </div>
+                      <div class="row-controls">
+                        <button type="button" class="btn btn-secondary btn-sm" data-open-models-folder>
+                          <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
+                          ><span data-i18n="setOpenFolder">폴더 열기</span>
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-open-view="models">
+                          <span data-i18n="setOpenModelsView">모델 화면 열기</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <!-- Updates & privacy -->
+              <div class="set-page" data-cat="privacy" hidden>
+                <h2 class="set-page-title" data-i18n="catPrivacy">업데이트와 개인정보</h2>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="updatesSectionTitle">업데이트와 통계</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="autoUpdateLabel" data-i18n="autoUpdateLabel"
+                          >업데이트 자동 내려받기</span
+                        >
+                        <p class="row-help" data-i18n="autoUpdateDesc"></p>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="autoUpdateCheckbox"
+                          checked
+                          aria-labelledby="autoUpdateLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" id="usageStatsLabel" data-i18n="usageStatsLabel"
+                          >익명 사용 통계 보내기</span
+                        >
+                        <div class="row-help stats-help">
+                          <p data-i18n="usageStatsLead"></p>
+                          <ul class="stats-list">
+                            <li data-i18n="usageStatsSentApp"></li>
+                            <li data-i18n="usageStatsSentId"></li>
+                            <li data-i18n="usageStatsSentGpu"></li>
+                            <li data-i18n="usageStatsSentModels"></li>
+                            <li data-i18n="usageStatsSentJobs"></li>
+                          </ul>
+                          <p class="stats-never" data-i18n="usageStatsNever"></p>
+                          <p data-i18n="usageStatsIpOff"></p>
+                        </div>
+                      </div>
+                      <label class="switch"
+                        ><input
+                          type="checkbox"
+                          id="usageStatsCheckbox"
+                          checked
+                          aria-labelledby="usageStatsLabel" /><span class="switch-track"></span
+                      ></label>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <!-- About -->
+              <div class="set-page" data-cat="about" hidden>
+                <h2 class="set-page-title" data-i18n="catAbout">정보</h2>
+                <section class="set-section">
+                  <div class="group about-card">
+                    <svg class="logo-mark logo-lg" aria-hidden="true"><use href="#logo-mark" /></svg>
+                    <div class="about-text">
+                      <p class="about-name">Cueaxis</p>
+                      <p class="helper">
+                        <span data-i18n="aboutVersion">버전</span>
+                        <span id="versionBadge" class="version-badge mono">v2.6.0</span>
+                      </p>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="aboutLinks">링크</h3>
+                  <div class="group">
+                    <a class="row row-link" href="https://github.com/Blue-B/Cueaxis"
+                      ><div class="row-text"><span class="row-label">GitHub</span></div>
+                      <svg class="icon" aria-hidden="true"><use href="#i-external-link" /></svg
+                    ></a>
+                    <a class="row row-link" href="https://github.com/Blue-B/Cueaxis/blob/main/THIRD_PARTY_NOTICES.md"
+                      ><div class="row-text">
+                        <span class="row-label" data-i18n="aboutLicenses">오픈소스 라이선스</span>
+                      </div>
+                      <svg class="icon" aria-hidden="true"><use href="#i-external-link" /></svg
+                    ></a>
+                    <a class="row row-link" href="https://github.com/Blue-B/Cueaxis/issues"
+                      ><div class="row-text"><span class="row-label" data-i18n="aboutIssues">문제 신고</span></div>
+                      <svg class="icon" aria-hidden="true"><use href="#i-external-link" /></svg
+                    ></a>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" data-i18n="appDataSection">앱 데이터</h3>
+                  <div class="group">
+                    <div class="row row-stack" id="appDataRow">
+                      <div class="row-head">
+                        <div class="row-text">
+                          <span class="row-label" data-i18n="appDataLabel">앱 데이터 위치</span>
+                          <p class="row-help" data-i18n="appDataHelp">
+                            앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 이 폴더도 지우세요.
+                          </p>
+                        </div>
+                        <button id="openAppDataFolder" type="button" class="btn btn-secondary btn-sm">
+                          <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
+                          ><span data-i18n="setOpenFolder">폴더 열기</span>
+                        </button>
+                      </div>
+                      <p class="app-data-path selectable mono" id="appDataPath"></p>
+                      <p class="app-data-meta" id="appDataMeta"></p>
+                    </div>
+                  </div>
+                </section>
+                <section class="set-section">
+                  <h3 class="set-heading" id="diagnosticsHeading" data-i18n="diagnosticsTitle">문제 해결</h3>
+                  <div class="group">
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="diagnosticsCopy">진단 정보 복사</span>
+                        <p class="row-help" data-i18n="diagnosticsHint"></p>
+                      </div>
+                      <button id="copyDiagnostics" type="button" class="btn btn-secondary btn-sm">
+                        <svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg
+                        ><span data-i18n="diagnosticsCopyShort">복사</span>
+                      </button>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="reportBtn">문제 보고</span>
+                        <p class="row-help" data-i18n="reportSendNote"></p>
+                      </div>
+                      <button id="openReportSheet" type="button" class="btn btn-secondary btn-sm">
+                        <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg
+                        ><span data-i18n="reportBtn">문제 보고</span>
+                      </button>
+                    </div>
+                    <div class="row">
+                      <div class="row-text">
+                        <span class="row-label" data-i18n="errorLogOpen">오류 로그를 폴더에서 보기</span>
+                        <p class="row-help" data-i18n="errorLogHint"></p>
+                      </div>
+                      <button id="openErrorLogLocation" type="button" class="btn btn-secondary btn-sm">
+                        <svg class="icon" aria-hidden="true"><use href="#i-folder-open" /></svg
+                        ><span data-i18n="setOpenFolder">폴더 열기</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <p class="set-empty" id="settingsEmpty" hidden data-i18n="settingsNoResult">일치하는 설정이 없어요.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============ Sheets ============ -->
+    <div class="sheet-layer" id="sheetLayer" hidden>
+      <div class="sheet-backdrop" id="sheetBackdrop"></div>
+
+      <div
+        class="sheet sheet-lg sheet-wizard"
+        id="firstRunSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wizTitle"
+        hidden
+      >
+        <ol class="wiz-steps" id="wizSteps" aria-label="Setup">
+          <li data-step="1"><span class="wiz-label"></span></li>
+          <li data-step="2"><span class="wiz-label"></span></li>
+          <li data-step="3"><span class="wiz-label"></span></li>
+          <li data-step="4"><span class="wiz-label"></span></li>
+        </ol>
+        <div class="wiz-head">
+          <div class="wispy wispy-md" id="wizWispy" data-pose="downloading" aria-hidden="true"></div>
+          <h2 class="sheet-title" id="wizTitle"></h2>
+          <p class="sheet-sub" id="wizSub"></p>
+        </div>
+        <div class="wiz-body" id="wizBody"></div>
+        <div class="sheet-foot">
+          <p class="sheet-note" id="wizNote" role="status"></p>
+          <div class="sheet-buttons">
+            <button type="button" class="btn btn-ghost" id="wizLater" hidden></button>
+            <button type="button" class="btn btn-secondary" id="wizBack" hidden></button>
+            <button type="button" class="btn btn-primary" id="wizNext"></button>
           </div>
         </div>
-        <div class="modal-footer">
-          <button id="testApiKeysBtn" class="btn-modal btn-modal-secondary">연결 테스트</button>
-          <button id="saveSettingsBtn" class="btn-modal btn-modal-primary">저장</button>
+      </div>
+
+      <div
+        class="sheet sheet-lg sheet-report"
+        id="reportSheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reportTitle"
+        hidden
+      >
+        <h2 class="sheet-title sheet-title-sm" id="reportTitle"></h2>
+        <p class="sheet-sub sheet-sub-left" id="reportSub"></p>
+        <pre class="report-text" id="reportText" tabindex="0"></pre>
+        <p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
+        <p class="sheet-note" id="reportNote"></p>
+        <div class="sheet-foot">
+          <button type="button" class="link-btn" id="reportLogs"></button>
+          <div class="sheet-buttons">
+            <button type="button" class="btn btn-secondary" id="reportCopy"></button>
+            <button type="button" class="btn btn-secondary" id="reportIssue"></button>
+            <button type="button" class="btn btn-primary" id="reportSend"></button>
+            <button type="button" class="btn btn-ghost" id="reportClose"></button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="sheet sheet-sm"
+        id="confirmSheet"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirmTitle"
+        aria-describedby="confirmBody"
+        hidden
+      >
+        <div class="wispy wispy-sm sheet-wispy" id="confirmWispy" data-pose="downloading" aria-hidden="true"></div>
+        <h2 class="sheet-title sheet-title-sm" id="confirmTitle"></h2>
+        <p class="sheet-sub sheet-sub-left" id="confirmBody"></p>
+        <div class="sheet-buttons sheet-buttons-end">
+          <button type="button" class="btn btn-secondary" id="confirmCancel"></button>
+          <button type="button" class="btn btn-primary" id="confirmOk"></button>
         </div>
       </div>
     </div>
 
     <script src="../../locales/i18n.js?v=4ac67e1b"></script>
-    <script src="state.js?v=v5"></script>
-    <script src="features/logs.js?v=v5"></script>
-    <script src="features/progress.js?v=v5"></script>
-    <script src="features/queue.js?v=v5"></script>
-    <script src="features/history.js?v=v5"></script>
-    <script src="features/models.js?v=v5"></script>
-    <script src="features/settings.js?v=v5"></script>
-    <script src="features/providers.js?v=v5"></script>
-    <script src="features/processing.js?v=v5"></script>
-    <script src="index.js?v=v5"></script>
+    <script src="lang-detect.js?v=v6"></script>
+    <script src="recommend.js?v=v6"></script>
+    <script src="state.js?v=v6"></script>
+    <script src="features/logs.js?v=v6"></script>
+    <script src="features/progress.js?v=v6"></script>
+    <script src="features/queue.js?v=v6"></script>
+    <script src="features/history.js?v=v6"></script>
+    <script src="features/models.js?v=v6"></script>
+    <script src="features/settings.js?v=v6"></script>
+    <script src="features/providers.js?v=v6"></script>
+    <script src="features/processing.js?v=v6"></script>
+    <script src="features/live-doc.js?v=v6"></script>
+    <script src="features/sheets.js?v=v6"></script>
+    <script src="features/shell.js?v=v6"></script>
+    <script src="features/tour.js?v=v6"></script>
+    <script src="index.js?v=v6"></script>
   </body>
 </html>

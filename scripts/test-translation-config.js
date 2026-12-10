@@ -60,6 +60,14 @@ async function run() {
     assert.strictEqual(saved.config.enableCache, false);
     assert.strictEqual(config.loadConfig(hydrate, defaults).selectedLanguage, 'ja');
 
+    // Linux without a keyring: safeStorage's basic_text backend counts as insecure.
+    const basicTextDir = path.join(dir, 'plain-text');
+    fs.mkdirSync(basicTextDir);
+    config = loadConfigModule(basicTextDir, { ...fakeSafeStorage, getSelectedStorageBackend: () => 'basic_text' });
+    saved = config.saveConfig({ apiKey: 'plain-fake' }, hydrate, defaults);
+    assert.deepStrictEqual(saved.result, { success: true, insecure: true });
+    assert.strictEqual(config.loadConfig(hydrate, defaults).apiKey, 'plain-fake');
+
     const legacyDir = path.join(dir, 'legacy');
     fs.mkdirSync(legacyDir);
     config = loadConfigModule(legacyDir, { isEncryptionAvailable: () => false });
@@ -156,8 +164,67 @@ async function run() {
       else delete require.cache[translatorPath];
     }
 
+    // The selected local model must come back through the real hydrate in both storage formats.
+    for (const [name, storage] of [
+      ['local-model-safe', fakeSafeStorage],
+      ['local-model-legacy', { isEncryptionAvailable: () => false }],
+    ]) {
+      const modelDir = path.join(dir, name);
+      fs.mkdirSync(modelDir);
+      loadConfigModule(modelDir, storage);
+      delete require.cache[translatorPath];
+      const translator = Object.create(require(translatorPath).prototype);
+      try {
+        assert.strictEqual(translator.loadApiKeys().localModelId, 'mt3-1.8b', 'no config file: default model');
+        assert.ok(translator.saveApiKeys({ selectedLanguage: 'ja' }));
+        assert.strictEqual(
+          translator.loadApiKeys().localModelId,
+          'mt3-1.8b',
+          'config without the field: default model'
+        );
+        assert.ok(translator.saveApiKeys({ localModelId: '1.8b' }));
+        assert.strictEqual(translator.loadApiKeys().localModelId, 'mt3-1.8b', 'Hy-MT2 1.8B moves to Hy-MT3 1.8B');
+        assert.ok(translator.saveApiKeys({ localModelId: 'mt3-7b-q4' }));
+        assert.strictEqual(translator.apiKeys.localModelId, 'mt3-7b-q4');
+        assert.strictEqual(translator.loadApiKeys().localModelId, 'mt3-7b-q4', 'saved model must survive a reload');
+        assert.ok(translator.saveApiKeys({ selectedTranslation: 'local', uiLanguage: 'en' }));
+        assert.strictEqual(
+          translator.loadApiKeys().localModelId,
+          'mt3-7b-q4',
+          'saving other fields must keep the model'
+        );
+        assert.ok(translator.saveApiKeys({ localModelId: '7b' }));
+        assert.strictEqual(translator.loadApiKeys().localModelId, 'mt3-7b-q6', 'Hy-MT2 7B Q6 moves to Hy-MT3 7B Q6');
+        for (const unknown of ['9b', 'constructor', '__proto__', 7, null, '']) {
+          assert.ok(translator.saveApiKeys({ localModelId: unknown }));
+          assert.strictEqual(
+            translator.loadApiKeys().localModelId,
+            'mt3-1.8b',
+            `unknown id ${String(unknown)}: default`
+          );
+        }
+      } finally {
+        delete require.cache[translatorPath];
+      }
+    }
+    // A model saved under the legacy AES file is still there after the move to safeStorage.
+    const movedDir = path.join(dir, 'local-model-legacy');
+    loadConfigModule(movedDir, { isEncryptionAvailable: () => false });
+    delete require.cache[translatorPath];
+    try {
+      assert.ok(Object.create(require(translatorPath).prototype).saveApiKeys({ localModelId: 'mt3-7b-q4' }));
+      loadConfigModule(movedDir, fakeSafeStorage);
+      delete require.cache[translatorPath];
+      const moved = Object.create(require(translatorPath).prototype);
+      assert.strictEqual(moved.loadApiKeys().localModelId, 'mt3-7b-q4');
+      assert.ok(fs.existsSync(path.join(movedDir, 'translation-config-safe.json')));
+      assert.strictEqual(moved.loadApiKeys().localModelId, 'mt3-7b-q4', 'safeStorage copy keeps the model');
+    } finally {
+      delete require.cache[translatorPath];
+    }
+
     console.log(
-      '[TranslationConfig] safeStorage, legacy/plain migration, merge, failed-save, and logger trim pass (ok)'
+      '[TranslationConfig] safeStorage, legacy/plain migration, merge, local model choice, failed-save, and logger trim pass (ok)'
     );
   } finally {
     require(loggerModulePath).setElectronApp(

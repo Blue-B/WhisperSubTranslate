@@ -3,9 +3,10 @@ const deepl = require('deepl-node');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { wrapCuesForDisplay } = require('./srt-cleanup');
+const { applySrtCleanup, removeTrailingPeriods, wrapCuesForDisplay } = require('./srt-cleanup');
 const MyMemoryTranslator = require('./mymemory-translator');
 const localTranslator = require('./local-translator');
+const { splitSpeakerDash } = require('./speaker-diarization');
 const errLogger = require('./error-logger');
 const translationConfig = require('./translation-config');
 const { writeFileAtomic } = require('./file-safety');
@@ -16,41 +17,66 @@ const { writeFileAtomic } = require('./file-safety');
 const PROVIDER_DEFAULTS = {
   openai: {
     baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-6-sol',
+    model: 'gpt-6.2-sol',
   },
   gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-4-hydrogen',
   },
   claude: {
     baseUrl: 'https://api.anthropic.com/v1',
-    model: 'claude-opus-5-5',
+    model: 'claude-sonnet-5-5',
   },
 };
 
-// 키 없이도 드롭다운에서 고를 수 있는 모델 목록 (공식 문서 확인: 2026-09-27).
+// 키 없이도 드롭다운에서 고를 수 있는 모델 목록 (공식 문서 확인: 2026-12-05).
 // 키가 등록되면 models API로 최신 목록을 받아와 이 목록을 대체한다.
 const PROVIDER_MODEL_PRESETS = {
-  openai: ['gpt-6-sol', 'gpt-6-luna', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5'],
+  openai: ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-5.6-sol'],
   gemini: [
+    'gemini-4-carbon',
+    'gemini-4-neon',
+    'gemini-4-hydrogen',
     'gemini-3.8-flash',
-    'gemini-3.7-flash',
     'gemini-3.6-flash',
-    'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
-    'gemini-3.1-pro-preview',
+    'gemini-3.1-pro-preview', // preview
   ],
   claude: [
+    'claude-fable-5-2',
     'claude-opus-5-5',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
     'claude-fable-5-1',
     'claude-opus-5',
     'claude-sonnet-5',
-    'claude-fable-5',
-    'claude-haiku-4-5',
-    'claude-opus-4-8',
-    'claude-opus-4-5',
   ],
 };
+
+// Saved model ids that the provider has retired or that no longer appear in its model list move to their successor
+// when settings load. Any other id, including one typed by hand, stays exactly as the user saved it.
+const MODEL_ID_MIGRATIONS = {
+  claude: { 'claude-opus-4-5': 'claude-opus-5-5', 'claude-haiku-4-5': 'claude-haiku-5-5' },
+  gemini: { 'gemini-3.7-flash': 'gemini-3.8-flash', 'gemini-3.5-flash': 'gemini-3.6-flash' },
+};
+
+function migrateModelId(provider, id) {
+  const table = MODEL_ID_MIGRATIONS[provider] || {};
+  const value = typeof id === 'string' ? id.trim() : '';
+  if (Object.hasOwn(table, value)) return table[value];
+  // Dated snapshots of a retired id (claude-opus-4-5-20251101, claude-haiku-4-5-20251001) follow it too.
+  const dated = /^(claude-(?:opus|haiku)-4-5)-\d{8}$/.exec(value);
+  return dated ? table[dated[1]] : id;
+}
+
+// Per-model request settings that keep every preset valid (no live calls: covered by mocked tests).
+function openAiReasoning(model) {
+  // gpt-6.2 rejects reasoning effort "none": use "low" and leave room for the reasoning tokens.
+  if (/^gpt-6\.2-/.test(model) || /^gpt-6-astra(?:-|$)/.test(model)) return { effort: 'low', minTokens: 4096 };
+  // gpt-6-sol/luna, gpt-6.1-terra and gpt-6.1-sol accept "none".
+  if (/^gpt-6(?:\.1)?-(?:sol|luna|terra)(?:-|$)/.test(model)) return { effort: 'none', minTokens: 0 };
+  return null;
+}
 
 const DEFAULT_SYSTEM_PROMPT = `You are a professional subtitle translator specializing in natural, contextual translation to {{targetLang}}.
 
@@ -142,6 +168,18 @@ function isOfficialOpenAI(baseUrl) {
   }
 }
 
+// The first-run setup remembers which models it is downloading, so a restart returns to that step.
+function sanitizeFirstRunWizard(value) {
+  const id = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(v) ? v : '');
+  if (!value || typeof value !== 'object') return null;
+  // Back from the downloads: the setup is unfinished and starts again from the beginning.
+  if (value.step === 'pick') return { step: 'pick' };
+  if (value.step !== 'download') return null;
+  const speech = id(value.speech);
+  const translation = id(value.translation);
+  return speech && translation ? { step: 'download', speech, translation } : null;
+}
+
 function normalizeCustomProviders(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -161,6 +199,15 @@ function normalizeCustomProviders(list) {
         prompt: String(provider.prompt || ''),
       };
     });
+}
+
+// JSON.parse with the error the context-aware callers report.
+function parseContextAwareJsonText(text) {
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    throw new Error(`Invalid context-aware translation response: ${cause.message}`, { cause });
+  }
 }
 
 class EnhancedSubtitleTranslator {
@@ -244,10 +291,10 @@ class EnhancedSubtitleTranslator {
       openaiModel: config.openaiModel || PROVIDER_DEFAULTS.openai.model,
       openaiBaseUrl: config.openaiBaseUrl || PROVIDER_DEFAULTS.openai.baseUrl,
       gemini: config.gemini || '',
-      geminiModel: config.geminiModel || PROVIDER_DEFAULTS.gemini.model,
+      geminiModel: migrateModelId('gemini', config.geminiModel) || PROVIDER_DEFAULTS.gemini.model,
       geminiBaseUrl: config.geminiBaseUrl || PROVIDER_DEFAULTS.gemini.baseUrl,
       claude: config.claude || '',
-      claudeModel: config.claudeModel || PROVIDER_DEFAULTS.claude.model,
+      claudeModel: migrateModelId('claude', config.claudeModel) || PROVIDER_DEFAULTS.claude.model,
       claudeBaseUrl: config.claudeBaseUrl || PROVIDER_DEFAULTS.claude.baseUrl,
       translationPrompt: config.translationPrompt || '',
       contextPrompt: config.contextPrompt || '',
@@ -256,13 +303,18 @@ class EnhancedSubtitleTranslator {
       enableCache: config.enableCache !== false,
       batchTranslation: config.batchTranslation !== false,
       localProcessingMode: config.localProcessingMode === 'auto' ? 'auto' : 'sequential',
+      localModelId: localTranslator.resolveModelId(config.localModelId),
       maxConcurrent: config.maxConcurrent || this.getOptimalConcurrency(),
-      uiLanguage: config.uiLanguage || 'ko',
+      uiLanguage: config.uiLanguage || '', // '' = never chosen: the renderer follows the system language
+      firstRunDone: config.firstRunDone === true,
+      firstRunWizard: sanitizeFirstRunWizard(config.firstRunWizard),
       selectedModel: config.selectedModel || '',
       selectedLanguage: config.selectedLanguage || '',
       selectedDevice: config.selectedDevice || '',
       selectedTranslation: config.selectedTranslation === 'chatgpt-nano' ? 'chatgpt' : config.selectedTranslation || '',
       selectedTargetLanguage: config.selectedTargetLanguage || '',
+      autoDownloadUpdates: config.autoDownloadUpdates !== false,
+      usageStats: config.usageStats !== false,
     };
   }
 
@@ -292,8 +344,13 @@ class EnhancedSubtitleTranslator {
       enableCache: true,
       batchTranslation: true,
       localProcessingMode: 'sequential',
+      localModelId: localTranslator.DEFAULT_MODEL_ID,
       maxConcurrent: this.getOptimalConcurrency(),
-      uiLanguage: 'ko',
+      uiLanguage: '',
+      firstRunDone: false,
+      firstRunWizard: null,
+      autoDownloadUpdates: true,
+      usageStats: true,
     };
   }
 
@@ -556,15 +613,11 @@ class EnhancedSubtitleTranslator {
     // 캐시 확인
     const cached = this.getCachedTranslation(text, 'deepl', targetLang, sourceLang, context || false);
     if (cached) {
-      console.log('[DeepL Cache Hit]', {
-        text: text.substring(0, 30) + '...',
-        cached: true,
-      });
+      console.log('[DeepL Cache Hit]');
       return cached;
     }
 
     console.log('[DeepL Translation]', {
-      text: text.substring(0, 50) + '...',
       targetLang,
       textLength: text.length,
     });
@@ -591,8 +644,6 @@ class EnhancedSubtitleTranslator {
       const duration = Date.now() - startTime;
 
       console.log('[DeepL Success]', {
-        original: text.substring(0, 30) + '...',
-        translated: translation.substring(0, 30) + '...',
         duration: `${duration}ms`,
         chars: text.length,
       });
@@ -602,7 +653,6 @@ class EnhancedSubtitleTranslator {
       return translation;
     } catch (error) {
       console.error('[DeepL Translation Failed]', {
-        text: text.substring(0, 50) + '...',
         error: error.message,
       });
       this.logError('DeepL translation failed', error);
@@ -721,7 +771,7 @@ class EnhancedSubtitleTranslator {
       const id = modelId(entry).toLowerCase();
       return (
         entry?.supportedGenerationMethods?.includes('generateContent') &&
-        /^gemini-(?:\d[\w.]*-)?(?:flash|pro)(?:-|$)/.test(id) &&
+        /^gemini-(?:\d[\w.]*-)?(?:flash|pro|carbon|neon|hydrogen)(?:-|$)/.test(id) &&
         !/(?:^|-)(?:image|audio|tts|live)(?:-|$)/.test(id)
       );
     });
@@ -739,7 +789,8 @@ class EnhancedSubtitleTranslator {
     if (!provider.baseUrl) throw new Error(`${provider.label} base URL is not configured.`);
 
     if (provider.format === 'anthropic') {
-      const alwaysThinking = /^claude-(?:opus-5-5|fable-5)(?:-|$)/.test(provider.model);
+      // Opus/Sonnet/Haiku 5.5 and Fable think adaptively and cannot switch thinking off: ask for low effort.
+      const alwaysThinking = /^claude-(?:opus-5-5|sonnet-5-5|haiku-5-5|fable-5)(?:-|$)/.test(provider.model);
       const response = await axios.post(
         `${provider.baseUrl}/messages`,
         {
@@ -773,7 +824,7 @@ class EnhancedSubtitleTranslator {
           system_instruction: { parts: [{ text: system }] },
           contents: [{ parts: [{ text: user }] }],
           // Gemini 3.8 removes sampling controls; leave defaults on older models too.
-          generationConfig: /^gemini-3[.-]/.test(provider.model)
+          generationConfig: /^gemini-[34][.-]/.test(provider.model)
             ? { maxOutputTokens: Math.max(4096, maxTokens), thinkingConfig: { thinkingLevel: 'low' } }
             : { maxOutputTokens: maxTokens },
         },
@@ -806,10 +857,10 @@ class EnhancedSubtitleTranslator {
     };
     if (isOfficialOpenAI(provider.baseUrl)) {
       body.max_completion_tokens = maxTokens;
-      if (/^gpt-6-(?:sol|luna)(?:-|$)/.test(provider.model)) body.reasoning_effort = 'none';
-      if (/^gpt-6-astra(?:-|$)/.test(provider.model)) {
-        body.reasoning_effort = 'low';
-        body.max_completion_tokens = Math.max(4096, maxTokens);
+      const reasoning = openAiReasoning(provider.model);
+      if (reasoning) {
+        body.reasoning_effort = reasoning.effort;
+        body.max_completion_tokens = Math.max(reasoning.minTokens, maxTokens);
       }
     } else {
       body.max_tokens = maxTokens;
@@ -835,11 +886,11 @@ class EnhancedSubtitleTranslator {
 
     const cached = this.getCachedTranslation(text, provider.cacheKey, targetLang, sourceLang);
     if (cached) {
-      console.log(`[${provider.label} Cache Hit]`, { text: text.substring(0, 30) + '...', cached: true });
+      console.log(`[${provider.label} Cache Hit]`);
       return cached;
     }
 
-    console.log(`[${provider.label}] "${text.substring(0, 40)}..." → ${targetLang}`);
+    console.log(`[${provider.label}] → ${targetLang}`);
     // MED-4: 공급자 포맷(openai/anthropic/gemini)별 스로틀 간격을 쓴다.
     await this.throttleRequest(provider.format);
 
@@ -870,12 +921,9 @@ class EnhancedSubtitleTranslator {
 
       // 빈 응답이면 에러를 던져 폴백 서비스로 넘긴다.
       if (!content || content.trim().length === 0) {
-        const errorInfo = {
-          original: text.substring(0, 40) + '...',
-          finishReason,
-          responsePreview: JSON.stringify(raw).substring(0, 300),
-        };
-        console.error(`[${provider.label} Empty Response]`, errorInfo);
+        // The log file never gets subtitle text or the provider's raw answer (it may quote the text): lengths only.
+        const errorInfo = { originalLength: text.length, finishReason };
+        console.error(`[${provider.label} Empty Response]`, errorInfo, JSON.stringify(raw).substring(0, 300));
         this.logError(`${provider.label} empty response`, new Error(JSON.stringify(errorInfo)));
         throw new Error(`${provider.label} returned empty translation (finish_reason: ${finishReason})`);
       }
@@ -883,8 +931,6 @@ class EnhancedSubtitleTranslator {
       const translation = this.sanitizeTranslationText(content);
 
       console.log(`[${provider.label} OK]`, {
-        original: text.substring(0, 30) + '...',
-        translated: translation.substring(0, 30) + '...',
         time: `${Date.now() - startTime}ms`,
       });
 
@@ -1003,7 +1049,7 @@ class EnhancedSubtitleTranslator {
         }
       } catch (err) {
         this.throwIfAborted();
-        console.error(`[${m.name} Translation Failed] "${text.substring(0, 40)}..." - ${err.message}`);
+        console.error(`[${m.name} Translation Failed] ${err.message}`);
 
         // 429/쿼터 초과면 즉시 중단하지 않고 다음 서비스로 넘어간다 (F2).
         const is429Error = isQuotaError(err.message);
@@ -1026,7 +1072,7 @@ class EnhancedSubtitleTranslator {
     // 모든 서비스가 실패했을 때 최후의 수단 - 기본 번역 서비스로 재시도
     // (쿼터 초과는 아래에서 삼키지 않고 전파한다 — 할당량이면 나머지 줄도 전부
     //  실패하므로 명확한 에러가 맞다. 일시 장애만 원문 유지 passthrough.)
-    console.warn(`[Final Attempt] All services failed, trying MyMemory as last resort: "${text.substring(0, 40)}..."`);
+    console.warn('[Final Attempt] All services failed, trying MyMemory as last resort');
     try {
       return await this.translateWithMyMemory(
         text,
@@ -1035,7 +1081,7 @@ class EnhancedSubtitleTranslator {
       );
     } catch (finalErr) {
       this.throwIfAborted();
-      console.error(`[Final Attempt Failed] "${text.substring(0, 40)}..." - ${finalErr.message}`);
+      console.error(`[Final Attempt Failed] ${finalErr.message}`);
       // 쿼터 초과는 폴백이 끝난 뒤에도 삼키지 않는다: 할당량이면 다른 줄도
       // 전부 실패할 것이므로 원문 반환 대신 명확한 에러로 전파한다.
       // (일시 장애/네트워크 오류만 원문 유지 passthrough)
@@ -1087,11 +1133,11 @@ class EnhancedSubtitleTranslator {
       hu: 'Hungarian (Magyar)',
       ar: 'Arabic (العربية)',
       pl: 'Polish (Polski)',
-      tr: 'Turkish (Türkçe)',
       fa: 'Persian (فارسی)',
       hi: 'Hindi (हिन्दी)',
       th: 'Thai (ไทย)',
       vi: 'Vietnamese (Tiếng Việt)',
+      tr: 'Turkish (Türkçe)',
       // translateAuto 기본값이 'KO'(대문자)로 올 수 있어 유지.
       // 하이픈/영문 키(ko-KR, en-US, zh-CN 등)는 translation IPC TARGET_LANG_RE가
       // 소문자 2~8자만 허용하므로 도달 불가 — 별도 키를 둘 필요 없다.
@@ -1128,11 +1174,7 @@ class EnhancedSubtitleTranslator {
       content = content.slice(firstBrace, lastBrace + 1);
     }
 
-    try {
-      return JSON.parse(content);
-    } catch (error) {
-      throw new Error(`Invalid context-aware translation response: ${error.message}`, { cause: error });
-    }
+    return parseContextAwareJsonText(content);
   }
 
   buildContextAwarePrompt(batch, targetLang, context) {
@@ -1341,7 +1383,7 @@ ${lines}`;
         for (let i = 0; i < texts.length; i++) {
           if (this._aborted) throw new Error('ABORTED: Translation stopped by user');
           try {
-            console.log(`[Batch Translation] ${i + 1}/${texts.length}: ${texts[i].substring(0, 40)}...`);
+            console.log(`[Batch Translation] ${i + 1}/${texts.length}`);
 
             const localResult = localResults ? await localResults.next() : null;
             if (localResults && (localResult.done || localResult.value.index !== i)) {
@@ -1354,7 +1396,7 @@ ${lines}`;
             results.push(result);
             if (preferredMethod === 'local') localProcessed++;
 
-            console.log(`[Batch Success] ${i + 1}/${texts.length}: ${result.substring(0, 40)}...`);
+            console.log(`[Batch Success] ${i + 1}/${texts.length}`);
 
             // 진행률 업데이트
             if (progressCallback) {
@@ -1399,6 +1441,10 @@ ${lines}`;
                 );
               }
               console.warn(`[Local] segment failed, keeping original (no online fallback): ${i + 1}/${texts.length}`);
+              // 원문이 그대로 남는 줄을 사용자 로그에도 남긴다(조용히 일본어가 섞이지 않게).
+              localTranslator.notifyUser(
+                `로컬 번역: 번역하지 못한 줄은 원문 그대로 둡니다 (${i + 1}/${texts.length} "${texts[i].substring(0, 40)}")`
+              );
             } else {
               // 재시도는 translateAuto(전체 폴백 체인: 선호+mymemory+deepl+LLM)를
               // 재호출하지 않는다 — 실패한 줄에 대해 구체적 폴백 서비스만 1회 직접
@@ -1445,7 +1491,7 @@ ${lines}`;
                       );
                     }, texts[i]);
                   }
-                  console.log(`[Retry Success] ${i + 1}/${texts.length}: ${retryResult.substring(0, 40)}...`);
+                  console.log(`[Retry Success] ${i + 1}/${texts.length}`);
                   break; // 성공하면 재시도 중단
                 } catch (retryError) {
                   console.error(`[Retry Failed] ${i + 1}/${texts.length}: ${retryError.message}`);
@@ -1525,7 +1571,7 @@ ${lines}`;
           const currentIndex = textIndex + 1;
 
           try {
-            console.log(`[Parallel Translation] ${currentIndex}/${texts.length}: ${text.substring(0, 40)}...`);
+            console.log(`[Parallel Translation] ${currentIndex}/${texts.length}`);
 
             const result = await this.translateAuto(
               text,
@@ -1536,7 +1582,7 @@ ${lines}`;
             );
             batchResults.push(result);
 
-            console.log(`[Parallel Success] ${currentIndex}/${texts.length}: ${result.substring(0, 40)}...`);
+            console.log(`[Parallel Success] ${currentIndex}/${texts.length}`);
 
             // 진행률 콜백 호출
             if (progressCallback) {
@@ -1548,9 +1594,7 @@ ${lines}`;
               });
             }
           } catch (error) {
-            console.error(
-              `[Parallel Failed] ${currentIndex}/${texts.length}: "${text.substring(0, 40)}..." - ${error.message}`
-            );
+            console.error(`[Parallel Failed] ${currentIndex}/${texts.length}: ${error.message}`);
 
             // 429 에러 (할당량 초과) 체크 - 심각한 에러이므로 즉시 중지
             // (isQuotaError로 통일: daily limit/rate limit/api_quota_exceeded/resource_exhausted 포함)
@@ -1602,9 +1646,7 @@ ${lines}`;
                     );
                   }, text);
                 }
-                console.log(
-                  `[Parallel Retry Success] ${currentIndex}/${texts.length}: ${retryResult.substring(0, 40)}...`
-                );
+                console.log(`[Parallel Retry Success] ${currentIndex}/${texts.length}`);
                 break; // 성공하면 재시도 중단
               } catch (retryError) {
                 console.error(
@@ -1664,7 +1706,8 @@ ${lines}`;
       // 타임링은 추출 단계(토큰 끝시각)에서 이미 실발화에 맞춰졌으므로, 여기서 시간 비례
       // 추측 분할(싱크 드리프트 유발)은 하지 않는다. 큐(타임스탬프) 구조는 그대로 둔다.
       this.throwIfAborted(signal);
-      const displayContent = wrapCuesForDisplay(translatedContent);
+      // 한국어·일본어·중국어로 옮긴 자막은 받아쓰기와 같이 큐 끝 마침표를 뺀다(removeTrailingPeriods).
+      const displayContent = wrapCuesForDisplay(removeTrailingPeriods(translatedContent, targetLang));
       return writeFileAtomic(outputPath, displayContent, outputOptions.policy || 'overwrite');
     } catch (error) {
       this.logError('SRT file translation failed', error);
@@ -1710,10 +1753,24 @@ ${lines}`;
     progressCallback = null,
     sourceLang = null
   ) {
+    // Hy-MT cannot translate into every language the UI offers: refuse before any prompt is sent.
+    if (method === 'local' && !localTranslator.isSupportedTargetLang(targetLang || 'ko'))
+      throw new Error(`LOCAL_UNSUPPORTED_LANGUAGE: ${targetLang}`);
+    // Held or repeated vocal sounds are not dialogue in any source language (each script has its own rule): every engine
+    // translates only the spoken rest of a cue, and a vocal-only cue is dropped (cues renumbered, timings kept).
+    // The source SRT keeps them.
+    const spoken = applySrtCleanup(srtContent, { removeVocalizations: true });
+    if (!spoken.trim() && srtContent.trim())
+      throw new Error(
+        'NO_DIALOGUE: every subtitle line is a held or repeated vocal sound; no translated file was written'
+      );
+    srtContent = spoken;
     const lines = srtContent.split('\n');
     const translatedLines = [];
     const textsToTranslate = [];
     const textIndices = [];
+    // 큐 맨 앞의 '-'는 떼고 번역한 뒤 다시 붙인다. 화자 표시 설정은 추출 때 '-'를 넣을지만 정하고, 이미 있는 '-'는 설정과 상관없이 지킨다.
+    const speakerStarts = new Set();
 
     let i = 0;
 
@@ -1764,14 +1821,20 @@ ${lines}`;
         j++;
       }
 
+      // 뒷줄도 '-'로 시작하는 큐(한 큐에 두 화자)는 종전대로 설정을 켰을 때만 첫 '-'를 뗀다.
+      const speaker =
+        this.speakerDashes || !/\n-/.test(subtitleText)
+          ? splitSpeakerDash(subtitleText)
+          : { dash: false, text: subtitleText };
       // 숫자만 있는 자막과 비대사 부분은 기존처럼 번역하지 않고 유지한다.
-      if (/^[\d\s]+$/.test(subtitleText) || this.isNonDialogue(subtitleText)) {
+      if (/^[\d\s]+$/.test(speaker.text) || this.isNonDialogue(speaker.text)) {
         translatedLines.push(subtitleText);
-        console.log('[Non-Dialogue] Skipping translation:', subtitleText.substring(0, 30) + '...');
+        console.log('[Non-Dialogue] Skipping translation');
       } else {
+        if (speaker.dash) speakerStarts.add(textsToTranslate.length);
         // 번역 대상에 추가. 화면 줄바꿈(한 큐 안 여러 줄)은 하나의 발화이므로
         // 공백으로 합쳐 완결 문장으로 번역기에 전달(파편 번역 방지). 출력은 다시 줄바꿈됨.
-        textsToTranslate.push(subtitleText.replace(/\s*\n\s*/g, ' '));
+        textsToTranslate.push(speaker.text.replace(/\s*\n\s*/g, ' '));
         textIndices.push(translatedLines.length);
         translatedLines.push(null); // 나중에 채울 자리 예약
       }
@@ -1804,19 +1867,22 @@ ${lines}`;
     ) {
       throw new Error('EMPTY_TRANSLATION: Missing translated dialogue');
     }
-    // 3단계: 결과 삽입
+    // 3단계: 결과 삽입. 화자 '-'는 한·중·일 자막 관례대로 붙이고, 그 밖의 언어는 '- '로 띄운다.
+    const speakerDash = /^(ko|ja|zh)/i.test(targetLang || '') ? '-' : '- ';
     for (let k = 0; k < translatedTexts.length; k++) {
       const index = textIndices[k];
-      translatedLines[index] = translatedTexts[k];
-
-      if (progressCallback) {
-        progressCallback({
-          stage: 'translating',
-          current: k + 1,
-          total: textsToTranslate.length,
-          text: textsToTranslate[k].substring(0, 50) + '...',
-        });
-      }
+      translatedLines[index] = speakerStarts.has(k)
+        ? `${speakerDash}${splitSpeakerDash(translatedTexts[k]).text}`
+        : translatedTexts[k];
+    }
+    // The batches reported their progress as they came back: one closing event, not one per line all at once.
+    if (progressCallback && textsToTranslate.length) {
+      progressCallback({
+        stage: 'translating',
+        current: textsToTranslate.length,
+        total: textsToTranslate.length,
+        text: textsToTranslate[textsToTranslate.length - 1].substring(0, 50) + '...',
+      });
     }
 
     // 안전망: 로컬 모델 크래시/echo 등으로 모든(또는 대부분) 세그먼트가 원문 그대로면
@@ -2041,4 +2107,6 @@ module.exports.DEFAULT_SYSTEM_PROMPT = DEFAULT_SYSTEM_PROMPT;
 module.exports.DEFAULT_CONTEXT_SYSTEM_PROMPT = DEFAULT_CONTEXT_SYSTEM_PROMPT;
 module.exports.PROVIDER_DEFAULTS = PROVIDER_DEFAULTS;
 module.exports.PROVIDER_MODEL_PRESETS = PROVIDER_MODEL_PRESETS;
+module.exports.migrateModelId = migrateModelId;
+module.exports.openAiReasoning = openAiReasoning;
 module.exports.PROVIDER_FORMATS = PROVIDER_FORMATS;

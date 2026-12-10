@@ -26,7 +26,7 @@ if (!raw) {
 const version = raw.replace(/^v/, ''); // 2.0.1
 const vtag = `v${version}`;
 const root = path.join(__dirname, '..');
-const assetName = `WhisperSubTranslate-${vtag}-win-x64.zip`;
+const assetName = `Cueaxis-${vtag}-win-x64.zip`;
 
 let body;
 const notesFile = path.join(root, 'release-notes', `${vtag}.md`);
@@ -62,7 +62,7 @@ if (fs.existsSync(notesFile)) {
     '',
     '---',
     '',
-    `**Download (Windows portable):** \`${assetName}\` — unzip and run \`WhisperSubTranslate.exe\`.`,
+    `**Download (Windows portable):** \`${assetName}\` — unzip and run \`Cueaxis.exe\`.`,
   ].join('\n');
   console.error(`[release-notes] built from docs/CHANGELOG.md section [${version}]`);
 }

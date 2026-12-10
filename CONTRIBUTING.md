@@ -1,8 +1,15 @@
-# Contributing to WhisperSubTranslate
+# Contributing to Cueaxis
 
 Thanks for helping out. This guide covers the code layout, development checks,
 branching, commit style, and manual testing. To add a UI language or
 translation target, see the [Translation Guide](docs/TRANSLATION.md).
+
+## Contributor terms
+
+By submitting a contribution (code, documentation, translations or other
+material) you license it to the maintainer under GPL-3.0, and you also grant the
+maintainer the right to relicense it under other terms, including in commercial
+or closed-source editions. You keep the copyright in your contribution.
 
 ## Branching model
 
@@ -137,7 +144,7 @@ ZIP, including its native backends. A build or a boot-only test is not enough.
 | Extraction + translation | End-to-end result and final SRT naming                    |
 | Model download           | Missing model path; cancel/stop mid-download              |
 | I18N switch              | Target-language label and modal texts update correctly    |
-| Translation engines      | MyMemory (no key), DeepL/OpenAI (with keys), local Hy-MT2 |
+| Translation engines      | MyMemory (no key), DeepL/OpenAI (with keys), local Hy-MT3 |
 | Build                    | `npm run build-win` completes                             |
 
 ## Pull Request checklist
@@ -165,7 +172,7 @@ cmake -B build && cmake --build build --config Release
 cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release
 
 # Copy the binary into the app
-cp build/bin/whisper-cli /path/to/WhisperSubTranslate/whisper-cpp/
+cp build/bin/whisper-cli /path/to/Cueaxis/whisper-cpp/
 ```
 
 On Windows, if the automatic download during `npm install` fails, download a build from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases) and extract it into the `whisper-cpp/` folder.

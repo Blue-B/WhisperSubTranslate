@@ -10,12 +10,16 @@ on:
     tags:
       - 'v*'
 
+# 빌드 잡은 읽기 토큰만 갖는다(npm ci가 의존성 install 스크립트를 실행하므로).
+# 릴리스를 만드는 쓰기 토큰은 저장소 코드를 실행하지 않는 publish 잡에만 준다.
 permissions:
-  contents: write # required to create the release
+  contents: read
 
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -54,16 +58,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # electron-builder config copies ./ffprobe.exe as an extraResource, but
-      # the binary is gitignored. Stage it from the ffprobe-static package.
-      - name: Stage ffprobe.exe at repo root
-        shell: pwsh
-        run: |
-          $src = "node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe"
-          if (-not (Test-Path $src)) { throw "ffprobe-static binary missing: $src" }
-          Copy-Item $src "ffprobe.exe" -Force
-          Write-Host "Staged ffprobe.exe ($((Get-Item ffprobe.exe).Length) bytes)"
-
       - name: Sanity-check whisper-cpp download
         shell: pwsh
         run: |
@@ -101,6 +95,9 @@ jobs:
             }
             Write-Host "CPU fallback build present"
           }
+          # 동봉 ffmpeg가 scripts/postinstall.js의 FFMPEG_STATIC_MANIFEST 고정값과 같은지 다시 확인한다.
+          node -e "require('./scripts/postinstall').verifyFfmpegStatic().then(() => console.log('ffmpeg-static pin OK'), (e) => { console.error(e.message); process.exit(1); })"
+          if ($LASTEXITCODE -ne 0) { Write-Error "ffmpeg-static binary does not match its pinned SHA-256; aborting release"; exit 1 }
           # postinstall이 실패 흔적(install-failed.txt)을 남겼으면 abort.
           if (Test-Path "whisper-cpp/install-failed.txt") {
             Write-Error "postinstall recorded a failure (whisper-cpp/install-failed.txt); aborting release"
@@ -210,20 +207,35 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path "dist2/win-unpacked")) { throw "dist2/win-unpacked not found - build failed?" }
-          Compress-Archive -Path "dist2/win-unpacked/*" -DestinationPath $zip -Force
+          # Maximum deflate via the 7za that electron-builder already ships: ~2.7% smaller than the
+          # default PowerShell zip, and the in-app updater (tar.exe) extracts it identically.
+          $sevenZip = (Resolve-Path "node_modules/7zip-bin/win/x64/7za.exe").Path
+          $zipPath = Join-Path (Get-Location).Path $zip
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Push-Location "dist2/win-unpacked"
+          & $sevenZip a -tzip -mm=Deflate -mx=9 -mmt=on $zipPath "*"
+          $sevenZipExit = $LASTEXITCODE
+          Pop-Location
+          if ($sevenZipExit -ne 0) { throw "7za failed with exit code $sevenZipExit" }
           Write-Host "Created $zip ($((Get-Item $zip).Length) bytes)"
+          # The partial update's file list (<zip>.files.json) and the raw exe (<zip base>.exe.bin): the app
+          # downloads only the files and exe blocks that changed. Every zip entry is checked against the folder.
+          node scripts/update-manifest.js dist2/win-unpacked $zip
+          if ($LASTEXITCODE -ne 0) { throw "update-manifest failed" }
 
-      # afterPack.js의 CUDA DLL 복사 등은 실패해도 빌드가 죽지 않으므로("never
-      # throws"), 압축 결과물 안에 필수 항목이 실제로 있는지 언팩해 확인한다.
+      # Verify shared CUDA runtime and both backends in the release archive.
       - name: Verify packaged zip layout
         shell: pwsh
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
+          # GitHub release assets must be under 2 GiB.
+          $zipBytes = (Get-Item $zip).Length
+          if ($zipBytes -ge 2147483648) { throw "zip is $zipBytes bytes (limit 2 GiB)" }
           $checkDir = "$env:RUNNER_TEMP/zip-layout-check"
           if (Test-Path $checkDir) { Remove-Item $checkDir -Recurse -Force }
           Expand-Archive -Path $zip -DestinationPath $checkDir -Force
@@ -232,17 +244,52 @@ jobs:
             "resources/LICENSE",
             "resources/THIRD_PARTY_NOTICES.md",
             "resources/nya.wav",
-            "resources/ffprobe.exe",
+            "resources/app.asar.unpacked/node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe",
             "resources/whisper-cpp/vulkan/whisper-cli.exe",
             "resources/whisper-cpp/vulkan/ggml-vulkan.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cudart64_12.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cublas64_12.dll",
-            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-cuda/bins/win-x64-cuda/cublasLt64_12.dll"
+            "resources/whisper-cpp/whisper-vad-speech-segments.exe",
+            "resources/whisper-cpp/ggml-silero-v6.2.0.bin",
+            # The CUDA pack is a separate asset; the app zip must still run on CPU and Vulkan by itself.
+            "resources/whisper-cpp/whisper-cli.exe",
+            "resources/whisper-cpp/cpu/whisper-cli.exe",
+            "resources/whisper-cpp/whisper.dll",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64/bins/win-x64/llama-addon.node",
+            "resources/app.asar.unpacked/node_modules/@node-llama-cpp/win-x64-vulkan/bins/win-x64-vulkan/llama-addon.node"
           )
           $missing = $required | Where-Object { -not (Test-Path (Join-Path $checkDir $_)) }
           if ($missing) {
             Write-Error "Packaged zip is missing required entries ($($missing -join ', ')); aborting release"
             exit 1
+          }
+          # Size cuts: source bundle, unused NVRTC/NVBLAS, extra locales, and the whole NVIDIA CUDA pack
+          # (downloaded on demand; scripts/build-cuda-pack.js packs exactly those files).
+          $res = "resources/app.asar.unpacked/node_modules"
+          $unwanted = @(
+            "$res/node-llama-cpp/llama/gitRelease.bundle",
+            "$res/@node-llama-cpp/win-x64-cuda",
+            "$res/@node-llama-cpp/win-x64-cuda-ext",
+            "resources/whisper-cpp/ggml-cuda.dll",
+            "resources/whisper-cpp/cublas64_12.dll",
+            "resources/whisper-cpp/cublasLt64_12.dll",
+            "resources/whisper-cpp/cudart64_12.dll",
+            "resources/whisper-cpp/nvrtc64_120_0.dll",
+            "resources/whisper-cpp/nvrtc-builtins64_124.dll",
+            "resources/whisper-cpp/nvblas64_12.dll"
+          ) | Where-Object { Test-Path (Join-Path $checkDir $_) }
+          if ($unwanted) {
+            throw "Zip contains files that must not ship: $($unwanted -join ', ')"
+          }
+          $localeDir = Join-Path $checkDir "locales"
+          $locales = @(Get-ChildItem -LiteralPath $localeDir -Filter *.pak |
+            ForEach-Object { $_.BaseName } | Sort-Object)
+          if (($locales -join ",") -ne "en-US,ja,ko,pl,zh-CN") {
+            throw "Unexpected Chromium locales: $($locales -join ',')"
+          }
+          foreach ($dll in @("cublas64_12.dll", "cublasLt64_12.dll", "ggml-cuda.dll", "cudart64_12.dll")) {
+            $copies = @(Get-ChildItem -LiteralPath $checkDir -Recurse -File -Filter $dll)
+            if ($copies.Count -ne 0) {
+              throw "$dll belongs to the CUDA pack but is in the app zip ($($copies.Count) copies)"
+            }
           }
           Write-Host "Packaged zip layout OK ($($required.Count) required entries present)"
 
@@ -252,7 +299,7 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           # Linux sha256sum -c 호환: BOM 없는 UTF-8 + LF 한 줄을 명시 기록한다.
@@ -260,24 +307,106 @@ jobs:
           [IO.File]::WriteAllText($sumsPath, "$hash  $(Split-Path $zip -Leaf)`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Wrote $zip.sha256 -> $(Get-Content "$zip.sha256")"
 
+      # The NVIDIA CUDA pack: exactly the files afterPack moved out of the
+      # app folder. The app downloads it once (src/main/services/cuda-pack.js)
+      # and verifies every file against the committed manifest, so the tree is
+      # checked against that manifest on every tag. Only the release that owns
+      # this packVersion (PACK_RELEASES in cuda-pack-layout.js) builds and
+      # publishes the zip; any other release must find the owner's pack zip and
+      # .sha256 already published, otherwise publication fails.
+      - name: Build and verify the CUDA pack
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $packVersion = node -p "require('./src/main/services/cuda-pack-manifest.json').packVersion"
+          $owner = node -p "require('./src/main/services/cuda-pack-layout').PACK_RELEASES[require('./src/main/services/cuda-pack-manifest.json').packVersion] || ''"
+          if (-not $owner) { throw "No release registered for CUDA pack $packVersion" }
+          if ($owner -eq $env:TAG_NAME) {
+            $zip = "dist2/Cueaxis-cuda-pack-$packVersion.zip"
+            node scripts/build-cuda-pack.js dist2/cuda-pack $zip
+            if ($LASTEXITCODE -ne 0) { throw "CUDA pack check/build failed" }
+            Write-Host "Publishing the CUDA pack with $env:TAG_NAME"
+          } else {
+            node scripts/build-cuda-pack.js dist2/cuda-pack
+            if ($LASTEXITCODE -ne 0) {
+              throw "CUDA pack does not match its manifest"
+            }
+            node scripts/check-cuda-pack-release.js $owner
+            if ($LASTEXITCODE -ne 0) {
+              throw "CUDA pack $packVersion is not published with $owner"
+            }
+          }
+
       - name: Build release notes
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: node scripts/release-notes.js "$env:TAG_NAME"
 
+      - name: Upload release files for the publish job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: |
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip.sha256
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip.files.json
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.exe.bin
+            dist2/Cueaxis-cuda-pack-*.zip
+            dist2/Cueaxis-cuda-pack-*.zip.sha256
+            RELEASE_BODY.md
+          if-no-files-found: error
+          compression-level: 0 # the zip is already compressed
+          retention-days: 1
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # required to create the release
+    steps:
+      # 체크아웃도, 저장소 코드 실행도 없다. 빌드 잡이 넘긴 파일만 게시한다.
+      - name: Download release files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-files
+          path: release-files
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-$env:TAG_NAME-win-x64.zip"
+          $zip = "release-files/dist2/Cueaxis-$env:TAG_NAME-win-x64.zip"
           $checksum = "$zip.sha256"
-          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path "RELEASE_BODY.md")) {
+          $body = "release-files/RELEASE_BODY.md"
+          $fileList = "$zip.files.json"
+          $rawExe = $zip -replace '\.zip$', '.exe.bin'
+          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path $body) -or -not (Test-Path $fileList) -or -not (Test-Path $rawExe)) {
             Write-Error "Release files are missing; aborting publication"
+            Get-ChildItem -Recurse release-files | Select-Object FullName
             exit 1
           }
-          gh release create $env:TAG_NAME $zip $checksum `
+          $expected = ((Get-Content $checksum -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            Write-Error "Zip SHA-256 changed between build and publish ($expected -> $actual); aborting publication"
+            exit 1
+          }
+          $packFiles = @(Get-ChildItem "release-files/dist2" -Filter "Cueaxis-cuda-pack-*" -File | ForEach-Object { $_.FullName })
+          foreach ($packFile in ($packFiles | Where-Object { $_ -like "*.zip" })) {
+            $packExpected = ((Get-Content "$packFile.sha256" -Raw).Trim() -split '\s+')[0]
+            $packActual = (Get-FileHash $packFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($packActual -ne $packExpected) {
+              Write-Error "CUDA pack SHA-256 changed between build and publish; aborting publication"
+              exit 1
+            }
+          }
+          gh release create $env:TAG_NAME $zip $checksum $fileList $rawExe @packFiles `
             --verify-tag `
-            --title "WhisperSubTranslate $env:TAG_NAME" `
-            --notes-file RELEASE_BODY.md
+            --title "Cueaxis $env:TAG_NAME" `
+            --notes-file $body

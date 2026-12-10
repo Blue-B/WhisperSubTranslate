@@ -1,8 +1,12 @@
 /* eslint-disable no-unused-vars -- feature scripts call these bootstrap helpers */
 // Queue-based renderer for multi-file processing (memory-leak safe) (대기열 기반 렌더러 - 다중 파일 처리)
-console.log('[Renderer] renderer modules v1.5.1 loaded');
 
 async function initApp() {
+  try {
+    initShell();
+  } catch (error) {
+    console.error('[Init] Failed to initialize the app shell:', error.message);
+  }
   try {
     await ensureHistoryLoaded();
   } catch (error) {
@@ -25,7 +29,6 @@ async function initApp() {
   }
   try {
     await loadSavedSettings();
-    console.log('[Init] Settings loaded successfully');
   } catch (error) {
     console.error('[Init] Failed to load saved settings:', error.message);
   }
@@ -40,15 +43,9 @@ async function initApp() {
     console.error('[Init] Failed to update queue display:', error.message);
   }
   try {
-    initCustomSelects();
-    syncCustomSelects();
+    initSettingsView();
   } catch (error) {
-    console.error('[Init] Failed to initialize custom selects:', error.message);
-  }
-  try {
-    initSettingsModal();
-  } catch (error) {
-    console.error('[Init] Failed to initialize settings modal:', error.message);
+    console.error('[Init] Failed to initialize settings view:', error.message);
   }
   try {
     updateTranslationEngineOptions();
@@ -66,6 +63,13 @@ async function initApp() {
     console.error('[Init] Failed to initialize drag highlight:', error.message);
   }
   try {
+    initCudaPack();
+    initTranslationPageFeedback();
+    initSaveOriginal();
+  } catch (error) {
+    console.error('[Init] Failed to initialize CUDA pack status:', error.message);
+  }
+  try {
     initUpdateListener();
   } catch (error) {
     console.error('[Init] Failed to initialize update listener:', error.message);
@@ -75,64 +79,38 @@ async function initApp() {
   } catch (error) {
     console.error('[Init] Failed to initialize version badge:', error.message);
   }
-}
-
-function initNavigation() {
-  const setView = (view) => {
-    const container = document.querySelector('.main-container');
-    if (!container) return;
-    if (view === 'workspace') container.removeAttribute('data-view');
-    else {
-      container.setAttribute('data-view', view);
-      if (view === 'history') renderHistory();
-      if (view === 'models') renderModels();
-    }
-    document.querySelectorAll('.rail-btn[data-view]').forEach((button) => {
-      button.classList.toggle('active', button.dataset.view === view);
-    });
-  };
-  window.setView = setView;
-
-  document.querySelectorAll('.rail-btn[data-view]').forEach((button) => {
-    button.addEventListener('click', () => setView(button.dataset.view));
-  });
-  document.addEventListener('keydown', (event) => {
-    const tag = (event.target && event.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (document.getElementById('settingsModal')?.classList.contains('active')) return;
-    if (event.key === '1') setView('workspace');
-    else if (event.key === '2') setView('history');
-    else if (event.key === '3') setView('models');
-    else if (event.key === ',') showSettingsModal();
-  });
+  try {
+    renderRecent();
+    // No setup this start (the app was used before): offer the tour of the new screens once.
+    if (!(await maybeShowFirstRun())) maybeOfferTour();
+  } catch (error) {
+    console.error('[Init] Failed to show the first-run sheet:', error.message);
+  }
 }
 
 function initDragHighlight() {
-  const dropZone = document.getElementById('dropZone');
-  if (!dropZone) return;
+  const zone = document.getElementById('composeView');
+  if (!zone) return;
+  const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes('Files');
   let dragCounter = 0;
-  dropZone.addEventListener('dragenter', (event) => {
-    if (draggedItem) return;
+  zone.addEventListener('dragenter', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
     event.preventDefault();
     dragCounter++;
-    dropZone.classList.add('drag-active');
+    zone.classList.add('drag-active');
   });
-  dropZone.addEventListener('dragleave', (event) => {
-    if (draggedItem) return;
-    event.preventDefault();
-    dragCounter--;
-    if (dragCounter === 0) dropZone.classList.remove('drag-active');
+  zone.addEventListener('dragleave', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
+    dragCounter = Math.max(0, dragCounter - 1);
+    if (dragCounter === 0) zone.classList.remove('drag-active');
   });
-  dropZone.addEventListener('dragover', (event) => {
-    if (draggedItem) return;
+  zone.addEventListener('dragover', (event) => {
+    if (draggedItem || !hasFiles(event)) return;
     event.preventDefault();
   });
-  dropZone.addEventListener('drop', (event) => {
-    if (draggedItem) return;
-    event.preventDefault();
+  zone.addEventListener('drop', () => {
     dragCounter = 0;
-    dropZone.classList.remove('drag-active');
+    zone.classList.remove('drag-active');
   });
 }
 
@@ -171,44 +149,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  const dropZone = document.getElementById('dropZone');
+  const dropZone = document.getElementById('composeView');
+  const clickZone = document.getElementById('dropZone');
   const runBtn = document.getElementById('runBtn');
   const selectFileBtn = document.getElementById('selectFileBtn');
 
-  // drag & drop events (드래그앤드롭 이벤트)
-  if (!dropZone) {
+  // drag & drop events (드래그앤드롭 이벤트): the whole file list area accepts files
+  if (!dropZone || !clickZone) {
     console.error('dropZone element not found');
     return;
   }
 
-  dropZone.ondragover = (e) => {
-    // 대기열 아이템 드래그 중이면 무시
-    if (draggedItem) return;
-    e.preventDefault();
-    dropZone.classList.add('dragover');
-  };
-
-  dropZone.ondragleave = (e) => {
-    if (draggedItem) return;
-    // Only remove class when leaving the dropzone itself, not child elements
-    if (e.relatedTarget && dropZone.contains(e.relatedTarget)) return;
-    e.preventDefault();
-    dropZone.classList.remove('dragover');
-  };
-
   dropZone.ondrop = (e) => {
     // 대기열 아이템 드래그 중이면 무시
     if (draggedItem) {
-      console.log('[DragDrop] Ignoring queue drag on file dropzone');
       return;
     }
     e.preventDefault();
-    dropZone.classList.remove('dragover');
-
-    console.log('Drop event triggered');
+    dropZone.classList.remove('drag-active');
 
     const files = Array.from(e.dataTransfer.files);
-    console.log('Dropped files:', files);
 
     if (files.length > 0) {
       const paths = [];
@@ -221,7 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const ext = dot >= 0 ? name.slice(dot).toLowerCase() : '';
         const isDir = file.type === '' && ext === '' && (file.size === 0 || file.size === undefined);
         if (isDir || !(SUPPORTED_EXTENSIONS.includes(ext) || ext === '.srt')) {
-          console.log('[DragDrop] Rejected unsupported drop:', name, '(dir:', isDir + ')');
           rejectedCount++;
           return;
         }
@@ -240,12 +199,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (extractedPath && extractedPath !== 'undefined' && extractedPath.trim()) {
           paths.push(extractedPath);
         } else {
-          addOutput(`${I18N[currentUiLang].cannotExtractPath(file.name)}\n`);
+          notice(I18N[currentUiLang].cannotExtractPath(file.name));
         }
       });
 
       if (rejectedCount > 0) {
-        addOutput(`${I18N[currentUiLang].unsupportedFormat(rejectedCount + ' file(s)')}\n`);
+        notice(I18N[currentUiLang].unsupportedCount(rejectedCount));
       }
 
       if (paths.length > 0) {
@@ -253,7 +212,6 @@ document.addEventListener('DOMContentLoaded', () => {
         addOutput(`${I18N[currentUiLang].filesAddedToQueue(paths.length)}\n`);
       }
     } else {
-      console.log('No files dropped');
       // 빈 드롭(폴더 등)은 안내 문구를 처리 로그에 남기지 않고 조용히 무시한다.
     }
   };
@@ -300,8 +258,31 @@ document.addEventListener('DOMContentLoaded', () => {
           ? device.replace('cuda:', 'GPU ').replace('cuda', 'GPU')
           : 'CPU';
 
+    // Each file keeps the settings it ran with, for the "This file" panel.
+    const names = lang.langNames || {};
+    const methodNow = document.getElementById('translationSelect').value;
+    fileQueue.forEach((f) => {
+      if (f.status !== 'pending') return;
+      f.live = null;
+      f.runInfo = {
+        method: methodNow,
+        targets: getSelectedTargetLangs(),
+        spoken: language === 'auto' ? lang.langAutoShort || lang.langAuto : names[language] || language,
+        speech: _speechSummary(),
+        device: _deviceSummary(),
+      };
+    });
+    if (typeof showRunView === 'function') showRunView();
     addOutput(`\n${lang.processingStart(fileQueue.length)}\n`);
     addOutput(`${lang.processingInfo(model, langDisplay, deviceDisplay)}\n\n`);
+    // While the NVIDIA pack is still being fetched the job runs on Vulkan/CPU: tell the user in the log.
+    if (
+      device !== 'cpu' &&
+      _cudaPackStatus?.enabled &&
+      ['downloading', 'extracting', 'verifying', 'activating', 'paused', 'waiting'].includes(_cudaPackStatus.state)
+    ) {
+      addOutput(`${lang.gpuStillDownloadingLog}\n`);
+    }
 
     await continueProcessing();
   }
@@ -322,10 +303,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 드롭존 전체 클릭도 파일 선택을 연다 (안내 문구는 "드래그 또는 클릭"이라
   // 클릭 동작이 없으면 안내와 불일치한다). 버튼 클릭이 이벤트 버블로 중복
   // 다이얼로그를 열지 않게 버튼에서는 stopPropagation 한다.
-  dropZone.onclick = (e) => {
+  clickZone.onclick = (e) => {
     if (isProcessing) return;
     if (e.target.closest('#selectFileBtn')) return; // 버튼은 자기 핸들러에 맡긴다
-    if (e.target.closest('.drop-mascot-frame')) return;
     selectFile();
   };
   selectFileBtn.addEventListener('click', (e) => e.stopPropagation());
@@ -335,7 +315,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('clearQueueBtn').onclick = clearQueue;
   const clearCompletedBtn = document.getElementById('clearCompletedBtn');
   if (clearCompletedBtn) clearCompletedBtn.onclick = clearCompletedFromQueue;
-  document.getElementById('openFolderBtn').onclick = openOutputFolder;
+  document.getElementById('openFolderBtn').onclick = () => {
+    const file = fileQueue[selectedRunIndex];
+    const target = _outputEntries(file)[0] || file?.outputPath || file?.path;
+    if (target) openFileLocation(target);
+  };
 
   // Event delegation for queue list — replaces all inline onclick handlers
   const queueListEl = document.getElementById('queueList');
@@ -376,51 +360,77 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // 현재 표시 중인 업데이트 정보 저장 (언어 변경 시 배너 텍스트 업데이트용)
 let currentUpdateInfo = null;
+// "나중에"를 누른 상태. 다운로드가 끝나 다시 시작할 수 있게 되면 한 번 더 보여 준다.
+let updateBannerDismissedState = null;
 
 function initUpdateListener() {
-  // main process에서 'update-available' 이벤트를 받아 배너 표시
+  // main process에서 'update-available' 이벤트(상태 변화 포함)를 받아 배너 표시
   window.electronAPI.onUpdateAvailable((updateInfo) => {
-    console.log('[Update] Received update-available from main:', updateInfo);
     if (updateInfo && updateInfo.hasUpdate) {
       showUpdateBanner(updateInfo);
     }
   });
-  console.log('[Update] Update listener initialized');
+}
+
+function renderUpdateBanner() {
+  const info = currentUpdateInfo;
+  const message = document.getElementById('updateMessage');
+  const downloadBtn = document.getElementById('updateDownloadBtn');
+  const laterBtn = document.getElementById('updateLaterBtn');
+  if (!info || !message) return;
+  const t = I18N[currentUiLang] || I18N.ko;
+  const version = info.latestVersion;
+  const texts = {
+    downloading: () => t.updateDownloading(version, info.percent || 0),
+    extracting: () => `${t.updateMessage(version)} (${t.downloadStage.extracting})`,
+    paused: () => t.updatePaused(version),
+    ready: () => (info.busy ? t.updateBusy : t.updateReady(version)),
+    'disk-space': () => t.updateNoSpace(version, info.needGB),
+  };
+  message.textContent = (texts[info.state] || (() => t.updateMessage(version)))();
+  if (downloadBtn) {
+    downloadBtn.textContent = info.state === 'ready' ? t.updateRestart : t.updateDownloadBtn;
+    // 내려받는 동안에는 릴리스 페이지 버튼을 숨긴다.
+    downloadBtn.style.display = ['downloading', 'extracting', 'paused'].includes(info.state) ? 'none' : '';
+  }
+  if (laterBtn) laterBtn.textContent = t.updateLaterBtn;
 }
 
 function showUpdateBanner(updateInfo) {
   const banner = document.getElementById('updateBanner');
-  const message = document.getElementById('updateMessage');
   const downloadBtn = document.getElementById('updateDownloadBtn');
   const laterBtn = document.getElementById('updateLaterBtn');
+  if (!banner) return;
 
-  if (!banner || !message) return;
-
-  // 업데이트 정보 저장 (언어 변경 시 사용)
   currentUpdateInfo = updateInfo;
-
-  // I18N 텍스트 설정
-  const t = I18N[currentUiLang] || I18N.ko;
-  message.textContent = t.updateMessage(updateInfo.latestVersion);
-  if (downloadBtn) downloadBtn.textContent = t.updateDownload;
-  if (laterBtn) laterBtn.textContent = t.updateLater;
-
-  // 배너 표시
+  renderUpdateBanner();
+  if (updateBannerDismissedState && !(updateInfo.state === 'ready' && updateBannerDismissedState !== 'ready')) return;
+  updateBannerDismissedState = null;
   banner.style.display = 'flex';
   document.body.classList.add('has-update-banner');
 
-  // 다운로드 버튼 클릭
   if (downloadBtn) {
-    downloadBtn.onclick = () => {
-      window.electronAPI.openExternal(updateInfo.releaseUrl);
+    downloadBtn.onclick = async () => {
+      if (currentUpdateInfo?.state !== 'ready') {
+        window.electronAPI.openExternal(currentUpdateInfo.releaseUrl);
+        return;
+      }
+      const result = await window.electronAPI.installUpdate();
+      if (result?.busy) {
+        currentUpdateInfo = { ...currentUpdateInfo, busy: true };
+        renderUpdateBanner();
+      } else if (!result?.success) {
+        currentUpdateInfo = { ...currentUpdateInfo, state: 'failed' };
+        renderUpdateBanner();
+      }
     };
   }
 
-  // 나중에 버튼 클릭
+  // 나중에: 배너만 닫는다. 준비된 업데이트는 다음 정상 종료 때 적용된다.
   if (laterBtn) {
     laterBtn.onclick = () => {
+      updateBannerDismissedState = currentUpdateInfo?.state || 'available';
       hideUpdateBanner();
-      // 세션 동안 다시 표시하지 않음 (localStorage 사용하지 않음 - 매번 알림)
     };
   }
 }
@@ -429,24 +439,7 @@ function showUpdateBanner(updateInfo) {
 function updateBannerLanguage() {
   const banner = document.getElementById('updateBanner');
   if (!banner || banner.style.display === 'none') return;
-
-  // main process의 update event에서 설정한 window.currentUpdateInfo 또는 renderer의 currentUpdateInfo 사용
-  const updateInfo = window.currentUpdateInfo || currentUpdateInfo;
-  if (!updateInfo) {
-    console.log('[Update] No update info available for language change');
-    return;
-  }
-
-  const message = document.getElementById('updateMessage');
-  const downloadBtn = document.getElementById('updateDownloadBtn');
-  const laterBtn = document.getElementById('updateLaterBtn');
-
-  const t = I18N[currentUiLang] || I18N.ko;
-  if (message) message.textContent = t.updateMessage(updateInfo.latestVersion);
-  if (downloadBtn) downloadBtn.textContent = t.updateDownload;
-  if (laterBtn) laterBtn.textContent = t.updateLater;
-
-  console.log('[Update] Banner language updated to:', currentUiLang);
+  renderUpdateBanner();
 }
 
 function hideUpdateBanner() {
@@ -464,7 +457,6 @@ async function initVersionBadge() {
     const badge = document.getElementById('versionBadge');
     if (badge && version) {
       badge.textContent = `v${version}`;
-      console.log('[Version] Badge updated to:', version);
     }
   } catch (error) {
     console.error('[Version] Failed to get current version:', error.message);
@@ -496,6 +488,7 @@ if (typeof window !== 'undefined' && window.__E2E__) {
     hasAnySrtFiles: () => (typeof hasAnySrtFiles === 'function' ? hasAnySrtFiles() : null),
     addOutput: (s) => addOutput(s),
     clearOutput: () => clearOutput(),
+    skipFirstRun: () => skipFirstRunForTests(),
   };
   console.log('[E2E] hook installed: window.__E2E_HOOK__');
 }

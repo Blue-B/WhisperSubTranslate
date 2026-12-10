@@ -1,4 +1,4 @@
-const SUPPORTED_EXTENSIONS = [
+const VIDEO_EXTENSIONS = [
   '.mp4',
   '.avi',
   '.mkv',
@@ -14,7 +14,11 @@ const SUPPORTED_EXTENSIONS = [
   '.mpeg',
   '.3gp',
 ];
+const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.aac', '.opus', '.ogg', '.flac', '.wav', '.ac3', '.eac3', '.mka', '.wma'];
+// Media the transcription path accepts; ffmpeg turns video and audio alike into 16 kHz WAV.
+const SUPPORTED_EXTENSIONS = [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS];
 
+// True for video and audio inputs (anything in SUPPORTED_EXTENSIONS).
 function isVideoFile(filePath) {
   const ext = filePath.toLowerCase().substr(filePath.lastIndexOf('.'));
   return SUPPORTED_EXTENSIONS.includes(ext);
@@ -44,15 +48,16 @@ function hasAnySrtFiles() {
 }
 
 // Update UI mode based on queue contents (큐 내용에 따라 UI 모드 전환)
+// An SRT-only queue has nothing to transcribe: the spoken-language and speech-model rows go away, and the
+// device row stays only for local translation.
 let _updateUIModeInProgress = false;
 function updateUIMode() {
   if (_updateUIModeInProgress) return;
   _updateUIModeInProgress = true;
   try {
-    const modelCard = document.getElementById('modelSelect')?.closest('.setting-card');
-    const languageCard = document.getElementById('languageSelect')?.closest('.setting-card');
-    const deviceCard = document.getElementById('deviceSelect')?.closest('.setting-card');
-    const translationCard = document.getElementById('translationSelect')?.closest('.setting-card');
+    const languageGroup = document.getElementById('groupLanguage');
+    const speechRow = document.getElementById('engineRowSpeech');
+    const deviceRow = document.getElementById('engineRowDevice');
     const translationSelect = document.getElementById('translationSelect');
 
     const srtOnlyMode = hasOnlySrtFiles();
@@ -65,24 +70,17 @@ function updateUIMode() {
       translationSelect.disabled = isProcessing || translationSessionActive;
     }
 
+    const dropHint1 = document.getElementById('dropHint1');
     if (srtOnlyMode) {
-      // SRT 전용 모드: whisper 모델·언어 숨김. device는 local 번역일 때만 표시
-      if (modelCard) modelCard.style.display = 'none';
-      if (languageCard) languageCard.style.display = 'none';
+      if (languageGroup) languageGroup.style.display = 'none';
+      if (speechRow) speechRow.style.display = 'none';
       const method = translationSelect?.value;
-      if (deviceCard) deviceCard.style.display = method === 'local' ? '' : 'none';
-      if (translationCard) translationCard.style.display = '';
-      // 드롭존 힌트 변경
-      const dropHint1 = document.getElementById('dropHint1');
+      if (deviceRow) deviceRow.style.display = method === 'local' ? '' : 'none';
       if (dropHint1) dropHint1.textContent = d.srtModeHint || 'SRT translation mode - select a translation method';
     } else {
-      // 일반 모드: whisper는 device 항상 필요
-      if (modelCard) modelCard.style.display = '';
-      if (languageCard) languageCard.style.display = '';
-      if (deviceCard) deviceCard.style.display = '';
-      if (translationCard) translationCard.style.display = '';
-      // 드롭존 힌트 복원
-      const dropHint1 = document.getElementById('dropHint1');
+      if (languageGroup) languageGroup.style.display = '';
+      if (speechRow) speechRow.style.display = '';
+      if (deviceRow) deviceRow.style.display = '';
       if (dropHint1) dropHint1.textContent = d.dropHint1;
     }
 
@@ -96,10 +94,8 @@ function updateUIMode() {
         mixedWarning = document.createElement('div');
         mixedWarning.id = 'mixedFileWarning';
         mixedWarning.className = 'mixed-file-warning';
-        const queueContainer = document.getElementById('queueContainer');
-        if (queueContainer) {
-          queueContainer.insertBefore(mixedWarning, queueContainer.firstChild);
-        }
+        const slot = document.getElementById('mixedFileSlot');
+        if (slot) slot.appendChild(mixedWarning);
       }
       // 항상 내용 업데이트 (언어 변경 대응)
       // "번역 안함" 선택 시 SRT 스킵 예고 경고 추가
@@ -122,13 +118,14 @@ function updateUIMode() {
       if (mixedWarning) mixedWarning.remove();
     }
 
-    // translationStatus 재동기화 (SRT 추가/제거 시 상태 표시 갱신)
+    // 번역 방식 표시 재동기화 (SRT 추가/제거 시)
     // 값이 실제로 바뀌었을 때만 change를 강제 dispatch한다 (설정 파일 IPC 쓰기 증폭 방지).
     const ts = document.getElementById('translationSelect');
     if (ts && ts.dataset.lastSyncedValue !== ts.value) {
       ts.dataset.lastSyncedValue = ts.value;
       ts.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    if (typeof updateInspectorSummary === 'function') updateInspectorSummary();
   } finally {
     _updateUIModeInProgress = false;
   }
@@ -156,8 +153,6 @@ function setupQueueDragAndDrop() {
   if (!queueList) return;
 
   const items = queueList.querySelectorAll('.queue-item.draggable');
-  const dragHandles = queueList.querySelectorAll('.drag-handle');
-  console.log('[DragDrop] Draggable items:', items.length, 'Drag handles:', dragHandles.length);
 
   items.forEach((item) => {
     // 처음에는 드래그 비활성화 (핸들로만 드래그 가능하게)
@@ -167,7 +162,6 @@ function setupQueueDragAndDrop() {
     const handle = item.querySelector('.drag-handle');
     if (handle) {
       handle.addEventListener('mousedown', (e) => {
-        console.log('[DragDrop] Handle mousedown - drag activated');
         item.setAttribute('draggable', 'true');
         e.stopPropagation(); // 이벤트 전파 방지
       });
@@ -192,7 +186,6 @@ function setupQueueDragAndDrop() {
 }
 
 function handleDragStart(e) {
-  console.log('[DragDrop] dragstart event fired, index:', this.dataset.index);
   draggedItem = this;
   draggedIndex = parseInt(this.dataset.index);
   this.classList.add('dragging');
@@ -242,17 +235,14 @@ function handleDragLeave(_e) {
 function handleDrop(e) {
   e.preventDefault();
   e.stopPropagation();
-  console.log('[DragDrop] drop event fired, target:', this.dataset.index, 'dragged:', draggedIndex);
 
   const targetIndex = parseInt(this.dataset.index);
   if (targetIndex === draggedIndex || isNaN(targetIndex) || isNaN(draggedIndex)) {
-    console.log('[DragDrop] Drop cancelled - same position or invalid index');
     return;
   }
   // 처리 중에는 재정렬 금지: currentProcessingIndex가 어긋나 미처리 파일이
   // completed로 마킹되거나 누락될 수 있다. (드래그 시작 후 처리 시작된 경우 방어)
   if (isProcessing) {
-    console.log('[DragDrop] Drop cancelled - processing in progress');
     return;
   }
 
@@ -283,44 +273,11 @@ async function selectFile() {
       properties: ['openFile', 'multiSelections'], // allow multi-selection (다중 선택 허용)
       filters: [
         {
-          name: 'Video & Subtitle Files',
-          extensions: [
-            'mp4',
-            'avi',
-            'mkv',
-            'mov',
-            'wmv',
-            'flv',
-            'webm',
-            'm4v',
-            'ts',
-            'mts',
-            'm2ts',
-            'mpg',
-            'mpeg',
-            '3gp',
-            'srt',
-          ],
+          name: 'Video, Audio & Subtitle Files',
+          extensions: [...SUPPORTED_EXTENSIONS, '.srt'].map((ext) => ext.slice(1)),
         },
-        {
-          name: 'Video Files',
-          extensions: [
-            'mp4',
-            'avi',
-            'mkv',
-            'mov',
-            'wmv',
-            'flv',
-            'webm',
-            'm4v',
-            'ts',
-            'mts',
-            'm2ts',
-            'mpg',
-            'mpeg',
-            '3gp',
-          ],
-        },
+        { name: 'Video Files', extensions: VIDEO_EXTENSIONS.map((ext) => ext.slice(1)) },
+        { name: 'Audio Files', extensions: AUDIO_EXTENSIONS.map((ext) => ext.slice(1)) },
         { name: 'Subtitle Files (SRT)', extensions: ['srt'] },
         { name: 'All Files', extensions: ['*'] },
       ],
@@ -343,7 +300,7 @@ let _addBatchActive = false;
 function addToQueue(filePath) {
   // deduplicate files (중복 파일 체크)
   if (fileQueue.some((file) => file.path === filePath)) {
-    addOutput(`${I18N[currentUiLang].alreadyInQueue(filePath.split('\\').pop() || filePath.split('/').pop())}\n`);
+    notice(I18N[currentUiLang].alreadyInQueue(filePath.split(/[\\/]/).pop()));
     return;
   }
 
@@ -389,12 +346,17 @@ function retryFailedAutomatically() {
   if (shouldStop || localStorage.getItem('autoRetryFailed') !== 'true') return false;
   let retried = false;
   fileQueue.forEach((file, index) => {
-    if (file.status !== 'error' || (file.autoRetryCount || 0) >= AUTO_RETRY_MAX) return;
+    if (file.status !== 'error' || (file.autoRetryCount || 0) >= AUTO_RETRY_MAX || hasNoDialogue(file)) return;
     file.autoRetryCount = (file.autoRetryCount || 0) + 1;
     retryQueueItem(index);
     retried = true;
   });
   return retried;
+}
+
+// The source has no dialogue, so a retry would only transcribe it again and fail the same way.
+function hasNoDialogue(file) {
+  return String(file.lastError || '').startsWith('NO_DIALOGUE');
 }
 
 function removeFromQueue(index) {
@@ -408,7 +370,7 @@ function removeFromQueue(index) {
     }
 
     const removedFile = fileQueue.splice(index, 1)[0];
-    const fileName = removedFile.path.split('\\').pop() || removedFile.path.split('/').pop();
+    const fileName = removedFile.path.split(/[\\/]/).pop();
 
     // adjust current index (현재 처리 인덱스 조정)
     if (currentProcessingIndex > index) {
@@ -456,7 +418,7 @@ function clearQueue() {
 function clearCompletedFromQueue() {
   const completed = fileQueue.filter((file) => file.status === 'completed');
   if (completed.length === 0) {
-    addOutput(`${I18N[currentUiLang].noCompletedToClear}\n`);
+    notice(I18N[currentUiLang].noCompletedToClear);
     return;
   }
 
@@ -505,6 +467,7 @@ function stopProcessing() {
         _curFile.status = 'stopped';
         _curFile.progress = 0;
       }
+      if (typeof clearDownloadPhase === 'function' && (_curFile.dlText || _downloadPhase)) clearDownloadPhase(_curFile);
     }
 
     currentProcessingIndex = -1;
@@ -570,85 +533,91 @@ function updateQueueDisplay() {
   updateQueueDisplayImmediate();
 }
 
+// Escape user-controlled strings for HTML attribute values
+function escAttr(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// One inline Lucide icon from the sprite in index.html.
+function iconSvg(name, extraClass = '') {
+  return `<svg class="icon ${extraClass}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+function fileKindIcon(filePath) {
+  if (isSrtFile(filePath)) return 'file-text';
+  const ext = filePath.toLowerCase().substr(filePath.lastIndexOf('.'));
+  return AUDIO_EXTENSIONS.includes(ext) ? 'file-audio' : VIDEO_EXTENSIONS.includes(ext) ? 'file-video' : 'file';
+}
+
 function updateQueueDisplayImmediate() {
   lastQueueUpdateTime = Date.now();
   const queueList = document.getElementById('queueList');
   const runBtn = document.getElementById('runBtn');
+  const runBtnLabel = document.getElementById('runBtnLabel');
+  const runSummary = document.getElementById('runSummary');
   const stopBtn = document.getElementById('stopBtn');
   const clearQueueBtn = document.getElementById('clearQueueBtn');
+  const dropZone = document.getElementById('dropZone');
+  const queueActions = document.getElementById('queueActions');
   const d = I18N[currentUiLang];
+  const setRunLabel = (text) => {
+    if (runBtnLabel) runBtnLabel.textContent = text;
+  };
 
-  // queueCount 업데이트
-  const queueCount = document.getElementById('queueCount');
-  if (queueCount) queueCount.textContent = fileQueue.length;
+  const queueMeta = document.getElementById('queueMeta');
+  if (queueMeta) queueMeta.textContent = '';
+  if (dropZone) dropZone.classList.toggle('is-empty', fileQueue.length === 0);
+  if (queueActions) queueActions.hidden = fileQueue.length === 0;
 
   if (fileQueue.length === 0) {
-    // queueContainer는 항상 표시, queueList만 빈 상태 표시
     runBtn.disabled = true;
-    runBtn.textContent = d.runBtn;
+    setRunLabel(d.runCreate || d.runBtn);
+    // Why the button cannot be pressed yet, under it.
+    if (runSummary) runSummary.textContent = d.runNeedsFiles || '';
     stopBtn.style.display = 'none';
-    // 빈 상태 메시지 표시
-    setSafeHtml(
-      queueList,
-      `<div class="queue-empty">
-      <div class="queue-empty-icon queue-empty-pixel">
-        <img src="../../assets/px-empty-queue.png?v=3" alt="" aria-hidden="true"/>
-      </div>
-      <p class="queue-empty-title">${d.emptyQueueTitle || d.queueEmpty || 'Queue is empty'}</p>
-      <p class="queue-empty-hint">${(d.emptyQueueHint || 'Drop a video or SRT file onto the dropzone').replace(/\n/g, '<br>')}</p>
-    </div>`
-    );
+    queueList.replaceChildren();
+    if (typeof onQueueChanged === 'function') onQueueChanged();
     return;
   }
 
+  // 대기 중인 파일만 카운트 (완료되지 않은 파일들)
+  const pendingCount = fileQueue.filter(
+    (f) => f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped' && f.status !== 'skipped'
+  ).length;
   if (isProcessing) {
-    runBtn.textContent = d.qProcessing;
+    setRunLabel(d.qProcessing);
     runBtn.disabled = true;
-    runBtn.className = 'btn-secondary';
-    stopBtn.style.display = 'inline-block';
+    stopBtn.style.display = 'inline-flex';
     clearQueueBtn.textContent = d.clearQueueWaiting || d.clearQueueBtn;
   } else {
-    // 대기 중인 파일만 카운트 (완료되지 않은 파일들)
-    const pendingCount = fileQueue.filter(
-      (f) => f.status !== 'completed' && f.status !== 'error' && f.status !== 'stopped'
-    ).length;
-    runBtn.textContent = typeof d.runBtnCount === 'function' ? d.runBtnCount(pendingCount) : d.runBtn;
+    setRunLabel(d.runCreate || d.runBtn);
     runBtn.disabled = pendingCount === 0;
-    runBtn.className = pendingCount > 0 ? 'btn-success' : 'btn-secondary';
     stopBtn.style.display = 'none';
     clearQueueBtn.textContent = d.clearQueueBtn;
   }
-
-  // Escape user-controlled strings for HTML attribute values
-  function escAttr(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+  if (runSummary) {
+    runSummary.textContent =
+      !isProcessing && pendingCount === 0 && d.allProcessedHint
+        ? d.allProcessedHint
+        : typeof d.filesCount === 'function'
+          ? d.filesCount(isProcessing ? fileQueue.length : pendingCount)
+          : '';
   }
 
   setSafeHtml(
     queueList,
     fileQueue
       .map((file, index) => {
-        const fullFileName = file.path.split('\\').pop() || file.path.split('/').pop();
+        const fullFileName = file.path.split(/[\\/]/).pop();
         const ext = fullFileName.lastIndexOf('.') > 0 ? fullFileName.substring(fullFileName.lastIndexOf('.')) : '';
         const isSrt = ext.toLowerCase() === '.srt';
-
-        // 파일명 표시: 이름 부분만 줄이고 확장자는 뱃지로 표시
         const nameWithoutExt = fullFileName.substring(0, fullFileName.length - ext.length);
-        const maxNameLength = 25;
-        let displayName = nameWithoutExt;
-        if (nameWithoutExt.length > maxNameLength) {
-          displayName = nameWithoutExt.substring(0, maxNameLength) + '...';
-        }
-        // 확장자 뱃지 (SRT는 보라색, 동영상은 초록색)
-        const extBadge = isSrt
-          ? `<span class="ext-badge srt">SRT</span>`
-          : `<span class="ext-badge video">${escAttr(ext.toUpperCase().substring(1))}</span>`;
-
+        const extBadge = `<span class="ext-badge">${escAttr(ext.toUpperCase().substring(1))}</span>`;
         const isValid = isVideoFile(file.path) || isSrtFile(file.path);
 
         let statusText = d.qWaiting;
@@ -658,10 +627,10 @@ function updateQueueDisplayImmediate() {
           statusText = d.qCompleted;
           itemClass = 'queue-item completed';
         } else if (file.status === 'processing') {
-          statusText = d.qProcessing;
+          statusText = file.dlText ? escAttr(file.dlText) : d.qProcessing;
           itemClass = 'queue-item processing';
         } else if (file.status === 'translating') {
-          statusText = d.qTranslating;
+          statusText = file.dlText ? escAttr(file.dlText) : d.qTranslating;
           itemClass = 'queue-item processing';
         } else if (file.status === 'stopped') {
           statusText = d.qStopped;
@@ -670,49 +639,58 @@ function updateQueueDisplayImmediate() {
           statusText = d.qSkipped || 'Skipped';
           itemClass = 'queue-item skipped';
         } else if (file.status === 'error') {
-          statusText = file.partial ? `${d.qPartial} (${file.failedLangs.join(', ')})` : d.qError;
+          statusText = file.partial
+            ? `${d.qPartial} (${file.failedLangs.join(', ')})`
+            : hasNoDialogue(file)
+              ? escAttr(getLocalizedError(file.lastError))
+              : d.qError;
           itemClass = 'queue-item error';
         } else if (!isValid) {
           statusText = d.qUnsupported;
           itemClass = 'queue-item error';
         }
 
-        const maxPathLength = 80;
-        const displayPath =
-          file.path.length > maxPathLength ? file.path.substring(0, maxPathLength) + '...' : file.path;
-
-        const btnOpen = d.btnOpen;
-        const btnRemove = d.btnRemove;
-        const processingBadge = `<span style="color: #ffc107; font-size: 12px; font-weight: 600;">${d.qProcessing}</span>`;
-
+        // New rows fade in once (staggered, at most 8); re-renders never replay it.
+        const isNew = !file._entered;
+        if (isNew) file._entered = true;
+        const enterClass = isNew ? ' is-entering' : '';
+        const enterStyle = isNew ? ` style="--i:${Math.min(index, 7)}"` : '';
         // 처리 중이 아닌 경우에만 드래그 가능 (처리 중에는 pending 항목도 잠금:
         // 재정렬 시 currentProcessingIndex가 어긋나 미처리 파일이 누락된다)
         const isDraggable = !isProcessing && file.status !== 'processing' && file.status !== 'translating';
         const dragAttr = isDraggable ? `draggable="true" data-index="${index}"` : '';
+        const iconBtn = (action, icon, label, extra = '') =>
+          `<button type="button" class="icon-btn ${extra}" data-action="${action}" data-index="${index}" title="${escAttr(label)}" aria-label="${escAttr(label)}">${iconSvg(icon)}</button>`;
 
         // Safe HTML generation: all user data in data-* attrs only, no inline JS
         let actionButtons = '';
         if (file.status === 'completed') {
-          actionButtons = `<button class="btn-success btn-sm" data-action="open" data-index="${index}">${escAttr(btnOpen)}</button>`;
+          actionButtons = iconBtn('open', 'folder-open', d.btnOpen);
         } else if (file.status === 'processing' || file.status === 'translating') {
-          actionButtons = processingBadge;
-        } else if (file.status === 'error' || file.status === 'stopped') {
+          actionButtons = '';
+        } else if ((file.status === 'error' && !hasNoDialogue(file)) || file.status === 'stopped') {
           actionButtons =
-            `<button class="btn-warning btn-sm" style="margin-right:4px;" data-action="retry" data-index="${index}">${escAttr(file.failedLangs?.length ? d.btnRetryFailedLanguages : d.btnRetry || 'Retry')}</button>` +
-            `<button class="btn-danger btn-sm" data-action="remove" data-index="${index}">${escAttr(btnRemove)}</button>`;
+            `<button type="button" class="btn btn-secondary btn-sm" data-action="retry" data-index="${index}">${escAttr(file.failedLangs?.length ? d.btnRetryFailedLanguages : d.btnRetry || 'Retry')}</button>` +
+            iconBtn('remove', 'x', d.btnRemove);
         } else {
-          actionButtons = `<button class="btn-danger btn-sm" data-action="remove" data-index="${index}">${escAttr(btnRemove)}</button>`;
+          actionButtons = iconBtn('remove', 'x', d.btnRemove);
         }
 
         return `
-      <div class="${itemClass}${isDraggable ? ' draggable' : ''}" ${dragAttr}>
-        ${isDraggable ? `<div class="drag-handle" title="${escAttr(d.dragHandleTooltip || 'Drag to reorder')}">&#9776;</div>` : ''}
+      <div class="${itemClass} file-row${isDraggable ? ' draggable' : ''}${enterClass}" role="listitem" ${dragAttr}${enterStyle}>
+        <div class="drag-handle" title="${escAttr(d.dragHandleTooltip || 'Drag to reorder')}">${iconSvg('grip-vertical')}</div>
+        <div class="file-icon${isSrt ? ' srt' : ''}">${iconSvg(fileKindIcon(file.path))}</div>
         <div class="file-info">
-          <div class="file-name"><span class="name-text queue-copy-name" data-copy="${escAttr(fullFileName)}" title="${escAttr(fullFileName)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(displayName)}</span>${extBadge}</div>
-          <div class="file-path queue-copy-path" data-copy="${escAttr(file.path)}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escAttr(file.path)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(displayPath)}</div>
-          <div class="file-status">${statusText}${file.progress ? ` (${file.progress}%)` : ''}</div>
+          <div class="file-name"><span class="name-text queue-copy-name" data-copy="${escAttr(fullFileName)}" title="${escAttr(fullFileName)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(nameWithoutExt)}</span>${extBadge}</div>
+          <div class="file-path queue-copy-path" data-copy="${escAttr(file.path)}" title="${escAttr(file.path)} (${escAttr(d.clickToCopy || 'Click to copy')})">${escAttr(file.path)}</div>
         </div>
-        <div>${actionButtons}</div>
+        <span class="file-status file-chip">${statusText}${file.progress && !file.dlText ? ` ${file.progress}%` : ''}</span>
+        <div class="file-actions">${actionButtons}</div>
+        ${
+          file.status === 'processing' || file.status === 'translating'
+            ? `<div class="file-progress"><i style="width:${Math.max(0, Math.min(100, Math.round(file.dlText ? file.dlPercent || 0 : file.progress || 0)))}%"></i></div>`
+            : ''
+        }
       </div>
     `;
       })
@@ -721,4 +699,5 @@ function updateQueueDisplayImmediate() {
 
   // 드래그 앤 드롭 이벤트 설정
   setupQueueDragAndDrop();
+  if (typeof onQueueChanged === 'function') onQueueChanged();
 }

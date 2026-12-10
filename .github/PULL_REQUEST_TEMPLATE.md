@@ -21,6 +21,7 @@ Closes #(issue number)
   smoke tests if adding a translation target
 - [ ] I have added screenshots for visual changes (if applicable)
 - [ ] My changes don't include API keys, secrets, or large binary files
+- [ ] I agree to the contributor terms in CONTRIBUTING.md
 
 ## Screenshots (if applicable)
 

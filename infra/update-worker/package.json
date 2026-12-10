@@ -1,0 +1,5 @@
+{
+  "name": "cueaxis-update-worker",
+  "private": true,
+  "type": "module"
+}

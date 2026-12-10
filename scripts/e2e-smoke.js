@@ -19,6 +19,27 @@
 
 const path = require('path');
 
+// Opens the target list with MyMemory, toggles one target off and on, and leaves the engine and its state as they were.
+async function checkTargetSelectable(page, code) {
+  const engine = page.locator('#translationSelect');
+  const engineBefore = await engine.inputValue();
+  await engine.selectOption('mymemory', { force: true });
+  await page.locator('#targetLanguageGroup').waitFor({ state: 'visible' });
+  await page.locator('#langMsTrigger').click();
+  const box = page.locator(`#targetLanguageList input[value="${code}"]`);
+  const found = await box.count();
+  if (found !== 1) throw new Error(`Target ${code}: expected one checkbox, found ${found}`);
+  const label = (await box.locator('xpath=..').textContent()) || '';
+  if (!label.includes(`(${code})`)) throw new Error(`Target ${code}: label "${label}" lacks (${code})`);
+  const checkedBefore = await box.isChecked();
+  await box.uncheck();
+  await box.check();
+  if (!(await box.isChecked())) throw new Error(`Target ${code}: checkbox cannot be checked`);
+  if (!checkedBefore) await box.uncheck();
+  await engine.selectOption(engineBefore, { force: true });
+}
+const { createE2eUserData } = require('./e2e-user-data');
+
 const ROOT = path.resolve(__dirname, '..');
 const BOOT_TIMEOUT_MS = 30_000;
 const IDLE_WATCH_MS = 2_000;
@@ -42,12 +63,13 @@ const { _electron: electron } = playwright;
 async function run() {
   const consoleErrors = [];
   const pageErrors = [];
+  const userData = createE2eUserData('smoke');
 
   const electronApp = await electron.launch({
     args: ['.'],
     cwd: ROOT,
     timeout: BOOT_TIMEOUT_MS,
-    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1' },
+    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', E2E_SMOKE: '1', WHISPER_PORTABLE_DATA: userData },
   });
 
   // App-level events.
@@ -85,24 +107,16 @@ async function run() {
   });
   if (!uiPresent) throw new Error('No main UI element found in DOM');
 
-  // 4. Turkish is available and selectable as a translation target.
-  const translationSelect = window.locator('#translationSelect');
-  const originalMethod = await translationSelect.inputValue();
-  await translationSelect.selectOption('mymemory', { force: true });
-  await window.locator('#targetLanguageGroup').waitFor({ state: 'visible' });
-  await window.locator('#langMsTrigger').click();
-  const turkishTarget = window.locator('#targetLanguageList input[value="tr"]');
-  if ((await turkishTarget.count()) !== 1) throw new Error('Turkish translation target is missing from the UI');
-  const targetLabel = await turkishTarget.locator('xpath=..').textContent();
-  if (!targetLabel?.includes('(tr)')) throw new Error('Turkish translation target label is incorrect');
-  const wasChecked = await turkishTarget.isChecked();
-  await turkishTarget.uncheck();
-  await turkishTarget.check();
-  if (!(await turkishTarget.isChecked())) throw new Error('Turkish translation target cannot be selected');
-  if (!wasChecked) await turkishTarget.uncheck();
-  await translationSelect.selectOption(originalMethod, { force: true });
+  // A fresh profile opens the first-run setup at once; close it through the test hook to reach the main window.
+  if (await window.waitForSelector('#firstRunSheet:not([hidden])', { timeout: 15000 }).catch(() => null)) {
+    await window.evaluate(() => window.__E2E_HOOK__.skipFirstRun());
+    await window.waitForSelector('#sheetLayer', { state: 'hidden' });
+  }
 
-  // 5. Idle window — let any async errors surface.
+  // 4. The Turkish target can be picked with an online engine.
+  await checkTargetSelectable(window, 'tr');
+
+  // 5. Idle window: let any async errors surface.
   await window.waitForTimeout(IDLE_WATCH_MS);
 
   await electronApp.close();

@@ -111,7 +111,23 @@ function deleteHistoryItem(ts) {
 }
 window.deleteHistoryItem = deleteHistoryItem;
 
+// One finished job for the anonymous daily counts (only ok, a short error code and how long it took).
+function recordJobForStats(file, errorMsg) {
+  if (!file || file._statsRecorded || !window.electronAPI?.recordJobResult) return;
+  if (!['completed', 'error'].includes(file.status)) return;
+  file._statsRecorded = true;
+  const ok = file.status === 'completed';
+  const code = ok
+    ? ''
+    : (/\b(E[A-Z]{3,}|ERR_[A-Z_]+|[A-Z_]{4,}_[A-Z_]{3,}|\d{3})\b/.exec(String(errorMsg || file.lastError || '')) ||
+        [])[1] || 'unknown';
+  window.electronAPI
+    .recordJobResult({ ok, code, seconds: file._startedAt ? (Date.now() - file._startedAt) / 1000 : 0 })
+    .catch(() => {});
+}
+
 function saveFileToHistory(file, errorMsg) {
+  recordJobForStats(file, errorMsg);
   if (!file || !file.path) return;
   if (!isHistoryEnabled()) return; // 설정에서 OFF 면 기록 건너뜀
   try {
@@ -180,6 +196,7 @@ function renderHistory(filter) {
   setNum('statFailed', list.filter((x) => x.status === 'failed' || x.status === 'partial').length);
   const weekAgo = Date.now() - 7 * 86400000;
   setNum('statThisWeek', list.filter((x) => x.ts >= weekAgo).length);
+  if (typeof renderRecent === 'function') renderRecent();
 
   const q = (filter || '').trim().toLowerCase();
   const filtered = q
@@ -190,12 +207,10 @@ function renderHistory(filter) {
   if (!filtered.length) {
     setSafeHtml(
       listEl,
-      `<div class="history-empty">
-        <div class="history-empty-pixel">
-          <img src="../../assets/px-empty-history.png?v=3" alt="" aria-hidden="true"/>
-        </div>
-        <p class="history-empty-title">${q ? d.histNoResult || 'No results' : d.histEmptyTitle || 'No history yet'}</p>
-        <p class="history-empty-hint">${q ? d.histNoResultHint || 'Try another search' : d.histEmptyHint || 'Process a file to see it here'}</p>
+      `<div class="empty-state">
+        ${wispyMarkup('idle', 'wispy-md')}
+        <h2>${q ? d.histNoResult || 'No results' : d.histEmptyTitle || 'No history yet'}</h2>
+        <p>${q ? d.histNoResultHint || 'Try another search' : d.emptyHistoryHelp || d.histEmptyHint || 'Process a file to see it here'}</p>
       </div>`
     );
     return;
@@ -211,9 +226,9 @@ function renderHistory(filter) {
       <span class="history-item-name" title="${_esc(it.path || it.name)}">${_esc(it.name || '')}</span>
       <span class="history-item-meta">${it.status === 'partial' ? _esc(d.qPartial) + ' ' : ''}${timeAgo(it.ts)}</span>
       <span class="history-item-actions">
-        <button class="history-item-btn" data-hist-open="${_esc(it.path || '')}">${d.histOpen || 'Open'}</button>
-        <button class="history-item-btn" data-hist-folder="${_esc(it.path || '')}">${d.histFolder || 'Folder'}</button>
-        <button class="history-item-btn history-item-btn-del" data-hist-del="${_esc(String(it.ts))}" title="${d.histDelete || 'Delete'}">${d.histDelete || 'Delete'}</button>
+        <button type="button" class="history-item-btn" data-hist-open="${_esc(it.path || '')}">${d.histOpen || 'Open'}</button>
+        <button type="button" class="history-item-btn" data-hist-folder="${_esc(it.path || '')}">${d.histFolder || 'Folder'}</button>
+        <button type="button" class="history-item-btn history-item-btn-del" data-hist-del="${_esc(String(it.ts))}" title="${d.histDelete || 'Delete'}">${d.histDelete || 'Delete'}</button>
       </span>
     </div>
   `

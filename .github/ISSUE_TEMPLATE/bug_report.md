@@ -37,13 +37,13 @@ Attach the full `errors.log` file. Without this, we usually cannot diagnose the 
 
 **Where to find it:**
 
-| OS      | Path                                                                |
-| ------- | ------------------------------------------------------------------- |
-| Windows | `%APPDATA%\whispersubtranslate\logs\errors.log`                     |
-| macOS   | `~/Library/Application Support/whispersubtranslate/logs/errors.log` |
-| Linux   | `~/.config/whispersubtranslate/logs/errors.log`                     |
+| OS      | Path                                                   |
+| ------- | ------------------------------------------------------ |
+| Windows | `%APPDATA%\Cueaxis\logs\errors.log`                     |
+| macOS   | `~/Library/Application Support/Cueaxis/logs/errors.log` |
+| Linux   | `~/.config/Cueaxis/logs/errors.log`                     |
 
-Tip: paste `%APPDATA%\whispersubtranslate\logs` into the Windows Explorer address bar.
+Tip: paste `%APPDATA%\Cueaxis\logs` into the Windows Explorer address bar.
 
 <details>
 <summary>Or paste recent log lines here (click to expand)</summary>

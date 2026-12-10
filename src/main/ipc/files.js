@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { dialog, shell } = require('electron');
@@ -6,6 +7,7 @@ const C = require('../../shared/ipc-channels');
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'github.com',
   'api.github.com',
+  'release-assets.githubusercontent.com',
   'huggingface.co',
   'platform.openai.com',
   'openai.com',
@@ -73,6 +75,22 @@ async function openPathSafely(targetPath) {
   }
 }
 
+const MAX_SRT_READ_BYTES = 8 * 1024 * 1024;
+
+// The processing view shows the subtitles a stage just wrote: only .srt files, only small ones.
+async function readSrtText(filePath) {
+  if (!isSafeLocalPath(filePath) || path.extname(filePath).toLowerCase() !== '.srt') {
+    return { success: false, error: 'invalid path' };
+  }
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile() || stat.size > MAX_SRT_READ_BYTES) return { success: false, error: 'unreadable' };
+    return { success: true, text: await fs.promises.readFile(filePath, 'utf8') };
+  } catch (_error) {
+    return { success: false, error: 'unreadable' };
+  }
+}
+
 function registerFileHandlers(ipcMain, getMainWindow) {
   ipcMain.handle(C.SHOW_OPEN_DIALOG, (_event, options) => dialog.showOpenDialog(getMainWindow(), options));
   ipcMain.handle(C.OPEN_FILE_LOCATION, async (_event, filePath) => {
@@ -87,12 +105,19 @@ function registerFileHandlers(ipcMain, getMainWindow) {
   });
   ipcMain.handle(C.OPEN_FOLDER, async (_event, folderPath) => {
     if (!isSafeLocalPath(folderPath)) return { success: false, error: 'invalid path' };
+    // Only an existing folder: opening a file here would run programs and shortcuts.
+    try {
+      if (!fs.statSync(folderPath).isDirectory()) return { success: false, error: 'not a folder' };
+    } catch (_error) {
+      return { success: false, error: 'not a folder' };
+    }
     try {
       return (await openPathSafely(folderPath)) ? { success: true } : { success: false, error: 'no handler available' };
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
+  ipcMain.handle(C.READ_SRT_TEXT, (_event, filePath) => readSrtText(filePath));
   ipcMain.handle(C.OPEN_EXTERNAL, async (_event, url) => {
     if (!isAllowedExternalUrl(url)) return { success: false, error: 'URL not allowed' };
     try {
@@ -104,4 +129,4 @@ function registerFileHandlers(ipcMain, getMainWindow) {
   });
 }
 
-module.exports = { isAllowedExternalUrl, openPathSafely, registerFileHandlers };
+module.exports = { isAllowedExternalUrl, openPathSafely, readSrtText, registerFileHandlers };

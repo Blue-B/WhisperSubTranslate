@@ -1,4 +1,4 @@
-// 통합 에러 로거: %APPDATA%/whispersubtranslate/logs/errors.log
+// 통합 에러 로거: %APPDATA%/Cueaxis/logs/errors.log
 // translator service + main process (whisper, ffmpeg, IPC) 모두 여기로 통합
 // 2MB 초과 시 최근 1000줄만 유지하는 self-trim.
 const fs = require('fs');
@@ -48,7 +48,7 @@ function logError(scope, message, err) {
   const text = `${message || ''} ${err?.message || ''}`;
   lastFailure = /ENOSPC|disk space/i.test(text)
     ? 'disk-space'
-    : /EMPTY_TRANSLATION|PASSTHROUGH/.test(text)
+    : /EMPTY_TRANSLATION|PASSTHROUGH|NO_DIALOGUE/.test(text)
       ? 'translation-content'
       : /quota|429/i.test(text)
         ? 'quota'
