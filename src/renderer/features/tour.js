@@ -6,22 +6,31 @@
 // The steps follow the first job: get a speech model (and a translation model when wanted) on the Models page, pick
 // them in the Engine group, add a video, start, watch it run. A step names the view (and Models tab) it is on; the tour
 // switches there. An area that is not on screen (hidden, collapsed, zero size) is skipped.
+// A step with a door is pressed by the user: the highlighted sidebar item or tab is the real control, and pressing it
+// (or Next / Enter) opens the next page the way it always does. Watching a page change on its own was hard to follow.
 const TOUR_STEPS = [
-  { id: 'models', target: () => _tourVisible('#navModels') },
+  { id: 'models', door: '#navModels', target: () => _tourVisible('#navModels') },
   { id: 'speech', view: 'models', tab: 'asr', target: () => _tourVisible('#modelsGrid .model-family[data-cat="asr"]') },
+  {
+    id: 'mtTab',
+    view: 'models',
+    tab: 'asr',
+    door: '#modelsTabs [data-models-tab="mt"]',
+    target: () => _tourVisible('#modelsTabs [data-models-tab="mt"]'),
+  },
   {
     id: 'translation',
     view: 'models',
     tab: 'mt',
     target: () => _tourVisible('#modelsGrid .model-family[data-cat="mt"]'),
   },
+  { id: 'back', view: 'models', tab: 'mt', door: '#navWorkspace', target: () => _tourVisible('#navWorkspace') },
   { id: 'engine', target: () => _tourVisible('#groupEngine') },
   { id: 'drop', target: () => _tourVisible('#dropZone') },
   { id: 'run', target: () => _tourVisible('#runBtn') },
   { id: 'progress', target: () => _tourVisible('#sbProgress') || _tourProgressSlot() },
 ];
 const TOUR_WAIT_TRIES = 20; // a Models card that is still being drawn is looked for again, 100 ms apart
-const TOUR_HANDOFF_MS = 360; // the sidebar item (or tab) shown pressed before the page changes
 
 const TOUR_PAD = 6; // room between an area and the edge of its cut-out
 const TOUR_GAP = 14; // room between the cut-out and the card
@@ -218,7 +227,7 @@ function _renderTour() {
   const hole = { left, top, width: right - left, height: bottom - top };
   const holeEl = _tourSetHole(hole);
   // The first step points at the Models item in the sidebar: pressing it there goes on, like Next.
-  holeEl.classList.toggle('is-door', step.id === 'models');
+  holeEl.classList.toggle('is-door', !!step.door);
   const { title, text } = _tourText(step);
   document.getElementById('tourTitle').textContent = title;
   document.getElementById('tourText').textContent = text;
@@ -232,6 +241,7 @@ function _renderTour() {
   prev.textContent = d.tourPrev || '이전';
   const next = document.getElementById('tourNext');
   next.textContent = pos === steps.length - 1 ? d.tourDone || '마치기' : d.tourNext || '다음';
+  next.hidden = !!step.door; // the user presses the highlighted control instead
   const skip = document.getElementById('tourSkip');
   skip.textContent = d.tourSkip || '건너뛰기';
   skip.hidden = pos === steps.length - 1;
@@ -254,50 +264,24 @@ function _tourSetHole(hole) {
   return holeEl;
 }
 
-// What a user would press to get to a step's page or Models tab: the sidebar item or the tab. null when the step is on
-// the page shown.
-function _tourDoor(step) {
-  const view = step.view || 'workspace';
-  if (view !== currentView()) return document.querySelector(`.nav-item[data-view="${view}"]`);
-  if (step.tab && step.tab !== _modelsTab) return document.querySelector(`#modelsTabs [data-models-tab="${step.tab}"]`);
-  return null;
+function _tourFocus() {
+  const next = document.getElementById('tourNext');
+  (next.hidden ? document.getElementById('tourCard') : next).focus();
 }
 
-// Changing page the way a user would: the cut-out slides onto the sidebar item (or tab), which shows pressed, the page
-// changes, and the cut-out and the card slide on to the new area. One continuous movement the eye can follow; nothing
-// disappears or fades.
-function _tourHandoff(door) {
-  const r = _tourRectOf(door);
-  _tourSetHole({
-    left: r.left - TOUR_PAD,
-    top: r.top - TOUR_PAD,
-    width: r.width + 2 * TOUR_PAD,
-    height: r.height + 2 * TOUR_PAD,
-  });
-  door.classList.add('tour-press');
-  _tour.handoff = setTimeout(() => {
-    door.classList.remove('tour-press');
-    if (!_tour) return;
-    _tour.handoff = null;
-    _renderTour();
-    document.getElementById('tourNext').focus();
-  }, TOUR_HANDOFF_MS);
-}
-
-// pressed: the user pressed the highlighted item themselves, so it is not shown pressed again.
-function _tourMove(delta, pressed = false) {
-  if (!_tour || _tour.handoff) return;
+function _tourMove(delta) {
+  if (!_tour) return;
+  // Going on from a door step presses the door itself, so the page opens the way the user's own click opens it.
+  const door = delta > 0 && TOUR_STEPS[_tour.index].door;
+  if (door) document.querySelector(door)?.click();
   const steps = _tourVisibleSteps();
   const pos = steps.findIndex((s) => s.index === _tour.index);
   const target = pos + delta;
   if (target >= steps.length) return endTour();
   if (target < 0) return;
-  const { step } = steps[target];
   _tour.index = steps[target].index;
-  const door = !pressed && !matchMedia('(prefers-reduced-motion: reduce)').matches && _tourDoor(step);
-  if (door) return _tourHandoff(door);
   _renderTour();
-  document.getElementById('tourNext').focus();
+  _tourFocus();
 }
 
 function _tourKeydown(event) {
@@ -307,7 +291,7 @@ function _tourKeydown(event) {
   if (event.key === 'Escape') {
     event.preventDefault();
     endTour();
-  } else if (event.key === 'ArrowRight') {
+  } else if (event.key === 'ArrowRight' || (event.key === 'Enter' && TOUR_STEPS[_tour.index].door)) {
     event.preventDefault();
     _tourMove(1);
   } else if (event.key === 'ArrowLeft') {
@@ -342,7 +326,7 @@ function startTour() {
   document.addEventListener('keydown', _tourKeydown, true);
   window.addEventListener('resize', _tourResize);
   _renderTour();
-  document.getElementById('tourNext').focus();
+  _tourFocus();
   return true;
 }
 
@@ -350,8 +334,6 @@ function endTour() {
   if (!_tour) return;
   const { previousFocus } = _tour;
   clearTimeout(_tour.wait);
-  clearTimeout(_tour.handoff);
-  document.querySelectorAll('.tour-press').forEach((el) => el.classList.remove('tour-press'));
   document.getElementById('tourLayer').classList.remove('is-gliding');
   _tour = null;
   _tourSampleProgress(false);
@@ -390,7 +372,7 @@ function initTour() {
   layer.dataset.wired = '1';
   document.getElementById('tourNext').addEventListener('click', () => _tourMove(1));
   document.getElementById('tourHole').addEventListener('click', () => {
-    if (TOUR_STEPS[_tour?.index]?.id === 'models') _tourMove(1, true);
+    if (_tour && TOUR_STEPS[_tour.index].door) _tourMove(1);
   });
   document.getElementById('tourPrev').addEventListener('click', () => _tourMove(-1));
   document.getElementById('tourSkip').addEventListener('click', () => endTour());

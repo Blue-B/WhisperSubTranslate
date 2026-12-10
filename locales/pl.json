@@ -610,5 +610,9 @@
   "apiTestError": "Nie udało się sprawdzić",
   "labelMethodInUse": "Używany sposób",
   "pickFilterInstalled": "Zainstalowane",
-  "pickFilterAll": "Wszystkie"
+  "pickFilterAll": "Wszystkie",
+  "tourMtTabTitle": "Modele tłumaczenia",
+  "tourMtTabText": "Modele tłumaczenia są na drugiej karcie. Kliknij Tłumaczenie u góry.",
+  "tourBackTitle": "Wróć do napisów",
+  "tourBackText": "Po pobraniu modeli kliknij Nowe napisy po lewej, aby wrócić."
 }

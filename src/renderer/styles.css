@@ -5272,19 +5272,31 @@ button.wiz-row:hover {
     left 0.3s var(--ease),
     top 0.3s var(--ease);
 }
-/* The sidebar item or Models tab the tour presses on the way to the next page. */
-.nav-item.tour-press,
-.models-tabs button.tour-press {
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  transition:
-    background-color 0.15s var(--ease),
-    color 0.15s var(--ease);
+/* A control the user is asked to press: a ring that slowly grows out from it and fades. */
+.tour-hole.is-door {
+  animation: tour-door 1.6s var(--ease) infinite;
+}
+@keyframes tour-door {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent),
+      0 0 0 200vmax var(--scrim);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent),
+      0 0 0 200vmax var(--scrim);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour-hole,
   .tour.is-gliding .tour-card {
     transition: none;
+  }
+  .tour-hole.is-door {
+    animation: none;
   }
 }
 

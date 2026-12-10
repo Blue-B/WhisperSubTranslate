@@ -610,5 +610,9 @@
   "apiTestError": "確認できませんでした",
   "labelMethodInUse": "使用中の方法",
   "pickFilterInstalled": "インストール済み",
-  "pickFilterAll": "すべて"
+  "pickFilterAll": "すべて",
+  "tourMtTabTitle": "翻訳モデルを見る",
+  "tourMtTabText": "翻訳モデルは別のタブにあります。上の「翻訳」タブを押してください。",
+  "tourBackTitle": "字幕作成に戻る",
+  "tourBackText": "モデルを取得したら、左の「新しい字幕」を押して戻ります。"
 }

@@ -316,31 +316,29 @@ async function run() {
       first.prev
     )
       fail(`Tour first card wrong: ${JSON.stringify(first)}`);
-    if (total < 7) fail(`Tour has only ${total} steps`);
-    // A step on another page goes there the way a user would: the sidebar item shows pressed, then the page changes.
-    const settle = () => w.waitForFunction(() => !isTourOpen() || !_tour.handoff, null, { timeout: 5000 });
-    await w.keyboard.press('ArrowRight');
-    const pressed = await w.evaluate(() => ({
-      nav: document.getElementById('navModels').classList.contains('tour-press'),
-      view: currentView(),
+    if (total < 9) fail(`Tour has only ${total} steps`);
+    // The first card asks the user to press the highlighted Models item: no Next button, the item itself works.
+    const door = await w.evaluate(() => ({
+      nextHidden: document.getElementById('tourNext').hidden,
+      clickable: document.getElementById('tourHole').classList.contains('is-door'),
     }));
-    if (!pressed.nav || pressed.view !== 'workspace')
-      fail(`The tour did not press Models before changing page: ${JSON.stringify(pressed)}`);
-    await settle();
+    if (!door.nextHidden || !door.clickable) fail(`The first card is not a door step: ${JSON.stringify(door)}`);
+    await w.keyboard.press('ArrowRight');
     const second = await state();
     if (second.count !== `2/${total}` || second.wispy || !second.prev || !second.inside)
       fail(`Tour second card wrong: ${JSON.stringify(second)}`);
     await w.keyboard.press('ArrowLeft');
-    await settle();
     if ((await state()).count !== `1/${total}`) fail('ArrowLeft did not go back');
-    // On the first card the highlighted Models item can be pressed like Next.
+    // Pressing the highlighted Models item opens the Models page and goes on.
     await w.locator('#tourHole').click();
-    await settle();
-    if ((await state()).step !== 'speech') fail('Pressing the highlighted Models item did not go on');
+    const pressed = await w.evaluate(() => ({
+      view: currentView(),
+      step: document.getElementById('tourCard').dataset.step,
+    }));
+    if (pressed.view !== 'models' || pressed.step !== 'speech')
+      fail(`Pressing the highlighted Models item did not go on: ${JSON.stringify(pressed)}`);
     await w.locator('#tourNext').click();
-    await settle();
     await w.locator('#tourPrev').click();
-    await settle();
     if ((await state()).count !== `2/${total}`) fail('Next / Back buttons wrong');
     // A smaller window repositions the card inside it.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1040, 680));
@@ -361,7 +359,6 @@ async function run() {
       const steps = [];
       const views = [];
       for (let i = 0; i < 20 && isTourOpen(); i++) {
-        while (isTourOpen() && _tour.handoff) await new Promise((resolve) => setTimeout(resolve, 50));
         await new Promise((resolve) => setTimeout(resolve, 150));
         steps.push(document.getElementById('tourCard').dataset.step);
         views.push(`${currentView()}${currentView() === 'models' ? `:${_modelsTab}` : ''}`);
@@ -369,8 +366,8 @@ async function run() {
       }
       return { steps, views, view: currentView(), open: isTourOpen(), done: localStorage.getItem('tourDone') };
     });
-    const path = 'models,speech,translation,engine,drop,run,progress';
-    const where = 'workspace,models:asr,models:mt,workspace,workspace,workspace,workspace';
+    const path = 'models,speech,mtTab,translation,back,engine,drop,run,progress';
+    const where = 'workspace,models:asr,models:asr,models:mt,models:mt,workspace,workspace,workspace,workspace';
     if (again.steps.join() !== path || again.views.join() !== where)
       fail(`Tour from Settings wrong: ${JSON.stringify(again)}`);
     if (again.view !== 'workspace' || again.open || again.done !== '1')

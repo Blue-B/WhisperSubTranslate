@@ -610,5 +610,9 @@
   "apiTestError": "확인하지 못했어요",
   "labelMethodInUse": "지금 쓰는 방식",
   "pickFilterInstalled": "설치됨",
-  "pickFilterAll": "전체"
+  "pickFilterAll": "전체",
+  "tourMtTabTitle": "번역 모델 보기",
+  "tourMtTabText": "번역 모델은 다른 탭에 있어요. 위의 번역 탭을 눌러 보세요.",
+  "tourBackTitle": "자막 만들러 가기",
+  "tourBackText": "모델을 받았으면 왼쪽의 새 자막 만들기를 눌러 돌아가요."
 }
