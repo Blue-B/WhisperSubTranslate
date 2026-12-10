@@ -371,7 +371,7 @@ async function runCudaPackManifest() {
   assert.match(release, /belongs to the CUDA pack but is in the app zip/);
   assert.match(release, /check-cuda-pack-release\.js \$owner/, 'non-owner tags must find the owner pack');
   assert.match(release, /build-cuda-pack\.js dist2\/cuda-pack\r?\n/, 'the tree is verified on every tag');
-  assert.match(release, /WhisperSubTranslate-cuda-pack-\*\.zip/);
+  assert.match(release, /Cueaxis-cuda-pack-\*\.zip/);
   assert.match(release, /limit 2 GiB|2147483648/);
   // A built pack folder (Windows build) must match the manifest exactly.
   const packDir = process.env.WST_CUDA_PACK_DIR;
@@ -3497,9 +3497,9 @@ async function runNonAsciiWindowsModelsDir() {
   const originalExecFileSync = childProcess.execFileSync;
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-nonascii-'));
-  const userData = path.join(root, '홍길동', 'AppData', 'Roaming', 'Ariora');
+  const userData = path.join(root, '홍길동', 'AppData', 'Roaming', 'Cueaxis');
   const shortDir = path.join(root, 'HONG~1');
-  const restrictedDir = path.join(root, 'Ariora-S-1-5-21-1');
+  const restrictedDir = path.join(root, 'Cueaxis-S-1-5-21-1');
   fs.mkdirSync(shortDir);
   fs.mkdirSync(restrictedDir);
   const modelsDirWith = async (fake) => {

@@ -45,7 +45,7 @@ function createWindow(app, transcription, checkForUpdates) {
     ...initialWindowSize(),
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
-    title: 'Ariora',
+    title: 'Cueaxis',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -158,7 +158,7 @@ function createWindow(app, transcription, checkForUpdates) {
     if (rendererReloadTimes.length > 3) {
       try {
         dialog.showErrorBox(
-          'Ariora',
+          'Cueaxis',
           `The app window crashed repeatedly and auto-recovery was stopped.\nReason: ${reason}\n\nPlease restart the app. Details were written to errors.log.`
         );
       } catch (_error) {}

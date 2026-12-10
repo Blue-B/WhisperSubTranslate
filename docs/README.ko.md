@@ -1,6 +1,6 @@
-# Ariora
+# Cueaxis
 
-> Ariora는 2.6.0 전까지 **WhisperSubTranslate**라는 이름이었습니다. 설정, 모델, 기록은 그대로 이어집니다. 처음 실행할 때 데이터 폴더가 `%APPDATA%\WhisperSubTranslate`에서 `%APPDATA%\Ariora`로 저절로 옮겨집니다.
+> Cueaxis는 2.6.0 전까지 **WhisperSubTranslate**라는 이름이었습니다. 설정, 모델, 기록은 그대로 이어집니다. 처음 실행할 때 데이터 폴더가 `%APPDATA%\WhisperSubTranslate`에서 `%APPDATA%\Cueaxis`로 저절로 옮겨집니다.
 
 [English](../README.md) | 한국어 | [日本語](./README.ja.md) | [中文](./README.zh.md) | [Polski](./README.pl.md)
 
@@ -17,7 +17,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-  <img src="../assets/hero/hero.png" alt="Ariora 메인 화면">
+  <img src="../assets/hero/hero.png" alt="Cueaxis 메인 화면">
 </picture>
 
 </details>
@@ -35,11 +35,11 @@
 
 ### 사용자
 
-**[최신 Windows x64 ZIP 다운로드 · 약 0.26 GB](https://github.com/Blue-B/WhisperSubTranslate/releases/latest)**
+**[최신 Windows x64 ZIP 다운로드 · 약 0.26 GB](https://github.com/Blue-B/Cueaxis/releases/latest)**
 
-릴리스 페이지의 Assets에서 GitHub의 “Source code”가 아닌 `WhisperSubTranslate-v<버전>-win-x64.zip`을 받으세요. 이 Windows 배포본은 Python이나 CUDA Toolkit을 별도로 설치할 필요가 없습니다. NVIDIA 그래픽카드가 있는 PC에서는 첫 실행 때 NVIDIA GPU 가속 팩(약 0.97GB)을 백그라운드로 한 번 내려받아 모든 파일을 확인하고 사용자 데이터 폴더에 보관하므로, 앱을 업데이트해도 다시 받지 않습니다. 설치가 끝나기 전이나 NVIDIA 카드가 없을 때는 Vulkan 또는 CPU로 실행됩니다. Linux 사용자는 아래 소스 실행 안내를 따라 주세요.
+릴리스 페이지의 Assets에서 GitHub의 “Source code”가 아닌 `Cueaxis-v<버전>-win-x64.zip`을 받으세요. 이 Windows 배포본은 Python이나 CUDA Toolkit을 별도로 설치할 필요가 없습니다. NVIDIA 그래픽카드가 있는 PC에서는 첫 실행 때 NVIDIA GPU 가속 팩(약 0.97GB)을 백그라운드로 한 번 내려받아 모든 파일을 확인하고 사용자 데이터 폴더에 보관하므로, 앱을 업데이트해도 다시 받지 않습니다. 설치가 끝나기 전이나 NVIDIA 카드가 없을 때는 Vulkan 또는 CPU로 실행됩니다. Linux 사용자는 아래 소스 실행 안내를 따라 주세요.
 
-1. **새 폴더에 ZIP 전체를 압축 해제**한 뒤 그 안의 `Ariora.exe`를 실행합니다. ZIP 안에서 바로 실행하거나 EXE만 다른 폴더로 옮기지 마세요.
+1. **새 폴더에 ZIP 전체를 압축 해제**한 뒤 그 안의 `Cueaxis.exe`를 실행합니다. ZIP 안에서 바로 실행하거나 EXE만 다른 폴더로 옮기지 마세요.
 2. 처음 실행하면 짧은 설정 화면이 앱 언어를 묻고 이 PC를 확인한 뒤, 맞는 음성 인식 모델과 오프라인 번역 모델을 골라 줍니다(그래픽카드가 있으면 보통 `large-v3-turbo`와 Hy-MT3 1.8B Q4). 줄을 눌러 다른 모델을 고르거나(`tiny`/`base`는 다운로드가 작지만 정확도가 낮음) 온라인 번역기를 선택할 수도 있습니다. 다운로드가 끝날 때까지 인터넷 연결을 유지하세요. 모델은 처음 한 번만 받으며, 다운로드 시간과 실제 자막 추출 시간은 별개입니다. 건너뛴 모델은 작업에 처음 필요할 때 받습니다.
 3. 처음에는 말소리가 또렷한 짧은 영상(약 10~30초)을 창에 끌어다 놓거나 **파일 고르기**로 추가합니다. **영상 속 언어**에서 영상에서 말하는 언어를 고르거나 **자동으로 알아내기**로 두고, **번역할 언어**에서 자막 언어를 고르세요. **엔진**에는 음성 인식 모델, 번역, 장치(기본 자동)가 표시되며, 누르면 설정에서 바꿀 수 있습니다. 원문 자막만 만들려면 **설정 → 번역 → 번역 설정**을 **번역 안함**으로 바꾸세요.
 4. **자막 만들기**를 누릅니다. 작업하는 동안 자막 줄이 화면에 나타납니다.
@@ -136,7 +136,7 @@ Tencent Hy-MT3 모델을 한 번 다운로드해 자막을 오프라인으로 �
 
 ### 번역 품질 (오프라인 엔진)
 
-로컬 엔진은 Tencent Hy-MT3입니다(기본 1.8B, 선택 7B·30B-A3B). Tencent의 [Hy-MT3 보고서](https://arxiv.org/abs/2611.27673)에 표준 기계번역 벤치마크 결과가 있으며, 이는 모델 자체의 결과이고 Ariora 앱을 측정한 것은 아닙니다.
+로컬 엔진은 Tencent Hy-MT3입니다(기본 1.8B, 선택 7B·30B-A3B). Tencent의 [Hy-MT3 보고서](https://arxiv.org/abs/2611.27673)에 표준 기계번역 벤치마크 결과가 있으며, 이는 모델 자체의 결과이고 Cueaxis 앱을 측정한 것은 아닙니다.
 
 ![Tencent Hy-MT3 공식 벤치마크 결과](../assets/hy-mt3-benchmark.ko.png)
 
@@ -181,12 +181,12 @@ MyMemory에는 일일 한도가 있습니다. 긴 작업에는 다른 엔진도 
 
 | 데이터         | 위치                                                                                                                                                                               |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 설정 및 API 키 | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                    |
-| 작업 히스토리  | `%APPDATA%\Ariora\history.json` (최대 200개)                                                                                                                                       |
-| 에러 로그      | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                 |
-| 모델           | `%APPDATA%\Ariora\models\speech` (사용자 데이터 폴더; 비ASCII Windows 계정은 이 폴더의 8.3 짧은 경로, 또는 그 계정만 쓸 수 있는 `C:\Users\Public\Ariora-<SID>\models\speech` 사용) |
+| 설정 및 API 키 | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                    |
+| 작업 히스토리  | `%APPDATA%\Cueaxis\history.json` (최대 200개)                                                                                                                                       |
+| 에러 로그      | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                 |
+| 모델           | `%APPDATA%\Cueaxis\models\speech` (사용자 데이터 폴더; 비ASCII Windows 계정은 이 폴더의 8.3 짧은 경로, 또는 그 계정만 쓸 수 있는 `C:\Users\Public\Cueaxis-<SID>\models\speech` 사용) |
 
-로컬 번역 모델은 `%APPDATA%\Ariora\models\translation`에 저장합니다. 위 경로는 Windows 기본값이며, 포터블 모드에서는 사용자 데이터 폴더가 달라집니다.
+로컬 번역 모델은 `%APPDATA%\Cueaxis\models\translation`에 저장합니다. 위 경로는 Windows 기본값이며, 포터블 모드에서는 사용자 데이터 폴더가 달라집니다.
 
 설정의 **진단 정보 복사**는 API 키, 경로와 자막 내용을 제외합니다. **오류 로그 위치 열기**는 포터블 모드를 포함한 실제 로그 위치를 보여 줍니다. 오류 로그가 없으면 빈 파일을 만들지 않고 폴더만 엽니다. 원본 로그를 공유하기 전에는 개인 경로나 내용이 들어 있는지 확인하세요.
 
@@ -198,7 +198,7 @@ API 키는 사용 가능한 경우 OS 보안 저장소를 이용합니다 (위 L
 
 ### 삭제와 정리
 
-Ariora는 설치 프로그램이 없습니다. 앱을 지우려면 압축을 푼 폴더를 지우세요. 모델, 설정, 기록, 로그는 그 폴더가 아니라 앱 데이터 폴더에 있습니다. 기본은 `%APPDATA%\Ariora`이고, `Ariora.exe` 옆에 `portable-data` 폴더가 있으면 그 폴더입니다. **설정 → 정보 → 앱 데이터 위치**에서 실제 경로, 차지하는 용량, **폴더 열기** 버튼을 볼 수 있습니다. 앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 앱 데이터 폴더도 지우세요. 이름에 ASCII가 아닌 글자가 있는 Windows 계정에서는 음성 인식 모델이 따로 있는 폴더에 있을 수 있으며(위 표 참고), 같은 줄에 그 위치도 표시합니다.
+Cueaxis는 설치 프로그램이 없습니다. 앱을 지우려면 압축을 푼 폴더를 지우세요. 모델, 설정, 기록, 로그는 그 폴더가 아니라 앱 데이터 폴더에 있습니다. 기본은 `%APPDATA%\Cueaxis`이고, `Cueaxis.exe` 옆에 `portable-data` 폴더가 있으면 그 폴더입니다. **설정 → 정보 → 앱 데이터 위치**에서 실제 경로, 차지하는 용량, **폴더 열기** 버튼을 볼 수 있습니다. 앱 폴더를 지워도 모델은 남아요. 완전히 지우려면 앱 데이터 폴더도 지우세요. 이름에 ASCII가 아닌 글자가 있는 Windows 계정에서는 음성 인식 모델이 따로 있는 폴더에 있을 수 있으며(위 표 참고), 같은 줄에 그 위치도 표시합니다.
 
 ## 기여
 
@@ -212,7 +212,7 @@ UI 언어나 번역 대상 추가는 [번역 가이드](./TRANSLATION.md)를 참
 
 ## 기여자
 
-Ariora를 함께 만들어주는 모든 분께 감사합니다.
+Cueaxis를 함께 만들어주는 모든 분께 감사합니다.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

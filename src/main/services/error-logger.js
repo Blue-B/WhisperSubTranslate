@@ -1,4 +1,4 @@
-// 통합 에러 로거: %APPDATA%/Ariora/logs/errors.log
+// 통합 에러 로거: %APPDATA%/Cueaxis/logs/errors.log
 // translator service + main process (whisper, ffmpeg, IPC) 모두 여기로 통합
 // 2MB 초과 시 최근 1000줄만 유지하는 self-trim.
 const fs = require('fs');

@@ -910,7 +910,7 @@ async function updateModelsStorage() {
   const total = info.totalBytes || 0;
   if (!total) {
     appFill.style.width = otherFill.style.width = '0';
-    text.textContent = `Ariora ${_fmtStorageGb(used)}`;
+    text.textContent = `Cueaxis ${_fmtStorageGb(used)}`;
     return;
   }
   // The whole drive: this app, everything else, then the free room. The app keeps a visible sliver even when it
@@ -926,7 +926,7 @@ async function updateModelsStorage() {
     return span;
   };
   text.replaceChildren(
-    key('seg-app', 'Ariora', used),
+    key('seg-app', 'Cueaxis', used),
     key('seg-other', D.modelsStoreOther, other),
     key('seg-free', D.modelsStoreFree, info.freeBytes),
     _el('span', 'storage-drive', D.modelsStoreDrive(drive, _fmtStorageGb(total)))

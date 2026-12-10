@@ -19,8 +19,8 @@ const { downloadVerifiedFile } = require('./verified-downloader');
 const { deltaUpdate } = require('./update-delta');
 
 const CURRENT_VERSION = require('../../../package.json').version;
-const EXE_NAME = 'Ariora.exe';
-const RELEASE_DOWNLOAD_BASE = 'https://github.com/Blue-B/WhisperSubTranslate/releases/download';
+const EXE_NAME = 'Cueaxis.exe';
+const RELEASE_DOWNLOAD_BASE = 'https://github.com/Blue-B/Cueaxis/releases/download';
 // github.com answers release downloads with a 302 to this host (checked 2026-12-01).
 const ASSET_HOSTS = new Set(['github.com', 'release-assets.githubusercontent.com']);
 // The zip plus its extracted copy (about 1.5x the zip) must fit beside the app folder: ~5 GB for a 2 GB zip.
@@ -58,7 +58,7 @@ function compareVersions(first, second) {
 }
 
 function zipAssetName(version) {
-  return `WhisperSubTranslate-v${version}-win-x64.zip`;
+  return `Cueaxis-v${version}-win-x64.zip`;
 }
 
 // Published beside the zip by scripts/update-manifest.js for the partial update (update-delta.js).
@@ -360,7 +360,7 @@ function disable() {
 }
 
 const SWAP_SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
-$Exe = Join-Path $AppDir 'Ariora.exe'
+$Exe = Join-Path $AppDir 'Cueaxis.exe'
 $Log = "$PSCommandPath.log"
 $script:LastError = ''
 function Write-Log([string]$Text) { try { Add-Content -LiteralPath $Log -Value "$(Get-Date -Format s) $Text" -Encoding UTF8 } catch {} }

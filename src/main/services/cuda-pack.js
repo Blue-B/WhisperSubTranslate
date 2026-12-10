@@ -29,7 +29,7 @@ const { PACK_LLAMA_PACKAGES, PACK_RELEASES, packAssetName } = require('./cuda-pa
 const { downloadVerifiedFile, sha256File } = require('./verified-downloader');
 const { assertDownloadDiskSpace } = require('./disk-space');
 
-const RELEASE_DOWNLOAD_BASE = 'https://github.com/Blue-B/WhisperSubTranslate/releases/download';
+const RELEASE_DOWNLOAD_BASE = 'https://github.com/Blue-B/Cueaxis/releases/download';
 // github.com answers release downloads with a 302 to this host (same hosts as the app updater).
 const ASSET_HOSTS = new Set(['github.com', 'release-assets.githubusercontent.com']);
 const START_DELAY_MS = 5000;
@@ -191,9 +191,9 @@ function lockAddress(root) {
     .update(process.platform === 'win32' ? normalized.toLowerCase() : normalized)
     .digest('hex')
     .slice(0, 16);
-  if (process.platform === 'win32') return `\\\\.\\pipe\\Ariora-cuda-${key}`;
-  if (process.platform === 'linux') return `\0Ariora-cuda-${key}`;
-  return path.join(require('os').tmpdir(), `Ariora-cuda-${key}.sock`);
+  if (process.platform === 'win32') return `\\\\.\\pipe\\Cueaxis-cuda-${key}`;
+  if (process.platform === 'linux') return `\0Cueaxis-cuda-${key}`;
+  return path.join(require('os').tmpdir(), `Cueaxis-cuda-${key}.sock`);
 }
 
 // Takes the mutex: resolves with an async release function while this process listens on the address, or null when
@@ -739,7 +739,7 @@ function createCudaPack(options) {
         unlock = await acquireLock(root);
         if (!unlock) {
           // Another app window is installing or activating: CUDA stays off, Vulkan/CPU keep working, ask again soon.
-          if (pack.state !== 'waiting') log('another Ariora window is installing the pack; waiting');
+          if (pack.state !== 'waiting') log('another Cueaxis window is installing the pack; waiting');
           setState('waiting');
           return;
         }

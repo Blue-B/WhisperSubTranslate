@@ -2,7 +2,7 @@
 // Partial app update. The release's file list (<zip>.files.json, scripts/update-manifest.js) gives the size, SHA-256
 // and place in the zip of every file of the new version. Into the new folder:
 //   - a file already here with the same hash is hard-linked (copied if linking fails): nothing to download;
-//   - Ariora.exe, whose version info changes every release, gets only its changed 1 MiB blocks from the raw copy
+//   - Cueaxis.exe, whose version info changes every release, gets only its changed 1 MiB blocks from the raw copy
 //     published beside the zip;
 //   - any other changed or new file is fetched from the zip with an HTTP Range request and inflated.
 // Files the new version no longer has are simply not carried over. Every written file is checked against the list.

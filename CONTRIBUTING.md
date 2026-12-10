@@ -1,4 +1,4 @@
-# Contributing to Ariora
+# Contributing to Cueaxis
 
 Thanks for helping out. This guide covers the code layout, development checks,
 branching, commit style, and manual testing. To add a UI language or
@@ -172,7 +172,7 @@ cmake -B build && cmake --build build --config Release
 cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release
 
 # Copy the binary into the app
-cp build/bin/whisper-cli /path/to/WhisperSubTranslate/whisper-cpp/
+cp build/bin/whisper-cli /path/to/Cueaxis/whisper-cpp/
 ```
 
 On Windows, if the automatic download during `npm install` fails, download a build from the [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases) and extract it into the `whisper-cpp/` folder.

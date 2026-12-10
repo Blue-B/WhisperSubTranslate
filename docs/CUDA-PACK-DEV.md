@@ -8,7 +8,7 @@ To test the real download against a local server:
 
 1. Build the app (`npm run build-win`). `afterPack` moves the CUDA files to `dist2/cuda-pack`.
 2. Zip it the way the release does (checks it against `cuda-pack-manifest.json`):
-   `node scripts/build-cuda-pack.js dist2/cuda-pack mock-pack/v2.6.0/WhisperSubTranslate-cuda-pack-<packVersion>.zip`
+   `node scripts/build-cuda-pack.js dist2/cuda-pack mock-pack/v2.6.0/Cueaxis-cuda-pack-<packVersion>.zip`
    (`<packVersion>` and the `v2.6.0` folder come from `src/main/services/cuda-pack-layout.js` / `cuda-pack-manifest.json`;
    the script also writes the `.sha256` next to the zip).
 3. Serve it: `node scripts/dev-cuda-pack-server.js mock-pack 8765`

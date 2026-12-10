@@ -1344,7 +1344,7 @@ async function run() {
       fail(`The model in use must be in the list too: ${JSON.stringify(details)}`);
     if (!details.instant) fail('The Models tab did not paint from the cache at once');
     if (details.opened !== 1) fail(`Open folder opened ${details.opened} folders`);
-    if (!/Ariora/.test(details.storage) || !details.label) fail(`Storage wording: ${JSON.stringify(details)}`);
+    if (!/Cueaxis/.test(details.storage) || !details.label) fail(`Storage wording: ${JSON.stringify(details)}`);
     await w.evaluate(() => setView('workspace'));
     ok(
       'Models page: in-use row in the list, instant tab switch from cache, exactly one folder opened, explicit storage text'

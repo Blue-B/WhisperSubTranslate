@@ -1,4 +1,4 @@
-// Update check and anonymous install count for WhisperSubTranslate.
+// Update check and anonymous install count for Cueaxis.
 // GET /v1/update?v=&lang=&id=  -> latest release fields the app needs (GitHub-shaped subset)
 // GET /v1/stats?from=YYYY-MM-DD&to=YYYY-MM-DD with "Authorization: Bearer <STATS_TOKEN>"
 // POST /v1/report with {id, version, os, payload}: an error report the user chose to send (see handleReport).
@@ -83,15 +83,15 @@ function json(body, status = 200) {
 }
 
 async function latestRelease(env) {
-  const repo = env.GITHUB_REPO || 'Blue-B/WhisperSubTranslate';
+  const repo = env.GITHUB_REPO || 'Blue-B/Cueaxis';
   const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': 'whispersubtranslate-update-worker' },
+    headers: { accept: 'application/vnd.github+json', 'user-agent': 'cueaxis-update-worker' },
     cf: { cacheTtl: RELEASE_CACHE_SECONDS, cacheEverything: true },
   });
   if (!response.ok) throw new Error(`GitHub API ${response.status}`);
   const release = await response.json();
   const version = String(release.tag_name || '').replace(/^v/, '');
-  const zipName = `WhisperSubTranslate-v${version}-win-x64.zip`;
+  const zipName = `Cueaxis-v${version}-win-x64.zip`;
   return {
     tag_name: release.tag_name,
     name: release.name,

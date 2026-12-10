@@ -12,7 +12,7 @@ const errorReport = require('../services/error-report');
 const usageStats = require('../services/usage-stats');
 
 const CURRENT_VERSION = require('../../../package.json').version;
-const GITHUB_REPO = 'blue-b/WhisperSubTranslate';
+const GITHUB_REPO = 'Blue-B/Cueaxis';
 // Base URL of the update worker in infra/update-worker (e.g. https://wst-update.example.workers.dev).
 // Empty: the update check asks the GitHub API directly and no install id is sent.
 const UPDATE_ENDPOINT = 'https://wst-update.foliyo.workers.dev';

@@ -1,6 +1,6 @@
 # Translation Guide
 
-Want to help translate Ariora into a new language? This guide covers everything you need.
+Want to help translate Cueaxis into a new language? This guide covers everything you need.
 
 ## Current Languages
 
@@ -137,4 +137,4 @@ Add a checkbox to the `targetLanguageList` panel:
 
 ## Questions?
 
-Open an [issue](https://github.com/Blue-B/WhisperSubTranslate/issues) with the label `i18n` if you need help.
+Open an [issue](https://github.com/Blue-B/Cueaxis/issues) with the label `i18n` if you need help.

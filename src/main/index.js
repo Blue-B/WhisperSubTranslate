@@ -8,8 +8,8 @@ let cleaningUp = false;
 let quitRequested = false;
 
 try {
-  app.setName('Ariora');
-  app.setAppUserModelId('com.ariora.app');
+  app.setName('Cueaxis');
+  app.setAppUserModelId('com.cueaxis.app');
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 } catch (error) {
   console.warn('[App] Failed to apply desktop identity:', error.message);
@@ -28,7 +28,7 @@ try {
     fs.mkdirSync(portableDirectory, { recursive: true });
     app.setPath('userData', portableDirectory);
   } else {
-    // Moves the WhisperSubTranslate data folder of 2.5.x to Ariora once (services/data-folder.js).
+    // Moves the WhisperSubTranslate data folder of 2.5.x to Cueaxis once (services/data-folder.js).
     app.setPath('userData', require('./services/data-folder').resolveDataFolder(app.getPath('appData')));
   }
   // Model folders of 2.5.x (_models, hy-mt-models, ...) move under models/speech and models/translation.

@@ -27,7 +27,7 @@ const GITHUB_API = `https://api.github.com/repos/ggml-org/whisper.cpp/releases/t
 const MAX_RESPONSE_SIZE = 10 * 1024 * 1024; // 10MB limit for API response
 const MAX_REDIRECTS = 5;
 const VULKAN_ARCHIVE_URL =
-  'https://github.com/Blue-B/WhisperSubTranslate/releases/download/whisper-vulkan-v1.9.1/whisper-vulkan-v1.9.1-win-x64.zip';
+  'https://github.com/Blue-B/Cueaxis/releases/download/whisper-vulkan-v1.9.1/whisper-vulkan-v1.9.1-win-x64.zip';
 const VULKAN_ARCHIVE_SHA256 = '9524205a8f74c69a327c2a4316d1cae2857c507b344a563bf55f0e45c7093f20';
 const VULKAN_ARCHIVE_NAME = 'whisper-vulkan-v1.9.1-win-x64.zip';
 
@@ -223,7 +223,7 @@ const hasWhisperRuntimeLibraries = (cliPath = WHISPER_CLI, libDir = WHISPER_CPP_
 async function fetchPinnedWhisperRelease() {
   return new Promise((resolve, reject) => {
     const options = {
-      headers: { 'User-Agent': 'Ariora-Installer' },
+      headers: { 'User-Agent': 'Cueaxis-Installer' },
     };
     // CI(릴리스 워크플로)에서 GITHUB_TOKEN이 주어지면 API rate limit을 높인다.
     if (process.env.GITHUB_TOKEN) {
@@ -318,7 +318,7 @@ async function downloadFile(url, destPath) {
       }
 
       let redirected = false;
-      const req = https.get(currentUrl, { headers: { 'User-Agent': 'Ariora-Installer' } }, (res) => {
+      const req = https.get(currentUrl, { headers: { 'User-Agent': 'Cueaxis-Installer' } }, (res) => {
         // Handle redirect
         if (res.statusCode === 302 || res.statusCode === 301) {
           redirected = true;

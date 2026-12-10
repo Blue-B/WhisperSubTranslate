@@ -1,6 +1,6 @@
-# Ariora
+# Cueaxis
 
-> Ariora は 2.6.0 まで **WhisperSubTranslate** という名前でした。設定、モデル、履歴はそのまま引き継がれます。初回起動時にデータフォルダーが `%APPDATA%\WhisperSubTranslate` から `%APPDATA%\Ariora` へ自動で移動します。
+> Cueaxis は 2.6.0 まで **WhisperSubTranslate** という名前でした。設定、モデル、履歴はそのまま引き継がれます。初回起動時にデータフォルダーが `%APPDATA%\WhisperSubTranslate` から `%APPDATA%\Cueaxis` へ自動で移動します。
 
 [English](../README.md) | [한국어](./README.ko.md) | 日本語 | [中文](./README.zh.md) | [Polski](./README.pl.md)
 
@@ -13,7 +13,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="Ariora メイン画面" width="100%">
+    <img src="../assets/hero/hero.png" alt="Cueaxis メイン画面" width="100%">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@
 
 ### ユーザー
 
-[Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) から最新のポータブル版をダウンロードし、展開して `Ariora.exe` を実行します。選択した音声認識モデルのダウンロード後は、字幕抽出が PC 上で完全オフラインで動作します。翻訳は任意です。NVIDIA グラフィックカードのある PC では、初回起動時に NVIDIA GPU アクセラレーションパック(約 0.97GB)をバックグラウンドで一度だけダウンロードし、すべてのファイルを検証してユーザーデータフォルダーに保存します(アプリを更新しても再ダウンロードされません)。インストールが終わるまで、または NVIDIA カードがない場合は Vulkan か CPU で実行します。
+[Releases](https://github.com/Blue-B/Cueaxis/releases) から最新のポータブル版をダウンロードし、展開して `Cueaxis.exe` を実行します。選択した音声認識モデルのダウンロード後は、字幕抽出が PC 上で完全オフラインで動作します。翻訳は任意です。NVIDIA グラフィックカードのある PC では、初回起動時に NVIDIA GPU アクセラレーションパック(約 0.97GB)をバックグラウンドで一度だけダウンロードし、すべてのファイルを検証してユーザーデータフォルダーに保存します(アプリを更新しても再ダウンロードされません)。インストールが終わるまで、または NVIDIA カードがない場合は Vulkan か CPU で実行します。
 
 #### 出力ファイル名
 
@@ -123,7 +123,7 @@ Tencent Hy-MT3 モデルを一度ダウンロードして字幕をオフライ�
 
 ### 翻訳品質 (オフラインエンジン)
 
-ローカルエンジンは Tencent Hy-MT3 です(既定 1.8B、オプション 7B・30B-A3B)。Tencent の [Hy-MT3 レポート](https://arxiv.org/abs/2611.27673) に標準的な機械翻訳ベンチマークの結果があります。これはモデル自体の結果で、Ariora アプリを測定したものではありません。
+ローカルエンジンは Tencent Hy-MT3 です(既定 1.8B、オプション 7B・30B-A3B)。Tencent の [Hy-MT3 レポート](https://arxiv.org/abs/2611.27673) に標準的な機械翻訳ベンチマークの結果があります。これはモデル自体の結果で、Cueaxis アプリを測定したものではありません。
 
 ![Tencent Hy-MT3 公式ベンチマーク結果](../assets/hy-mt3-benchmark.ja.png)
 
@@ -168,12 +168,12 @@ MyMemory には日ごとの上限があります。長い処理には別のエ�
 
 | データ          | 場所                                                                                                                                                                                               |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 設定と API キー | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                    |
-| 処理履歴        | `%APPDATA%\Ariora\history.json` (最大200件)                                                                                                                                                        |
-| エラーログ      | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                 |
-| モデル          | `%APPDATA%\Ariora\models\speech` (ユーザーデータフォルダ; 非ASCII Windows アカウントはこのフォルダの 8.3 短縮パス、またはそのアカウント専用の `C:\Users\Public\Ariora-<SID>\models\speech` を使用) |
+| 設定と API キー | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                                    |
+| 処理履歴        | `%APPDATA%\Cueaxis\history.json` (最大200件)                                                                                                                                                        |
+| エラーログ      | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                                 |
+| モデル          | `%APPDATA%\Cueaxis\models\speech` (ユーザーデータフォルダ; 非ASCII Windows アカウントはこのフォルダの 8.3 短縮パス、またはそのアカウント専用の `C:\Users\Public\Cueaxis-<SID>\models\speech` を使用) |
 
-ローカル翻訳モデルは `%APPDATA%\Ariora\models\translation` に保存されます。上記は Windows の既定のパスで、ポータブルモードではユーザーデータフォルダーが変わります。
+ローカル翻訳モデルは `%APPDATA%\Cueaxis\models\translation` に保存されます。上記は Windows の既定のパスで、ポータブルモードではユーザーデータフォルダーが変わります。
 
 設定の診断情報コピーには API キー、パス、字幕本文を含みません。エラーログの場所を開くボタンは、ポータブルモードを含めた実際の保存先を表示します。ログがまだない場合は空のファイルを作らず、フォルダーのみを開きます。ログを共有する前に、個人情報を含むパスや内容がないか確認してください。
 
@@ -185,7 +185,7 @@ API キーは利用可能な場合に OS のセキュア保存を使います (�
 
 ### アンインストールと後片付け
 
-Ariora にはインストーラーがありません。アプリを削除するには、展開したフォルダーを削除してください。モデル、設定、履歴、ログはそのフォルダーではなくアプリのデータフォルダーにあります。既定は `%APPDATA%\Ariora` で、`Ariora.exe` の隣に `portable-data` フォルダーがあればそのフォルダーです。**設定 → 情報 → アプリのデータの場所**で、実際のパス、使用中の容量、**フォルダーを開く**ボタンを確認できます。アプリのフォルダーを消してもモデルは残ります。すべて消すには、アプリのデータフォルダーも削除してください。名前に ASCII 以外の文字を含む Windows アカウントでは、音声認識モデルが別のフォルダーにあることがあり（上の表を参照）、同じ行にその場所も表示されます。
+Cueaxis にはインストーラーがありません。アプリを削除するには、展開したフォルダーを削除してください。モデル、設定、履歴、ログはそのフォルダーではなくアプリのデータフォルダーにあります。既定は `%APPDATA%\Cueaxis` で、`Cueaxis.exe` の隣に `portable-data` フォルダーがあればそのフォルダーです。**設定 → 情報 → アプリのデータの場所**で、実際のパス、使用中の容量、**フォルダーを開く**ボタンを確認できます。アプリのフォルダーを消してもモデルは残ります。すべて消すには、アプリのデータフォルダーも削除してください。名前に ASCII 以外の文字を含む Windows アカウントでは、音声認識モデルが別のフォルダーにあることがあり（上の表を参照）、同じ行にその場所も表示されます。
 
 ## 貢献
 
@@ -199,7 +199,7 @@ UI 言語または翻訳対象の追加は [翻訳ガイド](./TRANSLATION.md) �
 
 ## 貢献者
 
-Ariora をより良くしてくれるすべての方に感謝します。
+Cueaxis をより良くしてくれるすべての方に感謝します。
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

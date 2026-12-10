@@ -207,7 +207,7 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path "dist2/win-unpacked")) { throw "dist2/win-unpacked not found - build failed?" }
           # Maximum deflate via the 7za that electron-builder already ships: ~2.7% smaller than the
           # default PowerShell zip, and the in-app updater (tar.exe) extracts it identically.
@@ -231,7 +231,7 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
           # GitHub release assets must be under 2 GiB.
           $zipBytes = (Get-Item $zip).Length
@@ -299,7 +299,7 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "dist2/WhisperSubTranslate-${env:TAG_NAME}-win-x64.zip"
+          $zip = "dist2/Cueaxis-${env:TAG_NAME}-win-x64.zip"
           if (-not (Test-Path $zip)) { throw "zip not found: $zip" }
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           # Linux sha256sum -c 호환: BOM 없는 UTF-8 + LF 한 줄을 명시 기록한다.
@@ -325,7 +325,7 @@ jobs:
           $owner = node -p "require('./src/main/services/cuda-pack-layout').PACK_RELEASES[require('./src/main/services/cuda-pack-manifest.json').packVersion] || ''"
           if (-not $owner) { throw "No release registered for CUDA pack $packVersion" }
           if ($owner -eq $env:TAG_NAME) {
-            $zip = "dist2/WhisperSubTranslate-cuda-pack-$packVersion.zip"
+            $zip = "dist2/Cueaxis-cuda-pack-$packVersion.zip"
             node scripts/build-cuda-pack.js dist2/cuda-pack $zip
             if ($LASTEXITCODE -ne 0) { throw "CUDA pack check/build failed" }
             Write-Host "Publishing the CUDA pack with $env:TAG_NAME"
@@ -350,12 +350,12 @@ jobs:
         with:
           name: release-files
           path: |
-            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip
-            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.sha256
-            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.files.json
-            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.exe.bin
-            dist2/WhisperSubTranslate-cuda-pack-*.zip
-            dist2/WhisperSubTranslate-cuda-pack-*.zip.sha256
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip.sha256
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.zip.files.json
+            dist2/Cueaxis-${{ github.ref_name }}-win-x64.exe.bin
+            dist2/Cueaxis-cuda-pack-*.zip
+            dist2/Cueaxis-cuda-pack-*.zip.sha256
             RELEASE_BODY.md
           if-no-files-found: error
           compression-level: 0 # the zip is already compressed
@@ -381,7 +381,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $zip = "release-files/dist2/WhisperSubTranslate-$env:TAG_NAME-win-x64.zip"
+          $zip = "release-files/dist2/Cueaxis-$env:TAG_NAME-win-x64.zip"
           $checksum = "$zip.sha256"
           $body = "release-files/RELEASE_BODY.md"
           $fileList = "$zip.files.json"
@@ -397,7 +397,7 @@ jobs:
             Write-Error "Zip SHA-256 changed between build and publish ($expected -> $actual); aborting publication"
             exit 1
           }
-          $packFiles = @(Get-ChildItem "release-files/dist2" -Filter "WhisperSubTranslate-cuda-pack-*" -File | ForEach-Object { $_.FullName })
+          $packFiles = @(Get-ChildItem "release-files/dist2" -Filter "Cueaxis-cuda-pack-*" -File | ForEach-Object { $_.FullName })
           foreach ($packFile in ($packFiles | Where-Object { $_ -like "*.zip" })) {
             $packExpected = ((Get-Content "$packFile.sha256" -Raw).Trim() -split '\s+')[0]
             $packActual = (Get-FileHash $packFile -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -408,5 +408,5 @@ jobs:
           }
           gh release create $env:TAG_NAME $zip $checksum $fileList $rawExe @packFiles `
             --verify-tag `
-            --title "WhisperSubTranslate $env:TAG_NAME" `
+            --title "Cueaxis $env:TAG_NAME" `
             --notes-file $body

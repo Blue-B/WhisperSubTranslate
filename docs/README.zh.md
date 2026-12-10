@@ -1,6 +1,6 @@
-# Ariora
+# Cueaxis
 
-> Ariora 在 2.6.0 之前名为 **WhisperSubTranslate**。设置、模型和历史记录会保留：首次启动时，数据文件夹会自动从 `%APPDATA%\WhisperSubTranslate` 移到 `%APPDATA%\Ariora`。
+> Cueaxis 在 2.6.0 之前名为 **WhisperSubTranslate**。设置、模型和历史记录会保留：首次启动时，数据文件夹会自动从 `%APPDATA%\WhisperSubTranslate` 移到 `%APPDATA%\Cueaxis`。
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | 中文 | [Polski](./README.pl.md)
 
@@ -13,7 +13,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="Ariora 主界面" width="100%">
+    <img src="../assets/hero/hero.png" alt="Cueaxis 主界面" width="100%">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@
 
 ### 用户
 
-从 [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases) 下载最新便携版，解压后运行 `Ariora.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.97GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
+从 [Releases](https://github.com/Blue-B/Cueaxis/releases) 下载最新便携版，解压后运行 `Cueaxis.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.97GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
 
 #### 输出文件名
 
@@ -123,7 +123,7 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 ### 翻译质量 (离线引擎)
 
-本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 Ariora 应用的测量。
+本地引擎为 Tencent Hy-MT3(默认 1.8B，可选 7B、30B-A3B)。Tencent 的 [Hy-MT3 报告](https://arxiv.org/abs/2611.27673) 给出了标准机器翻译基准上的结果；这些是模型本身的结果，并非对 Cueaxis 应用的测量。
 
 ![Tencent Hy-MT3 官方基准结果](../assets/hy-mt3-benchmark.zh.png)
 
@@ -168,12 +168,12 @@ MyMemory 有每日限额，较长任务可考虑其他引擎。
 
 | 数据            | 位置                                                                                                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置与 API 密钥 | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                       |
-| 任务历史        | `%APPDATA%\Ariora\history.json` (最多200条)                                                                                                                           |
-| 错误日志        | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                    |
-| 模型            | `%APPDATA%\Ariora\models\speech` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\Ariora-<SID>\models\speech`) |
+| 设置与 API 密钥 | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                       |
+| 任务历史        | `%APPDATA%\Cueaxis\history.json` (最多200条)                                                                                                                           |
+| 错误日志        | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                    |
+| 模型            | `%APPDATA%\Cueaxis\models\speech` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\Cueaxis-<SID>\models\speech`) |
 
-本地翻译模型保存在 `%APPDATA%\Ariora\models\translation`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
+本地翻译模型保存在 `%APPDATA%\Cueaxis\models\translation`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
 
 设置中的诊断信息复制不包含 API 密钥、路径或字幕内容。打开错误日志位置的按钮会显示实际保存位置，包括便携模式的路径。尚无日志时只打开文件夹，不创建空文件。分享原始日志前，请检查其中是否含有私人路径或内容。
 
@@ -185,7 +185,7 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 ### 卸载与清理
 
-Ariora 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\Ariora`；如果 `Ariora.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
+Cueaxis 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\Cueaxis`；如果 `Cueaxis.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
 
 ## 贡献
 
@@ -199,7 +199,7 @@ Ariora 没有安装程序：要删除应用，删除解压出来的文件夹即�
 
 ## 贡献者
 
-感谢所有让 Ariora 变得更好的人。
+感谢所有让 Cueaxis 变得更好的人。
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

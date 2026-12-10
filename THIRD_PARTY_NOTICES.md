@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-Ariora (formerly WhisperSubTranslate) is GPL-3.0 licensed, but it bundles, downloads, or links to
+Cueaxis (formerly WhisperSubTranslate) is GPL-3.0 licensed, but it bundles, downloads, or links to
 several third-party components with their own licenses. This document lists
 them for attribution. Each component remains the property of its respective
 copyright holder; their licenses apply to their own code and models, not to
-Ariora itself.
+Cueaxis itself.
 
 ## Bundled / downloaded at install time
 

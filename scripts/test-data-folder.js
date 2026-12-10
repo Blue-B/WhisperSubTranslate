@@ -1,6 +1,6 @@
 'use strict';
 
-// The 2.5.x data folder moves to Ariora once; a failed move keeps using the old folder; hash results follow the move.
+// The 2.5.x data folder moves to Cueaxis once; a failed move keeps using the old folder; hash results follow the move.
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -11,8 +11,8 @@ function run() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wst-data-'));
   try {
     const legacy = path.join(root, 'WhisperSubTranslate');
-    const current = path.join(root, 'Ariora');
-    assert.strictEqual(resolveDataFolder(root), current, 'fresh install: Ariora');
+    const current = path.join(root, 'Cueaxis');
+    assert.strictEqual(resolveDataFolder(root), current, 'fresh install: Cueaxis');
     assert.ok(!fs.existsSync(current), 'nothing is created up front');
 
     fs.mkdirSync(path.join(legacy, '_models'), { recursive: true });
@@ -32,7 +32,7 @@ function run() {
     });
 
     fs.mkdirSync(legacy);
-    assert.strictEqual(resolveDataFolder(root), current, 'both exist: Ariora wins, the old one is left alone');
+    assert.strictEqual(resolveDataFolder(root), current, 'both exist: Cueaxis wins, the old one is left alone');
     assert.ok(fs.existsSync(legacy));
     fs.rmSync(current, { recursive: true });
 
@@ -50,7 +50,7 @@ function run() {
       console.warn = warn;
     }
     // 2.5.x model folders move under models/; a half-moved state merges without overwriting; hash paths follow.
-    const base = path.join(root, 'Ariora');
+    const base = path.join(root, 'Cueaxis');
     fs.mkdirSync(path.join(base, '_models'), { recursive: true });
     fs.writeFileSync(path.join(base, '_models', 'ggml-tiny.bin'), 'tiny');
     fs.mkdirSync(path.join(base, 'hy-mt-models'));

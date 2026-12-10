@@ -1,6 +1,6 @@
-# Ariora
+# Cueaxis
 
-> Ariora do wersji 2.6.0 nazywała się **WhisperSubTranslate**. Ustawienia, modele i historia zostają: przy pierwszym uruchomieniu folder danych sam przenosi się z `%APPDATA%\WhisperSubTranslate` do `%APPDATA%\Ariora`.
+> Cueaxis do wersji 2.6.0 nazywała się **WhisperSubTranslate**. Ustawienia, modele i historia zostają: przy pierwszym uruchomieniu folder danych sam przenosi się z `%APPDATA%\WhisperSubTranslate` do `%APPDATA%\Cueaxis`.
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md) | Polski
 
@@ -13,7 +13,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/hero/hero-dark.png">
-    <img src="../assets/hero/hero.png" alt="Ariora, główny interfejs" width="100%">
+    <img src="../assets/hero/hero.png" alt="Cueaxis, główny interfejs" width="100%">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 
 ### Użytkownicy
 
-Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/WhisperSubTranslate/releases), rozpakuj je i uruchom `Ariora.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
+Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/Cueaxis/releases), rozpakuj je i uruchom `Cueaxis.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
 
 #### Nazwy plików wynikowych
 
@@ -168,12 +168,12 @@ Ustawienia, pliki modeli, logi i historia są zapisywane lokalnie. Tłumaczenie 
 
 | Dane                    | Lokalizacja                                                                                                                                                                                                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ustawienia i klucze API | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                                            |
-| Historia zadań          | `%APPDATA%\Ariora\history.json` (do 200 wpisów)                                                                                                                                                                            |
-| Logi błędów             | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                                         |
-| Modele                  | `%APPDATA%\Ariora\models\speech` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Ariora-<SID>\models\speech` dostępnego tylko dla tego konta) |
+| Ustawienia i klucze API | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                                                            |
+| Historia zadań          | `%APPDATA%\Cueaxis\history.json` (do 200 wpisów)                                                                                                                                                                            |
+| Logi błędów             | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                                                         |
+| Modele                  | `%APPDATA%\Cueaxis\models\speech` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Cueaxis-<SID>\models\speech` dostępnego tylko dla tego konta) |
 
-Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Ariora\models\translation`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
+Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Cueaxis\models\translation`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
 
 Kopiowanie diagnostyki w Ustawieniach pomija klucze API, ścieżki i treść napisów. Przycisk otwierania lokalizacji logu błędów wskazuje rzeczywisty folder, również w trybie przenośnym. Jeśli log jeszcze nie istnieje, otwiera tylko folder, bez tworzenia pustego pliku. Przed udostępnieniem surowego logu sprawdź, czy nie zawiera prywatnych ścieżek lub treści.
 
@@ -185,7 +185,7 @@ Domyślnie modele, pamięć podręczna i ustawienia znajdują się w `%APPDATA%`
 
 ### Odinstalowanie i porządki
 
-Ariora nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\Ariora`, a jeśli obok `Ariora.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
+Cueaxis nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\Cueaxis`, a jeśli obok `Cueaxis.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
 
 ## Współtworzenie
 
@@ -201,7 +201,7 @@ projektu.
 
 ## Współtwórcy
 
-Dziękujemy wszystkim, którzy pomagają ulepszać Ariora.
+Dziękujemy wszystkim, którzy pomagają ulepszać Cueaxis.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

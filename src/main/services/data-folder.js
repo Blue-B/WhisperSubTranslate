@@ -1,13 +1,13 @@
 'use strict';
 
 // The app was called WhisperSubTranslate until 2.6.0. Its data folder (settings, models, history, logs) moves once
-// from <appData>/WhisperSubTranslate to <appData>/Ariora. If the move fails (an older version still has files open,
+// from <appData>/WhisperSubTranslate to <appData>/Cueaxis. If the move fails (an older version still has files open,
 // no permission), the old folder keeps being used for this run and the move is tried again on the next start, so
 // nothing is lost either way.
 const fs = require('fs');
 const path = require('path');
 
-const DATA_FOLDER = 'Ariora';
+const DATA_FOLDER = 'Cueaxis';
 const LEGACY_DATA_FOLDER = 'WhisperSubTranslate';
 const VERIFIED_FILES_NAME = 'verified-model-files.json';
 

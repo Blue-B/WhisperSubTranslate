@@ -17,7 +17,7 @@ const PACK_RELEASES = Object.freeze({
   'cuda-wc1.9.1-nlc3.22.3-cu12': 'v2.6.0',
 });
 
-const PACK_ASSET_PREFIX = 'WhisperSubTranslate-cuda-pack-';
+const PACK_ASSET_PREFIX = 'Cueaxis-cuda-pack-';
 
 function packAssetName(packVersion) {
   return `${PACK_ASSET_PREFIX}${packVersion}.zip`;

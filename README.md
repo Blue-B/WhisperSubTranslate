@@ -1,6 +1,6 @@
-# Ariora
+# Cueaxis
 
-> Ariora was called **WhisperSubTranslate** until 2.6.0. Your settings, models and history carry over: on first start the data folder moves from `%APPDATA%\WhisperSubTranslate` to `%APPDATA%\Ariora` by itself.
+> Cueaxis was called **WhisperSubTranslate** until 2.6.0. Your settings, models and history carry over: on first start the data folder moves from `%APPDATA%\WhisperSubTranslate` to `%APPDATA%\Cueaxis` by itself.
 
 English | [한국어](./docs/README.ko.md) | [日本語](./docs/README.ja.md) | [中文](./docs/README.zh.md) | [Polski](./docs/README.pl.md)
 
@@ -17,7 +17,7 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero/hero-dark.png">
-  <img src="assets/hero/hero.png" alt="Ariora main UI">
+  <img src="assets/hero/hero.png" alt="Cueaxis main UI">
 </picture>
 
 </details>
@@ -35,11 +35,11 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 ### Users
 
-**[Download the latest Windows x64 ZIP · about 0.26 GB](https://github.com/Blue-B/WhisperSubTranslate/releases/latest)**
+**[Download the latest Windows x64 ZIP · about 0.26 GB](https://github.com/Blue-B/Cueaxis/releases/latest)**
 
-On the release page, choose `WhisperSubTranslate-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. On a PC with an NVIDIA graphics card the app downloads the NVIDIA GPU acceleration pack (about 0.97 GB) once in the background on its first start, checks every file, and keeps it in the user data folder, so app updates do not download it again. Until it is installed, and without an NVIDIA card, transcription and local translation use Vulkan or the CPU. Linux users should follow the source setup below.
+On the release page, choose `Cueaxis-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. On a PC with an NVIDIA graphics card the app downloads the NVIDIA GPU acceleration pack (about 0.97 GB) once in the background on its first start, checks every file, and keeps it in the user data folder, so app updates do not download it again. Until it is installed, and without an NVIDIA card, transcription and local translation use Vulkan or the CPU. Linux users should follow the source setup below.
 
-1. Extract the **entire ZIP into a new folder**, then run `Ariora.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
+1. Extract the **entire ZIP into a new folder**, then run `Cueaxis.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
 2. On first start, a short setup asks for the app language, checks this PC and picks a speech model and an offline translation model that fit it (with a graphics card, usually `large-v3-turbo` and Hy-MT3 1.8B Q4). Select a row to pick another model (`tiny`/`base` download less, with lower accuracy) or choose an online translator instead. Keep the internet connected until the downloads finish. Models download once; this is separate from transcription time. A model you skip downloads when a job first needs it.
 3. For a first check, add a short video (about 10–30 seconds) with clear speech: drop it on the window or use **Choose files**. Under **Spoken language**, pick the language heard in the video or leave **Detect automatically**; under **Translate into**, pick the subtitle languages. The **Engine** rows show the speech model, the translation and the device (Auto by default); click one to change it in Settings. For the original subtitles only, set **Settings → Translation → Translation** to **No translation**.
 4. Click **Create subtitles**. The subtitle lines appear on screen while the job runs.
@@ -181,12 +181,12 @@ Settings, model files, logs and history are stored locally. Online translation s
 
 | Data                | Location                                                                                                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings & API keys | `%APPDATA%\Ariora\translation-config-safe.json`                                                                                                                                                     |
-| Job history         | `%APPDATA%\Ariora\history.json` (up to 200 entries)                                                                                                                                                 |
-| Error logs          | `%APPDATA%\Ariora\logs\errors.log`                                                                                                                                                                  |
-| Models              | `%APPDATA%\Ariora\models\speech` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Ariora-<SID>\models\speech` limited to that account) |
+| Settings & API keys | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                                     |
+| Job history         | `%APPDATA%\Cueaxis\history.json` (up to 200 entries)                                                                                                                                                 |
+| Error logs          | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                                  |
+| Models              | `%APPDATA%\Cueaxis\models\speech` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Cueaxis-<SID>\models\speech` limited to that account) |
 
-Local translation models are stored in `%APPDATA%\Ariora\models\translation`. The paths above are Windows defaults; portable mode redirects the user data folder.
+Local translation models are stored in `%APPDATA%\Cueaxis\models\translation`. The paths above are Windows defaults; portable mode redirects the user data folder.
 
 In Settings, **Copy diagnostics** omits API keys, paths and subtitle text. **Show error log in folder** reveals the actual log location, including portable mode. If no error log exists, it opens the folder without creating an empty log. Review raw logs for private paths or content before sharing them.
 
@@ -198,7 +198,7 @@ By default models, caches, and settings live under `%APPDATA%` (system SSD). To 
 
 ### Uninstall and cleanup
 
-Ariora has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\Ariora` by default, or the `portable-data` folder next to `Ariora.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
+Cueaxis has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\Cueaxis` by default, or the `portable-data` folder next to `Cueaxis.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
 
 ## Contributing
 
@@ -214,7 +214,7 @@ project maintainer.
 
 ## Contributors
 
-Thanks to everyone who helps make Ariora better.
+Thanks to everyone who helps make Cueaxis better.
 
 <a href="https://github.com/Blue-B"><img src="https://github.com/Blue-B.png?size=80" width="80" alt="Blue-B" title="Blue-B" /></a>
 <a href="https://github.com/matbgn"><img src="https://github.com/matbgn.png?size=80" width="80" alt="matbgn" title="matbgn" /></a>

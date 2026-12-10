@@ -47,7 +47,7 @@ OTHER_COLOR = "#32ad91"
 TEXT = {
     "en": {
         "title": "Offline translation quality — Tencent Hy-MT3",
-        "subtitle": "Ariora offers 1.8B (default), 7B and 30B-A3B. Official base-model scores; app quantization can change results. Higher = better.",
+        "subtitle": "Cueaxis offers 1.8B (default), 7B and 30B-A3B. Official base-model scores; app quantization can change results. Higher = better.",
         "legend": [
             "Hy-MT3-1.8B — default",
             "Hy-MT3-7B — optional",
@@ -76,7 +76,7 @@ TEXT = {
     },
     "ko": {
         "title": "오프라인 번역 품질 — Tencent Hy-MT3",
-        "subtitle": "Ariora 제공 모델: 1.8B(기본), 7B, 30B-A3B. 공식 원본 모델 점수이며 앱의 양자화에 따라 달라질 수 있습니다. 높을수록 좋음.",
+        "subtitle": "Cueaxis 제공 모델: 1.8B(기본), 7B, 30B-A3B. 공식 원본 모델 점수이며 앱의 양자화에 따라 달라질 수 있습니다. 높을수록 좋음.",
         "legend": [
             "Hy-MT3-1.8B — 기본",
             "Hy-MT3-7B — 선택",
@@ -105,7 +105,7 @@ TEXT = {
     },
     "ja": {
         "title": "オフライン翻訳品質 — Tencent Hy-MT3",
-        "subtitle": "Ariora の提供モデル: 1.8B（既定）、7B、30B-A3B。公式の元モデルのスコアであり、アプリの量子化で変わる場合があります。高いほど良好。",
+        "subtitle": "Cueaxis の提供モデル: 1.8B（既定）、7B、30B-A3B。公式の元モデルのスコアであり、アプリの量子化で変わる場合があります。高いほど良好。",
         "legend": [
             "Hy-MT3-1.8B — 既定",
             "Hy-MT3-7B — 任意",
@@ -134,7 +134,7 @@ TEXT = {
     },
     "zh": {
         "title": "离线翻译质量 — Tencent Hy-MT3",
-        "subtitle": "Ariora 提供 1.8B（默认）、7B 和 30B-A3B。官方原始模型分数；应用中的量化可能影响结果。分数越高越好。",
+        "subtitle": "Cueaxis 提供 1.8B（默认）、7B 和 30B-A3B。官方原始模型分数；应用中的量化可能影响结果。分数越高越好。",
         "legend": [
             "Hy-MT3-1.8B — 默认",
             "Hy-MT3-7B — 可选",
@@ -163,7 +163,7 @@ TEXT = {
     },
     "pl": {
         "title": "Jakość tłumaczenia offline — Tencent Hy-MT3",
-        "subtitle": "Ariora oferuje 1.8B (domyślny), 7B i 30B-A3B. Oficjalne wyniki modeli bazowych; kwantyzacja w aplikacji może je zmienić. Więcej = lepiej.",
+        "subtitle": "Cueaxis oferuje 1.8B (domyślny), 7B i 30B-A3B. Oficjalne wyniki modeli bazowych; kwantyzacja w aplikacji może je zmienić. Więcej = lepiej.",
         "legend": [
             "Hy-MT3-1.8B — domyślny",
             "Hy-MT3-7B — opcjonalny",

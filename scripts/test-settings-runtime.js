@@ -474,8 +474,8 @@ async function testUpdateCheckUsageCount() {
   let workerFails = false;
   const release = {
     tag_name: 'v9.0.0',
-    name: 'WhisperSubTranslate v9.0.0',
-    html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v9.0.0',
+    name: 'Cueaxis v9.0.0',
+    html_url: 'https://github.com/Blue-B/Cueaxis/releases/tag/v9.0.0',
     assets: [],
   };
   axios.get = async (url) => {
@@ -491,7 +491,7 @@ async function testUpdateCheckUsageCount() {
     let result = await checkForUpdates({ uiLanguage: 'en' }, options(day1, ''));
     assert.strictEqual(result.hasUpdate, true);
     assert.strictEqual(result.latestVersion, '9.0.0');
-    assert.deepStrictEqual(requests, ['https://api.github.com/repos/blue-b/WhisperSubTranslate/releases/latest']);
+    assert.deepStrictEqual(requests, ['https://api.github.com/repos/Blue-B/Cueaxis/releases/latest']);
     assert.ok(!fs.existsSync(idFile), 'no endpoint: no install id is created');
 
     requests.length = 0;

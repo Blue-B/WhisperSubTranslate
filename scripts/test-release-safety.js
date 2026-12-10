@@ -403,31 +403,31 @@ async function runUpdateWorkerTests() {
   let githubOk = true;
   globalThis.fetch = async (url) => {
     githubCalls++;
-    assert.strictEqual(url, 'https://api.github.com/repos/Blue-B/WhisperSubTranslate/releases/latest');
+    assert.strictEqual(url, 'https://api.github.com/repos/Blue-B/Cueaxis/releases/latest');
     if (!githubOk) return new Response('{}', { status: 503 });
-    const base = 'https://github.com/Blue-B/WhisperSubTranslate/releases/download/v2.7.0';
+    const base = 'https://github.com/Blue-B/Cueaxis/releases/download/v2.7.0';
     return Response.json({
       tag_name: 'v2.7.0',
-      name: 'WhisperSubTranslate v2.7.0',
-      html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v2.7.0',
+      name: 'Cueaxis v2.7.0',
+      html_url: 'https://github.com/Blue-B/Cueaxis/releases/tag/v2.7.0',
       author: { login: 'someone' },
       assets: [
         {
-          name: 'WhisperSubTranslate-v2.7.0-win-x64.zip',
+          name: 'Cueaxis-v2.7.0-win-x64.zip',
           size: 9,
-          browser_download_url: `${base}/WhisperSubTranslate-v2.7.0-win-x64.zip`,
+          browser_download_url: `${base}/Cueaxis-v2.7.0-win-x64.zip`,
           uploader: {},
         },
         {
-          name: 'WhisperSubTranslate-v2.7.0-win-x64.zip.sha256',
+          name: 'Cueaxis-v2.7.0-win-x64.zip.sha256',
           size: 1,
-          browser_download_url: `${base}/WhisperSubTranslate-v2.7.0-win-x64.zip.sha256`,
+          browser_download_url: `${base}/Cueaxis-v2.7.0-win-x64.zip.sha256`,
         },
         { name: 'other.txt', size: 1, browser_download_url: `${base}/other.txt` },
       ],
     });
   };
-  const env = { DB, GITHUB_REPO: 'Blue-B/WhisperSubTranslate', STATS_TOKEN: 'secret-token' };
+  const env = { DB, GITHUB_REPO: 'Blue-B/Cueaxis', STATS_TOKEN: 'secret-token' };
   const id = '3b241101-e2bb-4255-8caf-4136c566a962';
   const get = (pathAndQuery, headers = {}) =>
     worker.fetch(new Request(`https://worker.test${pathAndQuery}`, { headers }), env, ctx);
@@ -439,7 +439,7 @@ async function runUpdateWorkerTests() {
     assert.deepStrictEqual(Object.keys(body), ['tag_name', 'name', 'html_url', 'assets']);
     assert.deepStrictEqual(
       body.assets.map((asset) => asset.name),
-      ['WhisperSubTranslate-v2.7.0-win-x64.zip', 'WhisperSubTranslate-v2.7.0-win-x64.zip.sha256']
+      ['Cueaxis-v2.7.0-win-x64.zip', 'Cueaxis-v2.7.0-win-x64.zip.sha256']
     );
     assert.deepStrictEqual(Object.keys(body.assets[0]), ['name', 'browser_download_url', 'size']);
     await get(`/v1/update?${query}`);
@@ -578,7 +578,7 @@ async function runReportWorkerTests() {
   const worker = (await import(pathToFileURL(path.join(__dirname, '../infra/update-worker/src/index.js')).href))
     .default;
   const db = sqliteD1();
-  const env = { DB: db, REPORT_SALT: 'test-salt', GITHUB_REPO: 'Blue-B/WhisperSubTranslate' };
+  const env = { DB: db, REPORT_SALT: 'test-salt', GITHUB_REPO: 'Blue-B/Cueaxis' };
   const ctx = { waitUntil() {} };
   const realNow = Date.now;
   let clock = Date.parse('2026-12-05T10:00:00.000Z');
@@ -877,7 +877,7 @@ async function runReportWorkerTests() {
       Response.json({
         tag_name: 'v2.7.0',
         name: 'x',
-        html_url: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v2.7.0',
+        html_url: 'https://github.com/Blue-B/Cueaxis/releases/tag/v2.7.0',
         assets: [],
       });
     try {
@@ -975,9 +975,7 @@ async function runAppUpdaterTests() {
     assert.ok(
       updater.isAllowedDownloadUrl('https://release-assets.githubusercontent.com/github-production-release-asset/1/2')
     );
-    assert.ok(
-      updater.isAllowedDownloadUrl('https://github.com/Blue-B/WhisperSubTranslate/releases/download/v2.7.0/a.zip')
-    );
+    assert.ok(updater.isAllowedDownloadUrl('https://github.com/Blue-B/Cueaxis/releases/download/v2.7.0/a.zip'));
     for (const url of [
       'http://release-assets.githubusercontent.com/x',
       'https://objects.githubusercontent.com.evil.example/x',
@@ -987,18 +985,18 @@ async function runAppUpdaterTests() {
     ]) {
       assert.ok(!updater.isAllowedDownloadUrl(url), `${url} must not be an update download host`);
     }
-    const githubRelease = (version, base = 'https://github.com/Blue-B/WhisperSubTranslate/releases/download') => ({
+    const githubRelease = (version, base = 'https://github.com/Blue-B/Cueaxis/releases/download') => ({
       tag_name: `v${version}`,
       assets: [
         {
-          name: `WhisperSubTranslate-v${version}-win-x64.zip`,
+          name: `Cueaxis-v${version}-win-x64.zip`,
           size: 5,
-          browser_download_url: `${base}/v${version}/WhisperSubTranslate-v${version}-win-x64.zip`,
+          browser_download_url: `${base}/v${version}/Cueaxis-v${version}-win-x64.zip`,
         },
         {
-          name: `WhisperSubTranslate-v${version}-win-x64.zip.sha256`,
+          name: `Cueaxis-v${version}-win-x64.zip.sha256`,
           size: 1,
-          browser_download_url: `${base}/v${version}/WhisperSubTranslate-v${version}-win-x64.zip.sha256`,
+          browser_download_url: `${base}/v${version}/Cueaxis-v${version}-win-x64.zip.sha256`,
         },
       ],
     });
@@ -1020,7 +1018,7 @@ async function runAppUpdaterTests() {
     // Install target fallbacks: not Windows, unpacked, portable data inside, not writable.
     const appDir = path.join(dir, 'App folder 앱');
     fs.mkdirSync(appDir);
-    const execPath = path.join(appDir, 'Ariora.exe');
+    const execPath = path.join(appDir, 'Cueaxis.exe');
     const env = { platform: 'win32', isPackaged: true, execPath, userData: path.join(dir, 'user data') };
     assert.deepStrictEqual(updater.getInstallTarget(env), { appDir, userData: env.userData });
     assert.strictEqual(updater.getInstallTarget({ ...env, platform: 'linux' }), null);
@@ -1031,19 +1029,19 @@ async function runAppUpdaterTests() {
       const locked = path.join(dir, 'locked');
       fs.mkdirSync(path.join(locked, 'app'), { recursive: true });
       fs.chmodSync(locked, 0o555);
-      assert.strictEqual(updater.getInstallTarget({ ...env, execPath: path.join(locked, 'app', 'Ariora.exe') }), null);
+      assert.strictEqual(updater.getInstallTarget({ ...env, execPath: path.join(locked, 'app', 'Cueaxis.exe') }), null);
       fs.chmodSync(locked, 0o755);
     }
 
     // A real download: tar archive served as the zip, verified, extracted beside the app folder.
     const content = path.join(dir, 'content');
     fs.mkdirSync(path.join(content, 'resources'), { recursive: true });
-    fs.writeFileSync(path.join(content, 'Ariora.exe'), 'new exe');
+    fs.writeFileSync(path.join(content, 'Cueaxis.exe'), 'new exe');
     fs.writeFileSync(path.join(content, 'resources', 'app.txt'), 'v2.7.0');
     const archive = path.join(dir, 'release.tar');
     execFileSync('tar', ['-cf', archive, '-C', content, '.']);
     const zip = fs.readFileSync(archive);
-    const zipName = 'WhisperSubTranslate-v2.7.0-win-x64.zip';
+    const zipName = 'Cueaxis-v2.7.0-win-x64.zip';
     const serve = (sha) => {
       files.set(`/v2.7.0/${zipName}`, zip);
       files.set(`/v2.7.0/${zipName}.sha256`, Buffer.from(`${sha}  ${zipName}\n`));
@@ -1054,7 +1052,7 @@ async function runAppUpdaterTests() {
     assert.ok(assets && assets.zipSize === zip.length);
     const result = {
       latestVersion: '2.7.0',
-      releaseUrl: 'https://github.com/Blue-B/WhisperSubTranslate/releases/tag/v2.7.0',
+      releaseUrl: 'https://github.com/Blue-B/Cueaxis/releases/tag/v2.7.0',
       windowsAssets: assets,
     };
     const statuses = [];
@@ -1169,7 +1167,7 @@ async function runAppUpdaterTests() {
     assert.ok(!fs.existsSync(`${appDir}.update-2.7.0`), 'the unverified folder is removed');
     clearTimer();
     fs.mkdirSync(`${appDir}.update-2.7.0`);
-    fs.writeFileSync(path.join(`${appDir}.update-2.7.0`, 'Ariora.exe'), 'new exe');
+    fs.writeFileSync(path.join(`${appDir}.update-2.7.0`, 'Cueaxis.exe'), 'new exe');
     fs.writeFileSync(note, saved);
     assert.strictEqual(offer().state, 'ready');
     updater.disable();
@@ -1266,14 +1264,14 @@ async function runPartialUpdateTests() {
     fs.writeFileSync(path.join(root, rel), data);
   };
   const exe = Buffer.alloc(BLOCK * 3 + 100, 7);
-  write(oldApp, 'Ariora.exe', exe);
+  write(oldApp, 'Cueaxis.exe', exe);
   write(oldApp, 'resources/app.asar', 'old app code');
   write(oldApp, 'resources/whisper-cpp/big.dll', Buffer.alloc(200000, 3));
   write(oldApp, 'resources/gone.txt', 'removed in the new version');
   write(oldApp, 'resources/whisper-cpp/ggml-cuda.dll', 'linked from the CUDA pack, not part of a release');
   const newExe = Buffer.from(exe);
   newExe.write('2.6.1', BLOCK * 2 + 5); // the version info: one block changes
-  write(newApp, 'Ariora.exe', newExe);
+  write(newApp, 'Cueaxis.exe', newExe);
   write(newApp, 'resources/app.asar', 'new app code');
   write(newApp, 'resources/whisper-cpp/big.dll', Buffer.alloc(200000, 3));
   write(newApp, 'resources/new-file.txt', 'added');
@@ -1282,7 +1280,7 @@ async function runPartialUpdateTests() {
   writeTestZip(newApp, zipPath);
   const zip = fs.readFileSync(zipPath);
   const manifest = buildManifest(newApp, zip);
-  assert.strictEqual(manifest.files.find((f) => f.path === 'Ariora.exe').blocks.length, 4);
+  assert.strictEqual(manifest.files.find((f) => f.path === 'Cueaxis.exe').blocks.length, 4);
   // The manifest builder refuses a zip that does not match the folder.
   write(newApp, 'extra.txt', 'x');
   assert.throws(() => buildManifest(newApp, zip), /different files/);
@@ -1332,7 +1330,7 @@ async function runPartialUpdateTests() {
       result.fetchBytes,
       BLOCK +
         manifest.files
-          .filter((f) => !['Ariora.exe', 'resources/whisper-cpp/big.dll'].includes(f.path))
+          .filter((f) => !['Cueaxis.exe', 'resources/whisper-cpp/big.dll'].includes(f.path))
           .reduce((n, f) => n + f.packed, 0)
     );
 

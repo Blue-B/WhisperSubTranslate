@@ -6,7 +6,7 @@
  *
  * Writes, beside the zip:
  *   <zip>.files.json   every file of the app: size, SHA-256, and where its bytes sit in the zip
- *   <zip base>.exe.bin the raw Ariora.exe, read in 1 MiB blocks (its version info changes every release, the
+ *   <zip base>.exe.bin the raw Cueaxis.exe, read in 1 MiB blocks (its version info changes every release, the
  *                      rest of its 230 MB does not), with the block hashes in the file list
  *
  * Every entry is inflated from the zip and checked against the folder, so a wrong offset fails the release here
@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 
 const BLOCK = 1024 * 1024;
-const RAW_FILE = 'Ariora.exe';
+const RAW_FILE = 'Cueaxis.exe';
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
 // The zip's table of contents: [{ name, at (first data byte), packed, size, deflate }]. ZIP64 is not expected (the

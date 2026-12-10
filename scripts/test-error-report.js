@@ -137,8 +137,8 @@ function run() {
   }).text;
   assert.ok(!/\n\n|Error:|Reason shown|Error code:|log lines/.test(diag), diag);
 
-  const url = githubIssueUrl('Blue-B/WhisperSubTranslate', 'Error: x', text);
-  assert.ok(url.startsWith('https://github.com/Blue-B/WhisperSubTranslate/issues/new?title='));
+  const url = githubIssueUrl('Blue-B/Cueaxis', 'Error: x', text);
+  assert.ok(url.startsWith('https://github.com/Blue-B/Cueaxis/issues/new?title='));
   assert.ok(url.length <= 7100, `address length ${url.length}`);
   console.log(
     '[ErrorReport] redaction of paths (spaces, any script, C:/, UNC), queued paths/folders/names and user first, e-mail, DeepL and other keys, subtitle text; 200 lines; issue address length (ok)'

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release on the [Releases page](https://github.com/Blue-B/WhisperSubTranslate/releases/latest) receives security fixes.
+Only the latest release on the [Releases page](https://github.com/Blue-B/Cueaxis/releases/latest) receives security fixes.
 
 ## Reporting a vulnerability
 
