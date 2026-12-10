@@ -629,6 +629,16 @@ function testSyncBlackwellCpu() {
   }
 }
 
+// UI text rules, in every language: no middle dot, no long dash, no graphics-card model name.
+function testUiTextRules() {
+  const dir = path.join(__dirname, '../locales');
+  for (const file of fs.readdirSync(dir).filter((name) => /^(\w+\.json|i18n\.functions\.js)$/.test(name))) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const hit = text.match(/.*[·・—].*|.*RTX \d.*/);
+    assert.ok(!hit, `${file}: ${hit && hit[0].trim()}`);
+  }
+}
+
 function testLauncherSandboxStat() {
   const source = fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8');
   for (const code of ['ENOENT', 'EACCES', 'ELOOP', null]) {
@@ -738,6 +748,7 @@ async function run() {
   testLauncherSandboxStat();
   await testProcessingFitStopRestart();
   testSyncBlackwellCpu();
+  testUiTextRules();
   await testAutosaveOwnership();
   await testModels();
   await testCleanup();
