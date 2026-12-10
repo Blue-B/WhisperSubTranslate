@@ -2,7 +2,7 @@
 
 All notable changes to Cueaxis (called WhisperSubTranslate until 2.6.0) are documented here. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.6.0] - Unreleased
+## [2.6.0] - 2026-12-11
 
 Update with a new interface, local translation with Hy-MT3, local translation context, held or repeated vocal sounds, subtitle timing, speaker-change marks, and download integrity.
 
