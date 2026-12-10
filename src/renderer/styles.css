@@ -3442,20 +3442,30 @@ select.form-input {
 .models-tabs {
   align-self: flex-start;
 }
+/* The two tabs carry the same icons as the Settings categories, so "speech" and "translation" read at a glance. */
 .models-tabs button {
-  height: 32px;
-  padding: 0 22px;
-  font-size: calc(15px * var(--text-scale));
+  height: 38px;
+  gap: 8px;
+  padding: 0 20px;
+  font-size: calc(15.5px * var(--text-scale));
+}
+.models-tabs button .icon {
+  width: 18px;
+  height: 18px;
 }
 .models-tabs button[aria-selected='true'] {
   background: var(--bg-window);
   color: var(--text);
+  font-weight: 600;
   box-shadow:
     0 0 0 1px var(--border),
     0 1px 2px rgba(0, 0, 0, 0.06);
 }
 [data-theme='dark'] .models-tabs button[aria-selected='true'] {
   background: var(--bg-selected);
+}
+.models-tabs button[aria-selected='true'] .icon {
+  color: var(--accent-text);
 }
 .models-storage {
   padding-top: 8px;
@@ -5253,6 +5263,34 @@ button.wiz-row:hover {
   gap: 8px;
   margin-left: auto;
 }
+.tour-hole.is-door {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tour-card {
+  transition: opacity 0.15s var(--ease);
+}
+.tour-card.is-moving {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The sidebar item or Models tab the tour presses on the way to the next page. */
+.nav-item.tour-press,
+.models-tabs button.tour-press {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  transition:
+    background-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+.view.tour-enter {
+  animation: tour-enter 0.26s var(--ease) both;
+}
+@keyframes tour-enter {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .tour-hole {
     transition: none;
@@ -5317,6 +5355,18 @@ html[data-text-size='xlarge'] .nav-settings .kbd {
   border: 1px solid var(--separator);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-float);
+}
+/* Installed / All: stays at the top while the list under it scrolls. */
+.pick-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  margin-bottom: 4px;
+}
+.pick-filter button {
+  flex: 1;
+  justify-content: center;
 }
 .pick-group {
   padding: 10px 10px 4px;

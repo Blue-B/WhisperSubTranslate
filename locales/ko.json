@@ -594,7 +594,7 @@
   "pickNeedsKey": "API 키 필요, 누르면 키 입력으로",
   "pickManageModels": "모델 관리",
   "tourModelsTitle": "먼저 모델 받기",
-  "tourModelsText": "자막을 만들려면 음성 인식 모델이 있어야 해요. 다음을 누르면 모델 관리로 가요.",
+  "tourModelsText": "자막을 만들려면 음성 인식 모델이 있어야 해요. 왼쪽의 모델 관리를 눌러 보세요.",
   "tourSpeechTitle": "음성 인식 모델",
   "tourSpeechText": "막대로 크기를 고르고 받기를 눌러요. 추천 표시가 이 PC에 맞는 크기예요. 받은 크기에는 체크 표시가 붙어요.",
   "tourTranslationTitle": "번역 모델",
@@ -608,5 +608,7 @@
   "apiTestNoKey": "테스트할 API 키가 없어요. 먼저 키를 넣어 주세요",
   "apiTestFail": "실패",
   "apiTestError": "확인하지 못했어요",
-  "labelMethodInUse": "지금 쓰는 방식"
+  "labelMethodInUse": "지금 쓰는 방식",
+  "pickFilterInstalled": "설치됨",
+  "pickFilterAll": "전체"
 }

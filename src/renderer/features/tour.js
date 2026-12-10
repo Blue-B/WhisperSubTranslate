@@ -21,6 +21,8 @@ const TOUR_STEPS = [
   { id: 'progress', target: () => _tourVisible('#sbProgress') || _tourProgressSlot() },
 ];
 const TOUR_WAIT_TRIES = 20; // a Models card that is still being drawn is looked for again, 100 ms apart
+const TOUR_HANDOFF_MS = 520; // the sidebar item (or tab) shown pressed before the page changes
+const TOUR_VIEW_IDS = { workspace: 'viewWorkspace', models: 'viewModels' };
 
 const TOUR_PAD = 6; // room between an area and the edge of its cut-out
 const TOUR_GAP = 14; // room between the cut-out and the card
@@ -213,13 +215,9 @@ function _renderTour() {
   const right = Math.min(window.innerWidth - 3, rect.left + rect.width + TOUR_PAD);
   const bottom = Math.min(window.innerHeight - 3, rect.top + rect.height + TOUR_PAD);
   const hole = { left, top, width: right - left, height: bottom - top };
-  const holeEl = document.getElementById('tourHole');
-  Object.assign(holeEl.style, {
-    left: `${hole.left}px`,
-    top: `${hole.top}px`,
-    width: `${hole.width}px`,
-    height: `${hole.height}px`,
-  });
+  const holeEl = _tourSetHole(hole);
+  // The first step points at the Models item in the sidebar: pressing it there goes on, like Next.
+  holeEl.classList.toggle('is-door', step.id === 'models');
   const { title, text } = _tourText(step);
   document.getElementById('tourTitle').textContent = title;
   document.getElementById('tourText').textContent = text;
@@ -239,14 +237,67 @@ function _renderTour() {
   _tourPlaceCard(card, hole);
 }
 
+function _tourSetHole(hole) {
+  const holeEl = document.getElementById('tourHole');
+  Object.assign(holeEl.style, {
+    left: `${hole.left}px`,
+    top: `${hole.top}px`,
+    width: `${hole.width}px`,
+    height: `${hole.height}px`,
+  });
+  return holeEl;
+}
+
+// What a user would press to get to a step's page or Models tab: the sidebar item or the tab. null when the step is on
+// the page shown.
+function _tourDoor(step) {
+  const view = step.view || 'workspace';
+  if (view !== currentView()) return document.querySelector(`.nav-item[data-view="${view}"]`);
+  if (step.tab && step.tab !== _modelsTab) return document.querySelector(`#modelsTabs [data-models-tab="${step.tab}"]`);
+  return null;
+}
+
+// Changing page the way a user would: the card steps aside, the cut-out moves onto the sidebar item (or tab), which
+// shows pressed, then the page changes and fades in. A page that just appeared looked like the app had jumped.
+function _tourHandoff(door, step) {
+  const card = document.getElementById('tourCard');
+  card.classList.add('is-moving');
+  const r = _tourRectOf(door);
+  _tourSetHole({
+    left: r.left - TOUR_PAD,
+    top: r.top - TOUR_PAD,
+    width: r.width + 2 * TOUR_PAD,
+    height: r.height + 2 * TOUR_PAD,
+  });
+  door.classList.add('tour-press');
+  _tour.handoff = setTimeout(() => {
+    door.classList.remove('tour-press');
+    if (!_tour) return;
+    _tour.handoff = null;
+    const view = document.getElementById(TOUR_VIEW_IDS[step.view || 'workspace']);
+    _renderTour();
+    if (view) {
+      view.classList.remove('tour-enter');
+      void view.offsetWidth; // restart the fade
+      view.classList.add('tour-enter');
+      view.addEventListener('animationend', () => view.classList.remove('tour-enter'), { once: true });
+    }
+    card.classList.remove('is-moving');
+    document.getElementById('tourNext').focus();
+  }, TOUR_HANDOFF_MS);
+}
+
 function _tourMove(delta) {
-  if (!_tour) return;
+  if (!_tour || _tour.handoff) return;
   const steps = _tourVisibleSteps();
   const pos = steps.findIndex((s) => s.index === _tour.index);
   const target = pos + delta;
   if (target >= steps.length) return endTour();
   if (target < 0) return;
+  const { step } = steps[target];
   _tour.index = steps[target].index;
+  const door = !matchMedia('(prefers-reduced-motion: reduce)').matches && _tourDoor(step);
+  if (door) return _tourHandoff(door, step);
   _renderTour();
   document.getElementById('tourNext').focus();
 }
@@ -301,6 +352,9 @@ function endTour() {
   if (!_tour) return;
   const { previousFocus } = _tour;
   clearTimeout(_tour.wait);
+  clearTimeout(_tour.handoff);
+  document.querySelectorAll('.tour-press').forEach((el) => el.classList.remove('tour-press'));
+  document.getElementById('tourCard')?.classList.remove('is-moving');
   _tour = null;
   _tourSampleProgress(false);
   document.getElementById('tourLayer').hidden = true;
@@ -337,6 +391,9 @@ function initTour() {
   if (!layer || layer.dataset.wired) return;
   layer.dataset.wired = '1';
   document.getElementById('tourNext').addEventListener('click', () => _tourMove(1));
+  document.getElementById('tourHole').addEventListener('click', () => {
+    if (TOUR_STEPS[_tour?.index]?.id === 'models') _tourMove(1);
+  });
   document.getElementById('tourPrev').addEventListener('click', () => _tourMove(-1));
   document.getElementById('tourSkip').addEventListener('click', () => endTour());
   document.getElementById('startTourBtn')?.addEventListener('click', () => startTour());

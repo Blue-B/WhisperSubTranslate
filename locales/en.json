@@ -594,7 +594,7 @@
   "pickNeedsKey": "API key needed, opens the key field",
   "pickManageModels": "Manage models",
   "tourModelsTitle": "Get a model first",
-  "tourModelsText": "Subtitles need a speech model. Next takes you to the Models page.",
+  "tourModelsText": "Subtitles need a speech model. Click Models on the left to get one.",
   "tourSpeechTitle": "Speech model",
   "tourSpeechText": "Pick a size on the slider and press Get. Recommended marks the size that suits this PC; a downloaded size gets a green check.",
   "tourTranslationTitle": "Translation model",
@@ -608,5 +608,7 @@
   "apiTestNoKey": "No API key to test. Enter a key first",
   "apiTestFail": "Failed",
   "apiTestError": "Couldn't check",
-  "labelMethodInUse": "Method in use"
+  "labelMethodInUse": "Method in use",
+  "pickFilterInstalled": "Installed",
+  "pickFilterAll": "All"
 }

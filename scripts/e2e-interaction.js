@@ -317,15 +317,30 @@ async function run() {
     )
       fail(`Tour first card wrong: ${JSON.stringify(first)}`);
     if (total < 7) fail(`Tour has only ${total} steps`);
+    // A step on another page goes there the way a user would: the sidebar item shows pressed, then the page changes.
+    const settle = () => w.waitForFunction(() => !isTourOpen() || !_tour.handoff, null, { timeout: 5000 });
     await w.keyboard.press('ArrowRight');
+    const pressed = await w.evaluate(() => ({
+      nav: document.getElementById('navModels').classList.contains('tour-press'),
+      view: currentView(),
+    }));
+    if (!pressed.nav || pressed.view !== 'workspace')
+      fail(`The tour did not press Models before changing page: ${JSON.stringify(pressed)}`);
+    await settle();
     const second = await state();
     if (second.count !== `2/${total}` || second.wispy || !second.prev || !second.inside)
       fail(`Tour second card wrong: ${JSON.stringify(second)}`);
     await w.keyboard.press('ArrowLeft');
+    await settle();
     if ((await state()).count !== `1/${total}`) fail('ArrowLeft did not go back');
+    // On the first card the highlighted Models item can be pressed like Next.
+    await w.locator('#tourHole').click();
+    await settle();
+    if ((await state()).step !== 'speech') fail('Pressing the highlighted Models item did not go on');
     await w.locator('#tourNext').click();
-    await w.locator('#tourNext').click();
+    await settle();
     await w.locator('#tourPrev').click();
+    await settle();
     if ((await state()).count !== `2/${total}`) fail('Next / Back buttons wrong');
     // A smaller window repositions the card inside it.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1040, 680));
@@ -346,6 +361,7 @@ async function run() {
       const steps = [];
       const views = [];
       for (let i = 0; i < 20 && isTourOpen(); i++) {
+        while (isTourOpen() && _tour.handoff) await new Promise((resolve) => setTimeout(resolve, 50));
         await new Promise((resolve) => setTimeout(resolve, 150));
         steps.push(document.getElementById('tourCard').dataset.step);
         views.push(`${currentView()}${currentView() === 'models' ? `:${_modelsTab}` : ''}`);
@@ -386,6 +402,35 @@ async function run() {
   await w.locator('#sbLangMenu [data-lang="ko"]').click();
   if ((await w.evaluate(() => currentUiLang)) !== 'ko') fail('Sidebar language switch did not return to Korean');
   ok('Sidebar globe switches the interface language');
+
+  // The engine pick list: with installed and missing models, Installed / All at the top; installed only by default.
+  {
+    const pickList = await w.evaluate(async () => {
+      const saved = availableModels;
+      availableModels = { ...saved, 'large-v3-turbo': true };
+      localStorage.removeItem('pickInstalledOnly');
+      document.getElementById('engineRowSpeech').click();
+      for (let i = 0; i < 40 && !document.querySelector('.pick-list'); i++) await new Promise((r) => setTimeout(r, 50));
+      const count = () => document.querySelectorAll('.pick-list .pick-item').length;
+      const filter = !!document.querySelector('.pick-list .pick-filter');
+      const installedOnly = count();
+      document.querySelector('.pick-list .pick-filter [data-filter="0"]').click();
+      const all = count();
+      const remembered = localStorage.getItem('pickInstalledOnly');
+      closePickList();
+      availableModels = saved;
+      localStorage.removeItem('pickInstalledOnly');
+      return { filter, installedOnly, all, remembered };
+    });
+    if (
+      !pickList.filter ||
+      pickList.installedOnly < 1 ||
+      pickList.installedOnly >= pickList.all ||
+      pickList.remembered !== '0'
+    )
+      fail(`Pick list filter wrong: ${JSON.stringify(pickList)}`);
+    ok('Engine pick list: Installed / All filter, installed only by default, the choice is remembered');
+  }
 
   // -------------------------------------------------------------------------
   // 1. Normal mode (1 video)

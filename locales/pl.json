@@ -594,7 +594,7 @@
   "pickNeedsKey": "Potrzebny klucz API, otwiera pole klucza",
   "pickManageModels": "Zarządzaj modelami",
   "tourModelsTitle": "Najpierw pobierz model",
-  "tourModelsText": "Do napisów potrzebny jest model mowy. Dalej przenosi do ekranu Modele.",
+  "tourModelsText": "Do napisów potrzebny jest model mowy. Kliknij Modele po lewej.",
   "tourSpeechTitle": "Model mowy",
   "tourSpeechText": "Wybierz rozmiar suwakiem i naciśnij Pobierz. Polecany to rozmiar pasujący do tego komputera; pobrany rozmiar ma zielony znacznik.",
   "tourTranslationTitle": "Model tłumaczenia",
@@ -608,5 +608,7 @@
   "apiTestNoKey": "Brak klucza API do sprawdzenia. Najpierw wpisz klucz",
   "apiTestFail": "Błąd",
   "apiTestError": "Nie udało się sprawdzić",
-  "labelMethodInUse": "Używany sposób"
+  "labelMethodInUse": "Używany sposób",
+  "pickFilterInstalled": "Zainstalowane",
+  "pickFilterAll": "Wszystkie"
 }

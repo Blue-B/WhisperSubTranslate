@@ -594,7 +594,7 @@
   "pickNeedsKey": "API キーが必要、押すとキー入力へ",
   "pickManageModels": "モデル管理",
   "tourModelsTitle": "まずモデルを取得",
-  "tourModelsText": "字幕を作るには音声認識モデルが必要です。「次へ」でモデル画面に移ります。",
+  "tourModelsText": "字幕を作るには音声認識モデルが必要です。左の「モデル」を押してください。",
   "tourSpeechTitle": "音声認識モデル",
   "tourSpeechText": "スライダーでサイズを選び、取得を押します。おすすめがこのPCに合うサイズです。取得したサイズには緑のチェックが付きます。",
   "tourTranslationTitle": "翻訳モデル",
@@ -608,5 +608,7 @@
   "apiTestNoKey": "テストする API キーがありません。先にキーを入力してください",
   "apiTestFail": "失敗",
   "apiTestError": "確認できませんでした",
-  "labelMethodInUse": "使用中の方法"
+  "labelMethodInUse": "使用中の方法",
+  "pickFilterInstalled": "インストール済み",
+  "pickFilterAll": "すべて"
 }

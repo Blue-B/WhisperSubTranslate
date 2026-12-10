@@ -594,7 +594,7 @@
   "pickNeedsKey": "需要 API 密钥，点击前往填写",
   "pickManageModels": "管理模型",
   "tourModelsTitle": "先获取模型",
-  "tourModelsText": "生成字幕需要语音识别模型。点“下一步”进入模型页面。",
+  "tourModelsText": "生成字幕需要语音识别模型。请点击左侧的“模型”。",
   "tourSpeechTitle": "语音识别模型",
   "tourSpeechText": "用滑块选大小，然后点获取。“推荐”是适合这台电脑的大小；已下载的大小带绿色勾。",
   "tourTranslationTitle": "翻译模型",
@@ -608,5 +608,7 @@
   "apiTestNoKey": "没有可测试的 API 密钥，请先输入",
   "apiTestFail": "失败",
   "apiTestError": "无法验证",
-  "labelMethodInUse": "当前方式"
+  "labelMethodInUse": "当前方式",
+  "pickFilterInstalled": "已安装",
+  "pickFilterAll": "全部"
 }

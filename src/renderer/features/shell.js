@@ -1390,64 +1390,110 @@ function _pickKeydown(event) {
   }
 }
 
-// groups: [{ label, items: [{ label, meta, tone, selected, onPick }] }]; footer: { label, onPick }.
+// Whether the pick list shows installed models only. Remembered; until the user chooses, it does once something is
+// installed, so a list of a dozen sizes does not open with the ones never downloaded.
+function _pickInstalledOnly() {
+  return localStorage.getItem('pickInstalledOnly') !== '0';
+}
+
+function _pickItemButton(item) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'pick-item';
+  button.setAttribute('role', 'option');
+  button.setAttribute('aria-selected', String(!!item.selected));
+  const text = document.createElement('span');
+  text.className = 'pick-text';
+  const name = document.createElement('span');
+  name.className = 'pick-name';
+  name.textContent = item.label;
+  if (item.badge) {
+    const badge = document.createElement('span');
+    badge.className = 'pick-badge';
+    badge.textContent = item.badge;
+    name.appendChild(badge);
+  }
+  text.appendChild(name);
+  if (item.meta) {
+    const meta = document.createElement('span');
+    meta.className = 'pick-meta';
+    if (item.tone) meta.dataset.tone = item.tone;
+    meta.textContent = item.meta;
+    text.appendChild(meta);
+  }
+  button.appendChild(text);
+  if (item.selected) {
+    const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    check.setAttribute('class', 'icon pick-check');
+    check.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#i-check');
+    check.appendChild(use);
+    button.appendChild(check);
+  }
+  button.addEventListener('click', () => {
+    closePickList();
+    item.onPick();
+  });
+  return button;
+}
+
+// groups: [{ label, items: [{ label, meta, tone, selected, installed, onPick }] }]; footer: { label, onPick }.
+// An item with installed: false is a model not downloaded yet. When the list has both kinds, a switch at the top
+// shows the installed ones only (the chosen one always stays).
 function openPickList(anchor, { groups, footer }) {
   const reopen = _pickList?.anchor === anchor;
   closePickList();
   if (reopen) return; // a second click on the same row closes it
+  const d = I18N[currentUiLang] || I18N.ko;
   const box = document.createElement('div');
   box.className = 'pick-list';
-  box.setAttribute('role', 'listbox');
-  for (const group of groups) {
-    if (!group.items.length) continue;
-    if (group.label) {
-      const label = document.createElement('p');
-      label.className = 'pick-group';
-      label.textContent = group.label;
-      box.appendChild(label);
+  const models = groups.flatMap((group) => group.items).filter((item) => item.installed !== undefined);
+  const canFilter = models.some((item) => item.installed) && models.some((item) => !item.installed);
+  const list = document.createElement('div');
+  list.setAttribute('role', 'listbox');
+  const fill = () => {
+    const only = canFilter && _pickInstalledOnly();
+    list.replaceChildren();
+    for (const group of groups) {
+      const items = group.items.filter((item) => !only || item.installed !== false || item.selected);
+      if (!items.length) continue;
+      if (group.label) {
+        const label = document.createElement('p');
+        label.className = 'pick-group';
+        label.textContent = group.label;
+        list.appendChild(label);
+      }
+      items.forEach((item) => list.appendChild(_pickItemButton(item)));
     }
-    for (const item of group.items) {
+  };
+  if (canFilter) {
+    const filter = document.createElement('div');
+    filter.className = 'segmented pick-filter';
+    filter.setAttribute('role', 'radiogroup');
+    for (const [value, label] of [
+      ['1', d.pickFilterInstalled],
+      ['0', d.pickFilterAll],
+    ]) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'pick-item';
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', String(!!item.selected));
-      const text = document.createElement('span');
-      text.className = 'pick-text';
-      const name = document.createElement('span');
-      name.className = 'pick-name';
-      name.textContent = item.label;
-      if (item.badge) {
-        const badge = document.createElement('span');
-        badge.className = 'pick-badge';
-        badge.textContent = item.badge;
-        name.appendChild(badge);
-      }
-      text.appendChild(name);
-      if (item.meta) {
-        const meta = document.createElement('span');
-        meta.className = 'pick-meta';
-        if (item.tone) meta.dataset.tone = item.tone;
-        meta.textContent = item.meta;
-        text.appendChild(meta);
-      }
-      button.appendChild(text);
-      if (item.selected) {
-        const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        check.setAttribute('class', 'icon pick-check');
-        check.setAttribute('aria-hidden', 'true');
-        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-        use.setAttribute('href', '#i-check');
-        check.appendChild(use);
-        button.appendChild(check);
-      }
+      button.setAttribute('role', 'radio');
+      button.dataset.filter = value;
+      button.textContent = label;
       button.addEventListener('click', () => {
-        closePickList();
-        item.onPick();
+        localStorage.setItem('pickInstalledOnly', value);
+        filter.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === button)));
+        fill();
+        _placePickList();
+        button.focus();
       });
-      box.appendChild(button);
+      button.setAttribute('aria-checked', String((value === '1') === _pickInstalledOnly()));
+      filter.appendChild(button);
     }
+    box.appendChild(filter);
   }
+  box.appendChild(list);
+  fill();
   if (footer) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1460,22 +1506,30 @@ function openPickList(anchor, { groups, footer }) {
     box.appendChild(button);
   }
   document.body.appendChild(box);
-  // Under the row, right edges lined up (the inspector sits at the window's right); above it when there is no room.
+  anchor.setAttribute('aria-expanded', 'true');
+  _pickList = { box, anchor };
+  _placePickList();
+  document.addEventListener('mousedown', _pickOutside, true);
+  document.addEventListener('keydown', _pickKeydown, true);
+  window.addEventListener('resize', closePickList);
+  (list.querySelector('[aria-selected="true"]') || list.querySelector('button'))?.focus();
+}
+
+// Under the row, right edges lined up (the inspector sits at the window's right); above it when there is no room.
+function _placePickList() {
+  if (!_pickList) return;
+  const { box, anchor } = _pickList;
   const rect = anchor.getBoundingClientRect();
   const width = Math.min(Math.max(rect.width, 320), 460);
   box.style.width = `${width}px`;
   box.style.left = `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`;
+  box.style.maxHeight = '';
   const below = window.innerHeight - rect.bottom - 18;
   const above = rect.top - 18;
-  const height = Math.min(box.scrollHeight, Math.max(below, above));
+  // offsetHeight, not scrollHeight: the border counts too, or a list that fits would still show a scrollbar.
+  const height = Math.min(box.offsetHeight, Math.max(below, above));
   box.style.maxHeight = `${height}px`;
   box.style.top = `${below >= height ? rect.bottom + 6 : rect.top - height - 6}px`;
-  anchor.setAttribute('aria-expanded', 'true');
-  _pickList = { box, anchor };
-  document.addEventListener('mousedown', _pickOutside, true);
-  document.addEventListener('keydown', _pickKeydown, true);
-  window.addEventListener('resize', closePickList);
-  (box.querySelector('[aria-selected="true"]') || box.querySelector('button'))?.focus();
 }
 
 function _afterEnginePick() {
@@ -1522,6 +1576,7 @@ function _speechPickGroups(rec = {}) {
         badge: m.id === rec.speech ? d.modelRecommendedMark : '',
         meta: `${state}${fit ? `, ${fit}` : ''}`,
         tone: fit ? 'warn' : installed(m) ? 'ok' : '',
+        installed: installed(m),
         selected: key === value && !notChosen,
         onPick: () => {
           useCatalogModel(m);
@@ -1576,6 +1631,7 @@ async function _translationPickGroups(rec = {}) {
           badge: m.id === rec.translation ? d.modelRecommendedMark : '',
           meta: `${state}${fit ? `, ${fit}` : ''}`,
           tone: fit ? 'warn' : installed.get(m.id) ? 'ok' : '',
+          installed: !!installed.get(m.id),
           selected: method === 'local' && m.hyId === localValue && !notChosen,
           onPick: () => {
             useCatalogModel(m);
