@@ -385,6 +385,13 @@ async function testAppDataInfo() {
       speechModelsDir: path.join(portable, '_models'),
     });
     assert.deepStrictEqual(portableInfo, { dir: portable, portable: true, modelsDir: null, bytes: 0 });
+    // The same folder by another name (an 8.3 short name on Windows, a link here) with the models not downloaded yet.
+    if (process.platform !== 'win32') {
+      const alias = path.join(root, 'alias');
+      fs.symlinkSync(portable, alias);
+      const viaAlias = await getAppDataInfo({ userDataDir: portable, speechModelsDir: path.join(alias, '_models') });
+      assert.strictEqual(viaAlias.modelsDir, null);
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true }); // Only this test's mkdtemp fixture.
   }

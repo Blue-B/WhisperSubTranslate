@@ -25,11 +25,15 @@ async function folderBytes(dir) {
   return total;
 }
 
+// A folder that does not exist yet (models not downloaded) is resolved through its nearest existing parent, so an 8.3
+// short name (C:\Users\KIMCHU~1) or a link in its path compares equal to the long one.
 function realPath(target) {
+  const resolved = path.resolve(target);
   try {
-    return fs.realpathSync.native(target);
+    return fs.realpathSync.native(resolved);
   } catch (_error) {
-    return path.resolve(target);
+    const parent = path.dirname(resolved);
+    return parent === resolved ? resolved : path.join(realPath(parent), path.basename(resolved));
   }
 }
 
