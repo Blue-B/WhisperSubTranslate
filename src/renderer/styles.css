@@ -91,6 +91,15 @@
   --shadow-float: 0 18px 48px rgba(24, 24, 40, 0.18), 0 2px 8px rgba(24, 24, 40, 0.08);
   --shadow-menu: 0 8px 24px rgba(24, 24, 40, 0.14), 0 1px 4px rgba(24, 24, 40, 0.08);
   --scrim: rgba(24, 24, 32, 0.38);
+  --bg-canvas: #f4f5f9;
+  --bg-card: #ffffff;
+  --card-border: rgba(24, 24, 40, 0.07);
+  --shadow-card: 0 1px 2px rgba(24, 24, 40, 0.04), 0 4px 16px rgba(24, 24, 40, 0.04);
+  --haze-a: rgba(255, 186, 160, 0.46); /* warm peach */
+  --haze-b: rgba(186, 174, 255, 0.4); /* cool lavender */
+  --haze-c: rgba(255, 226, 190, 0.22);
+  --stage-border: rgba(24, 24, 40, 0.06);
+  --butter: #ffd36e;
 }
 
 [data-theme='dark'] {
@@ -126,6 +135,15 @@
   --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.4);
   --scrim: rgba(0, 0, 0, 0.55);
+  --bg-canvas: #101114;
+  --bg-card: #1a1b1f;
+  --card-border: rgba(255, 255, 255, 0.07);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --haze-a: rgba(240, 83, 59, 0.14);
+  --haze-b: rgba(120, 110, 220, 0.16);
+  --haze-c: rgba(255, 190, 120, 0.06);
+  --stage-border: rgba(255, 255, 255, 0.07);
+  --butter: #f2c14e;
 }
 
 :root {
@@ -142,6 +160,9 @@
   /* Every font size is a px value times this scale: Settings > General > Text size (theme-init.js sets it before the
      first paint). Normal is 1 (body 15px, secondary 13.5px). */
   --text-scale: 1;
+  --r-stage: 24px;
+  --glyph-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5'/%3E%3Cpath d='M12 16.5h.01'/%3E%3C/svg%3E");
 }
 html[data-text-size='small'] {
   --text-scale: 0.9;
@@ -329,13 +350,6 @@ textarea:focus-visible {
   border: 1px solid transparent;
   font-weight: 500;
   white-space: nowrap;
-  transition:
-    background-color 0.12s var(--ease),
-    border-color 0.12s var(--ease),
-    transform 0.08s var(--ease);
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
 }
 .btn-sm {
   height: 28px;
@@ -425,7 +439,6 @@ textarea:focus-visible {
 }
 .chip-error {
   background: var(--error-tint);
-  color: var(--error-text);
 }
 
 .thin-progress {
@@ -484,7 +497,6 @@ textarea:focus-visible {
   padding: 2px 8px 18px;
 }
 .sb-name {
-  font-size: calc(15.5px * var(--text-scale));
   font-weight: 650;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -514,7 +526,6 @@ textarea:focus-visible {
 }
 .nav-item.active {
   background: var(--bg-selected);
-  box-shadow: 0 0 0 1px var(--separator);
   font-weight: 600;
 }
 .nav-item.active .icon {
@@ -594,10 +605,6 @@ textarea:focus-visible {
   box-shadow: 0 0 0 1px var(--separator);
   color: var(--text) !important;
 }
-.sb-file.active {
-  box-shadow: 0 0 0 1px var(--accent);
-  background: var(--accent-tint);
-}
 .sb-file .sb-file-text {
   flex: 1;
   min-width: 0;
@@ -622,8 +629,6 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 0 0 8px;
-  padding: 12px 10px 4px;
   border-top: 1px solid var(--separator);
 }
 .sb-status-head {
@@ -746,6 +751,7 @@ textarea:focus-visible {
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   pointer-events: none;
+  display: none;
 }
 .queue-container {
   flex: 1;
@@ -769,7 +775,6 @@ textarea:focus-visible {
   gap: 12px;
   min-height: 60px;
   padding: 10px 12px 10px 8px;
-  background: var(--bg-window);
   border: 1px solid var(--separator);
   border-radius: var(--r-lg);
   transition: border-color 0.12s var(--ease);
@@ -832,6 +837,7 @@ textarea:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+  font-size: calc(15.5px * var(--text-scale));
 }
 .ext-badge {
   font-family: var(--font-mono);
@@ -880,14 +886,7 @@ textarea:focus-visible {
 }
 .dropzone.is-empty {
   flex: 1;
-  min-height: 300px;
-  display: grid;
   place-items: center;
-  border: 1.5px dashed var(--border);
-  background: var(--bg-sunken);
-  transition:
-    border-color 0.15s var(--ease),
-    background-color 0.15s var(--ease);
 }
 .dropzone.is-empty:hover,
 .dropzone.drag-active,
@@ -972,11 +971,9 @@ textarea:focus-visible {
 }
 .queue-item.completed .file-chip {
   background: var(--success-tint);
-  color: var(--success-text);
 }
 .queue-item.error .file-chip {
   background: var(--error-tint);
-  color: var(--error-text);
 }
 .queue-item.skipped .file-chip {
   background: var(--warning-tint);
@@ -1005,8 +1002,6 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-left: 1px solid var(--separator);
-  background: var(--bg-window);
 }
 .insp-compose,
 .insp-run {
@@ -1018,7 +1013,6 @@ textarea:focus-visible {
 .insp-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 20px 8px;
 }
 .insp-group {
   padding-bottom: 6px;
@@ -1132,10 +1126,6 @@ textarea:focus-visible {
 .helper:empty {
   display: none;
 }
-.insp-foot {
-  padding: 14px 20px 18px;
-  border-top: 1px solid var(--separator);
-}
 .insp-foot-note {
   margin-top: 10px;
   text-align: center;
@@ -1226,9 +1216,6 @@ textarea:focus-visible {
   margin-top: -8px;
   pointer-events: none;
   color: var(--text-2);
-}
-#languageSelect {
-  width: 168px;
 }
 .select-wide .select {
   width: min(340px, 100%);
@@ -1473,9 +1460,6 @@ textarea:focus-visible {
 /* ---- Live subtitle document ---- */
 .run-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  padding: 24px 32px 14px;
   align-items: start;
 }
 .run-head-main {
@@ -1484,7 +1468,6 @@ textarea:focus-visible {
 .run-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
   min-width: 0;
 }
 .run-title {
@@ -1498,18 +1481,10 @@ textarea:focus-visible {
   flex: 0 1 auto !important;
 }
 .run-meta {
-  margin-top: 2px;
   color: var(--text-2);
   display: flex;
-  gap: 8px;
 }
 .run-meta .mono:not(:empty)::after {
-  content: '';
-  display: inline-block;
-  width: 1px;
-  height: 0.85em;
-  background: var(--border);
-  vertical-align: -1px;
   margin-left: 8px;
 }
 .run-actions {
@@ -1521,7 +1496,6 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
 }
 .progress-percent {
   width: 38px;
@@ -1532,7 +1506,6 @@ textarea:focus-visible {
 }
 .progress-bar {
   flex: 1;
-  height: 4px;
   border-radius: var(--r-pill);
   background: var(--separator);
   overflow: hidden;
@@ -1547,7 +1520,6 @@ textarea:focus-visible {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 32px 16px;
   scroll-behavior: auto;
 }
 .doc {
@@ -1557,9 +1529,6 @@ textarea:focus-visible {
 .cue {
   position: relative;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 12px 12px 4px;
   border-top: 1px solid var(--separator);
 }
 .cue:first-child {
@@ -1567,7 +1536,6 @@ textarea:focus-visible {
 }
 .cue-time {
   font-family: var(--font-mono);
-  font-size: calc(13.5px * var(--text-scale));
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   padding-top: 2px;
@@ -1594,15 +1562,12 @@ textarea:focus-visible {
 .cue.is-current::before {
   content: '';
   position: absolute;
-  left: -4px;
   top: 6px;
   bottom: 6px;
   width: 3px;
   border-radius: 3px;
   background: var(--accent);
-}
-.cue.is-current .cue-time {
-  color: var(--accent-text);
+  left: -8px;
 }
 .cue-skeleton .sk {
   height: 10px;
@@ -1621,11 +1586,7 @@ textarea:focus-visible {
   animation: breathe-soft 1.6s ease-in-out infinite alternate;
 }
 .cue-tr.is-pending {
-  height: 10px;
-  width: 55%;
-  margin-top: 8px;
   border-radius: var(--r-pill);
-  background: var(--bg-sunken);
 }
 @keyframes breathe-soft {
   from {
@@ -1659,14 +1620,12 @@ textarea:focus-visible {
 
 .activity {
   border-top: 1px solid var(--separator);
-  background: var(--bg-window);
 }
 .activity > summary {
   display: flex;
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 32px;
   cursor: pointer;
   list-style: none;
   color: var(--text-2);
@@ -1681,7 +1640,6 @@ textarea:focus-visible {
 .log-content {
   height: 200px;
   overflow-y: auto;
-  padding: 6px 32px 12px;
   font-family: var(--font-mono);
   font-size: calc(12.5px * var(--text-scale));
   line-height: 1.6;
@@ -1726,9 +1684,6 @@ textarea:focus-visible {
 }
 
 /* ---- Panel views (history, models) ---- */
-.view-panel {
-  background: var(--bg-page);
-}
 .panel-scroll {
   flex: 1;
   min-width: 0;
@@ -1793,15 +1748,6 @@ textarea:focus-visible {
 .history-item:only-child {
   border-radius: var(--r-lg);
 }
-.history-item-status {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-}
-.history-item-status.failed {
-  background: var(--error);
-}
 .history-item-name {
   min-width: 0;
   overflow: hidden;
@@ -1841,9 +1787,7 @@ textarea:focus-visible {
   gap: 6px;
   padding: 56px 24px;
   text-align: center;
-  background: var(--bg-group);
   border: 1px solid var(--separator);
-  border-radius: var(--r-lg);
 }
 .empty-state h2 {
   font-size: calc(16.5px * var(--text-scale));
@@ -1856,21 +1800,6 @@ textarea:focus-visible {
 /* models */
 .models-grid {
   padding: 0 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-.model-list {
-  background: var(--bg-group);
-  border: 1px solid var(--separator);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.model-row:first-child {
-  border-top: 0;
-}
-.model-row-info {
-  min-width: 0;
 }
 .model-row-engine {
   font-size: calc(13px * var(--text-scale));
@@ -1974,25 +1903,6 @@ textarea:focus-visible {
   margin-top: 2px;
   font-size: calc(13.5px * var(--text-scale));
   color: var(--text-3);
-}
-.model-row-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: calc(15px * var(--text-scale));
-  font-weight: 600;
-}
-.model-row-desc {
-  margin-top: 2px;
-  color: var(--text-2);
-  font-size: calc(13.5px * var(--text-scale));
-  line-height: 1.4;
-}
-.model-row-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
 }
 .model-row-progress {
   grid-column: 1 / -1;
@@ -2218,15 +2128,8 @@ textarea:focus-visible {
 .row-link .icon {
   color: var(--text-3);
 }
-.section-note {
-  padding: 8px 4px 0;
-  font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
-}
 .set-actions {
-  display: flex;
   justify-content: flex-end;
-  gap: 8px;
   margin-top: 12px;
 }
 .set-empty {
@@ -2236,8 +2139,6 @@ textarea:focus-visible {
 }
 .about-card {
   display: flex;
-  align-items: center;
-  gap: 16px;
   padding: 18px;
 }
 .about-name {
@@ -2343,9 +2244,6 @@ textarea:focus-visible {
   background: var(--bg-hover);
   color: var(--text);
 }
-.input-with-refresh .form-input {
-  padding-right: 36px;
-}
 .provider-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2368,7 +2266,6 @@ textarea:focus-visible {
   color: var(--warning-text);
 }
 .combo-menu {
-  z-index: 60;
   overflow-y: auto;
   background: var(--bg-group);
   border: 1px solid var(--border);
@@ -2394,7 +2291,6 @@ textarea:focus-visible {
 }
 .combo-btn {
   position: absolute;
-  right: 34px;
   width: 24px;
   height: 24px;
   color: var(--text-2);
@@ -2502,12 +2398,10 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-height: 100%;
   overflow-y: auto;
   padding: 32px 32px 24px;
   background: var(--bg-window);
   border: 1px solid var(--separator);
-  border-radius: var(--r-lg);
   box-shadow: var(--shadow-float);
   animation: rise 0.22s var(--ease);
 }
@@ -2681,8 +2575,6 @@ textarea:focus-visible {
 }
 .toast-notification {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
   z-index: 200;
   display: flex;
   align-items: center;
@@ -2693,7 +2585,6 @@ textarea:focus-visible {
   color: var(--bg-window);
   box-shadow: var(--shadow-menu);
   font-size: calc(15px * var(--text-scale));
-  animation: rise 0.2s var(--ease);
 }
 .toast-notification button {
   height: 26px;
@@ -2797,32 +2688,6 @@ textarea:focus-visible {
    pill (999px) for primary/secondary action buttons, chips, switches and progress.
    Everything below reads tokens, so a re-skin changes the tokens, not the rules.
    ========================================================================== */
-:root,
-[data-theme='light'] {
-  --bg-canvas: #f4f5f9;
-  --bg-card: #ffffff;
-  --card-border: rgba(24, 24, 40, 0.07);
-  --shadow-card: 0 1px 2px rgba(24, 24, 40, 0.04), 0 4px 16px rgba(24, 24, 40, 0.04);
-  --haze-a: rgba(255, 186, 160, 0.46); /* warm peach */
-  --haze-b: rgba(186, 174, 255, 0.4); /* cool lavender */
-  --haze-c: rgba(255, 226, 190, 0.22);
-  --stage-border: rgba(24, 24, 40, 0.06);
-  --butter: #ffd36e;
-}
-[data-theme='dark'] {
-  --bg-canvas: #101114;
-  --bg-card: #1a1b1f;
-  --card-border: rgba(255, 255, 255, 0.07);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
-  --haze-a: rgba(240, 83, 59, 0.14);
-  --haze-b: rgba(120, 110, 220, 0.16);
-  --haze-c: rgba(255, 190, 120, 0.06);
-  --stage-border: rgba(255, 255, 255, 0.07);
-  --butter: #f2c14e;
-}
-:root {
-  --r-stage: 24px;
-}
 
 .main-container,
 .view-workspace {
@@ -2926,13 +2791,10 @@ textarea:focus-visible {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--stage-border);
-  border-radius: var(--r-stage);
   background:
     radial-gradient(60% 55% at 18% 12%, var(--haze-a), transparent 70%),
     radial-gradient(55% 60% at 86% 20%, var(--haze-b), transparent 70%),
     radial-gradient(70% 50% at 50% 100%, var(--haze-c), transparent 70%), var(--bg-card);
-  box-shadow: var(--shadow-card);
   transition:
     border-color 0.2s var(--ease),
     box-shadow 0.2s var(--ease);
@@ -2940,7 +2802,6 @@ textarea:focus-visible {
 /* Hover (the whole stage opens the file picker) looks like a file being dragged over it: accent edge, a warm tint,
    the cards fan out and the ghost listens. */
 .dropzone.is-empty:hover {
-  border-color: var(--accent);
   background:
     radial-gradient(60% 55% at 18% 12%, var(--haze-a), transparent 70%),
     radial-gradient(55% 60% at 86% 20%, var(--haze-b), transparent 70%),
@@ -2958,10 +2819,8 @@ textarea:focus-visible {
   gap: 0;
 }
 .stage-art {
-  position: relative;
   display: grid;
   place-items: center;
-  margin-bottom: 20px;
 }
 .dropzone.is-empty .drop-title {
   font-size: calc(29.5px * var(--text-scale));
@@ -2987,9 +2846,6 @@ textarea:focus-visible {
     0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
     var(--shadow-card);
 }
-#composeView.drag-active::after {
-  display: none;
-}
 #composeView.drag-active .dropzone:not(.is-empty) {
   border-color: var(--accent);
 }
@@ -3013,9 +2869,6 @@ textarea:focus-visible {
   background: var(--bg-card);
   border-color: var(--card-border);
   box-shadow: var(--shadow-card);
-}
-.file-name .name-text {
-  font-size: calc(15.5px * var(--text-scale));
 }
 
 /* ---- Inspector cards ---- */
@@ -3120,43 +2973,14 @@ textarea:focus-visible {
 .pipeline {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   margin-top: 14px;
 }
 .pipe-step {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  background: var(--bg-sunken);
-  color: var(--text-2);
-  font-weight: 550;
   transition:
     background-color 0.25s var(--ease),
     color 0.25s var(--ease);
-}
-.pipe-step + .pipe-step:not([hidden])::before {
-  content: '';
-  position: absolute;
-}
-.pipe-check {
-  display: none;
-  color: var(--success);
-}
-.pipe-step.is-done {
-  color: var(--text);
-}
-.pipe-step.is-done .pipe-check {
-  display: block;
-}
-.pipe-step.is-current {
-  background: var(--accent-strong);
-  color: var(--on-accent);
-}
-.pipe-pct {
-  font-size: calc(13.5px * var(--text-scale));
 }
 .pipe-pct:empty {
   display: none;
@@ -3169,9 +2993,6 @@ textarea:focus-visible {
 }
 .progress-fill {
   transition: width 0.35s var(--ease);
-}
-.progress-percent {
-  order: 2;
 }
 
 /* ---- Live subtitle document ---- */
@@ -3230,9 +3051,6 @@ textarea:focus-visible {
   50% {
     opacity: 0;
   }
-}
-.cue.is-current::before {
-  left: -8px;
 }
 .cue-skeleton .cue-time::after {
   display: none;
@@ -3496,9 +3314,6 @@ select.form-input {
     padding-top: 16px;
     padding-bottom: 16px;
   }
-  .stage-art {
-    margin-bottom: 12px;
-  }
   .dropzone.is-empty .drop-actions {
     margin-top: 16px;
   }
@@ -3544,9 +3359,6 @@ select.form-input {
   .insp-foot {
     padding: 10px 0 12px;
   }
-  .view-workspace[data-mode='progress'] .ws-center {
-    min-height: 240px;
-  }
 }
 
 /* Sheets scroll inside themselves instead of overflowing the window. */
@@ -3588,12 +3400,6 @@ select.form-input {
   }
   #progressView {
     padding-top: 12px;
-  }
-}
-
-@media (max-width: 1100px) {
-  .stage-art {
-    margin-bottom: 8px;
   }
 }
 
@@ -3652,13 +3458,10 @@ select.form-input {
   background: var(--bg-selected);
 }
 .models-storage {
-  width: 380px;
-  max-width: 45%;
   padding-top: 8px;
 }
 .storage-line {
   display: flex;
-  align-items: center;
   gap: 8px;
   font-size: calc(15px * var(--text-scale));
 }
@@ -3671,25 +3474,17 @@ select.form-input {
   font-weight: 600;
 }
 .storage-path {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
   text-align: left;
-  color: var(--text-2);
-  font-size: calc(13.5px * var(--text-scale));
 }
 .storage-line .link-btn {
   flex: none;
   font-size: calc(15px * var(--text-scale));
 }
 .storage-bar {
-  height: 6px;
   margin-top: 10px;
   border-radius: 3px;
-  background: var(--bg-sunken);
   overflow: hidden;
 }
 .storage-bar i {
@@ -3697,12 +3492,9 @@ select.form-input {
   height: 100%;
   width: 0;
   border-radius: 3px;
-  background: var(--accent);
 }
 .storage-text {
   margin-top: 6px;
-  font-size: calc(13.5px * var(--text-scale));
-  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .models-grid {
@@ -3777,12 +3569,6 @@ select.form-input {
   font-size: calc(16.5px * var(--text-scale));
   font-weight: 650;
 }
-.model-row-desc {
-  margin-top: 2px;
-  color: var(--text-2);
-  font-size: calc(15px * var(--text-scale));
-  line-height: 1.45;
-}
 .model-row-fit {
   display: flex;
   align-items: center;
@@ -3798,8 +3584,7 @@ select.form-input {
   mask: var(--glyph-check) center / contain no-repeat;
   -webkit-mask: var(--glyph-check) center / contain no-repeat;
 }
-.model-row-fit[data-tone='warn'] .fit-dot,
-.wiz-row-fit[data-tone='warn'] .fit-dot {
+.model-row-fit[data-tone='warn'] .fit-dot {
   background: var(--accent-text);
   mask: var(--glyph-alert) center / contain no-repeat;
   -webkit-mask: var(--glyph-alert) center / contain no-repeat;
@@ -3890,6 +3675,7 @@ select.form-input {
   font-size: calc(14px * var(--text-scale));
   font-weight: 600;
   color: var(--text-2);
+  position: relative;
 }
 .quant-stop[aria-pressed='true'] b,
 .quant-stop[aria-pressed='true'] span {
@@ -3901,9 +3687,6 @@ select.form-input {
 }
 .quant-stop[aria-pressed='true'].is-missing b {
   color: var(--text-2);
-}
-.quant-stop b {
-  position: relative;
 }
 /* Installed: a green check beside the name, outside the layout so the name stays under its stop. */
 .quant-have {
@@ -4095,10 +3878,6 @@ select.form-input {
    in progress = thin coral line + percentage in tabular figures · done = ink check glyph ·
    error = coral text + small alert glyph · waiting = quiet text · a 6px dot only where a light is needed.
    ========================================================================== */
-:root {
-  --glyph-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-  --glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5'/%3E%3Cpath d='M12 16.5h.01'/%3E%3C/svg%3E");
-}
 .chip,
 .chip-neutral,
 .chip-accent,
@@ -4321,10 +4100,8 @@ select.form-input {
   width: min(720px, 100%);
   align-items: stretch;
   padding: 24px 32px 20px;
-}
-/* Only the body scrolls: the steps, title and the Back / Next row stay in view, and no scrollbar runs over the
+  /* Only the body scrolls: the steps, title and the Back / Next row stay in view, and no scrollbar runs over the
    sheet's rounded edge in a short window. */
-.sheet-wizard {
   overflow: hidden;
 }
 .sheet-wizard > :not(.wiz-body) {
@@ -4492,11 +4269,6 @@ button.wiz-row:hover {
   font-size: calc(16px * var(--text-scale));
   font-weight: 650;
 }
-.wiz-tag {
-  font-size: calc(13px * var(--text-scale));
-  font-weight: 500;
-  color: var(--accent-text);
-}
 .wiz-row-reason,
 .wiz-row-status {
   margin-top: 2px;
@@ -4513,10 +4285,6 @@ button.wiz-row:hover {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.wiz-row-sub {
-  font-size: calc(12.5px * var(--text-scale));
-  color: var(--text-3);
 }
 .wiz-row-action {
   min-width: 44px;
@@ -4561,13 +4329,6 @@ button.wiz-row:hover {
   border-radius: 10px;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-.wiz-row-fit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: calc(13.5px * var(--text-scale));
-  line-height: 1.35;
-}
 .wiz-row.is-progress {
   grid-template-columns: minmax(0, 1fr) auto auto;
   padding-bottom: 16px;
@@ -4599,6 +4360,11 @@ button.wiz-row:hover {
 }
 .wiz-row[data-state='failed'] .wiz-row-status {
   color: var(--accent-text);
+
+  /* A failed part: a small outline alert in the coral text colour in front of its reason, never a filled disc. */
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
 .wiz-total {
   display: flex;
@@ -4697,13 +4463,6 @@ button.wiz-row:hover {
 .wiz-body:empty {
   min-height: 0;
   margin-top: 0;
-}
-
-/* A failed part: a small outline alert in the coral text colour in front of its reason, never a filled disc. */
-.wiz-row[data-state='failed'] .wiz-row-status {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
 }
 .wiz-row[data-state='failed'] .wiz-row-status::before {
   content: '';
