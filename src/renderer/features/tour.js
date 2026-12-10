@@ -21,8 +21,7 @@ const TOUR_STEPS = [
   { id: 'progress', target: () => _tourVisible('#sbProgress') || _tourProgressSlot() },
 ];
 const TOUR_WAIT_TRIES = 20; // a Models card that is still being drawn is looked for again, 100 ms apart
-const TOUR_HANDOFF_MS = 520; // the sidebar item (or tab) shown pressed before the page changes
-const TOUR_VIEW_IDS = { workspace: 'viewWorkspace', models: 'viewModels' };
+const TOUR_HANDOFF_MS = 360; // the sidebar item (or tab) shown pressed before the page changes
 
 const TOUR_PAD = 6; // room between an area and the edge of its cut-out
 const TOUR_GAP = 14; // room between the cut-out and the card
@@ -200,9 +199,11 @@ function _renderTour() {
   _tourDrawing = false;
   clearTimeout(_tour.wait);
   if (!rect && step.view && (_tour.tries || 0) < TOUR_WAIT_TRIES) {
-    // The Models page is still drawing its cards: the card waits mid-window and looks again.
+    // The Models page is still drawing its cards: the cut-out and the card stay where they are (on the sidebar item
+    // just pressed) and it looks again, so nothing jumps to the middle and back.
     _tour.tries = (_tour.tries || 0) + 1;
     _tour.wait = setTimeout(_renderTour, 100);
+    if (_tour.placed) return;
     rect = { left: window.innerWidth / 2, top: window.innerHeight / 3, width: 0, height: 0 };
   } else {
     _tour.tries = 0;
@@ -235,6 +236,11 @@ function _renderTour() {
   skip.textContent = d.tourSkip || '건너뛰기';
   skip.hidden = pos === steps.length - 1;
   _tourPlaceCard(card, hole);
+  // From the second card on, the cut-out and the card slide from one area to the next.
+  if (!_tour.placed) {
+    _tour.placed = true;
+    requestAnimationFrame(() => _tour && document.getElementById('tourLayer').classList.add('is-gliding'));
+  }
 }
 
 function _tourSetHole(hole) {
@@ -257,11 +263,10 @@ function _tourDoor(step) {
   return null;
 }
 
-// Changing page the way a user would: the card steps aside, the cut-out moves onto the sidebar item (or tab), which
-// shows pressed, then the page changes and fades in. A page that just appeared looked like the app had jumped.
-function _tourHandoff(door, step) {
-  const card = document.getElementById('tourCard');
-  card.classList.add('is-moving');
+// Changing page the way a user would: the cut-out slides onto the sidebar item (or tab), which shows pressed, the page
+// changes, and the cut-out and the card slide on to the new area. One continuous movement the eye can follow; nothing
+// disappears or fades.
+function _tourHandoff(door) {
   const r = _tourRectOf(door);
   _tourSetHole({
     left: r.left - TOUR_PAD,
@@ -274,20 +279,13 @@ function _tourHandoff(door, step) {
     door.classList.remove('tour-press');
     if (!_tour) return;
     _tour.handoff = null;
-    const view = document.getElementById(TOUR_VIEW_IDS[step.view || 'workspace']);
     _renderTour();
-    if (view) {
-      view.classList.remove('tour-enter');
-      void view.offsetWidth; // restart the fade
-      view.classList.add('tour-enter');
-      view.addEventListener('animationend', () => view.classList.remove('tour-enter'), { once: true });
-    }
-    card.classList.remove('is-moving');
     document.getElementById('tourNext').focus();
   }, TOUR_HANDOFF_MS);
 }
 
-function _tourMove(delta) {
+// pressed: the user pressed the highlighted item themselves, so it is not shown pressed again.
+function _tourMove(delta, pressed = false) {
   if (!_tour || _tour.handoff) return;
   const steps = _tourVisibleSteps();
   const pos = steps.findIndex((s) => s.index === _tour.index);
@@ -296,8 +294,8 @@ function _tourMove(delta) {
   if (target < 0) return;
   const { step } = steps[target];
   _tour.index = steps[target].index;
-  const door = !matchMedia('(prefers-reduced-motion: reduce)').matches && _tourDoor(step);
-  if (door) return _tourHandoff(door, step);
+  const door = !pressed && !matchMedia('(prefers-reduced-motion: reduce)').matches && _tourDoor(step);
+  if (door) return _tourHandoff(door);
   _renderTour();
   document.getElementById('tourNext').focus();
 }
@@ -354,7 +352,7 @@ function endTour() {
   clearTimeout(_tour.wait);
   clearTimeout(_tour.handoff);
   document.querySelectorAll('.tour-press').forEach((el) => el.classList.remove('tour-press'));
-  document.getElementById('tourCard')?.classList.remove('is-moving');
+  document.getElementById('tourLayer').classList.remove('is-gliding');
   _tour = null;
   _tourSampleProgress(false);
   document.getElementById('tourLayer').hidden = true;
@@ -392,7 +390,7 @@ function initTour() {
   layer.dataset.wired = '1';
   document.getElementById('tourNext').addEventListener('click', () => _tourMove(1));
   document.getElementById('tourHole').addEventListener('click', () => {
-    if (TOUR_STEPS[_tour?.index]?.id === 'models') _tourMove(1);
+    if (TOUR_STEPS[_tour?.index]?.id === 'models') _tourMove(1, true);
   });
   document.getElementById('tourPrev').addEventListener('click', () => _tourMove(-1));
   document.getElementById('tourSkip').addEventListener('click', () => endTour());

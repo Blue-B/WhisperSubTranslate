@@ -5210,10 +5210,10 @@ button.wiz-row:hover {
     0 0 0 200vmax var(--scrim);
   pointer-events: none;
   transition:
-    left 0.22s var(--ease),
-    top 0.22s var(--ease),
-    width 0.22s var(--ease),
-    height 0.22s var(--ease);
+    left 0.3s var(--ease),
+    top 0.3s var(--ease),
+    width 0.3s var(--ease),
+    height 0.3s var(--ease);
 }
 .tour-card {
   position: fixed;
@@ -5267,12 +5267,10 @@ button.wiz-row:hover {
   pointer-events: auto;
   cursor: pointer;
 }
-.tour-card {
-  transition: opacity 0.15s var(--ease);
-}
-.tour-card.is-moving {
-  opacity: 0;
-  pointer-events: none;
+.tour.is-gliding .tour-card {
+  transition:
+    left 0.3s var(--ease),
+    top 0.3s var(--ease);
 }
 /* The sidebar item or Models tab the tour presses on the way to the next page. */
 .nav-item.tour-press,
@@ -5283,16 +5281,9 @@ button.wiz-row:hover {
     background-color 0.15s var(--ease),
     color 0.15s var(--ease);
 }
-.view.tour-enter {
-  animation: tour-enter 0.26s var(--ease) both;
-}
-@keyframes tour-enter {
-  from {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .tour-hole {
+  .tour-hole,
+  .tour.is-gliding .tour-card {
     transition: none;
   }
 }
