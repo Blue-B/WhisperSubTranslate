@@ -1,3 +1,7 @@
+# Every text file stays LF, also in a Windows checkout (core.autocrlf): tests slice source files on '\n', and the
+# release build then packs the same bytes on every machine.
+* text=auto eol=lf
+
 locales/i18n.js linguist-generated=true
 
 # Keep i18n sources/output LF so the generated-file sync check is stable on Windows CI
