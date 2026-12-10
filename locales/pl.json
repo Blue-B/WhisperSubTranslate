@@ -616,5 +616,9 @@
   "tourBackTitle": "Wróć do napisów",
   "tourBackText": "Po pobraniu modeli kliknij Nowe napisy po lewej, aby wrócić.",
   "tourClosed": "Przewodnik zamknięty",
-  "tourContinue": "Kontynuuj"
+  "tourContinue": "Kontynuuj",
+  "unsavedSettingsTitle": "Niezapisane ustawienia",
+  "unsavedSettingsBody": "Ustawienia API i tłumaczenia mają niezapisane zmiany. Odrzucić je i zamknąć?",
+  "unsavedSettingsDiscard": "Odrzuć",
+  "runNeedsFiles": "Dodaj plik, aby rozpocząć"
 }

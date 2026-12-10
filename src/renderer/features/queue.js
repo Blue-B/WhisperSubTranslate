@@ -577,7 +577,8 @@ function updateQueueDisplayImmediate() {
   if (fileQueue.length === 0) {
     runBtn.disabled = true;
     setRunLabel(d.runCreate || d.runBtn);
-    if (runSummary) runSummary.textContent = '';
+    // Why the button cannot be pressed yet, under it.
+    if (runSummary) runSummary.textContent = d.runNeedsFiles || '';
     stopBtn.style.display = 'none';
     queueList.replaceChildren();
     if (typeof onQueueChanged === 'function') onQueueChanged();

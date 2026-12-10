@@ -1253,20 +1253,23 @@ function showSettingsLoadError(error, loadToken, _modal, retryLoad) {
   status.style.display = 'block';
 }
 
-function requestHideSettingsView() {
-  if (_settingsApiDirty) {
-    const prompts = {
-      ko: '저장하지 않은 API와 공급자 설정이 있어요. 바꾼 내용을 버리고 닫을까요?',
-      en: 'You have unsaved API and provider settings. Discard them and close?',
-      ja: '保存していない API とプロバイダーの設定があります。変更を破棄して閉じますか？',
-      zh: 'API 和服务商设置尚未保存。要放弃更改并关闭吗？',
-      pl: 'Masz niezapisane ustawienia API i dostawców. Odrzucić zmiany i zamknąć?',
-    };
-    if (!confirm(prompts[currentUiLang] || prompts.ko)) return false;
+// Closes Settings, then runs then(). With unsaved API settings it asks first in the app's own dialog and returns
+// false at once; Settings closes (and then() runs) only if the user chooses to discard.
+function requestHideSettingsView(then) {
+  const close = () => {
+    _settingsApiDirty = false;
+    hideSettingsView();
+    then?.();
+  };
+  if (!_settingsApiDirty) {
+    close();
+    return true;
   }
-  _settingsApiDirty = false;
-  hideSettingsView();
-  return true;
+  const d = I18N[currentUiLang] || I18N.ko;
+  uiConfirm(d.unsavedSettingsTitle, d.unsavedSettingsBody, d.unsavedSettingsDiscard).then((discard) => {
+    if (discard) close();
+  });
+  return false;
 }
 
 function showSettingsView(category, loadApiKeys = () => window.electronAPI.loadApiKeys()) {

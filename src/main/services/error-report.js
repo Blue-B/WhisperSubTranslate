@@ -145,12 +145,13 @@ function buildErrorReport(input) {
     `RAM: ${payload.ram}`,
     `GPU: ${payload.gpu}`,
     `Speech model: ${payload.engine.speechModel} | Translation: ${payload.engine.translation} | Device: ${payload.engine.device}`,
-    `Error code: ${payload.errorCode}`,
-    `Error: ${payload.error}`,
-    `Reason shown to the user: ${payload.reason}`,
-    '',
-    `Last ${lines.length} log lines (file names, paths and subtitle text removed):`,
-    ...lines,
+    // A diagnostics-only report has no error: its fields are left out, not printed empty.
+    ...(payload.error ? [`Error code: ${payload.errorCode}`] : []),
+    ...(payload.error ? [`Error: ${payload.error}`] : []),
+    ...(payload.reason ? [`Reason shown to the user: ${payload.reason}`] : []),
+    ...(lines.length
+      ? ['', `Last ${lines.length} log lines (file names, paths and subtitle text removed):`, ...lines]
+      : []),
   ].join('\n');
   return { payload, text };
 }

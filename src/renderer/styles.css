@@ -149,7 +149,10 @@
 :root {
   --font-sans:
     'Figtree', 'Pretendard Variable', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Red Hat Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* Red Hat Mono has Latin only: Hangul, kana and Chinese fall to the app's UI fonts, not to the system's GulimChe. */
+  --font-mono:
+    'Red Hat Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Pretendard Variable', 'Yu Gothic UI',
+    'Microsoft YaHei UI', monospace;
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
@@ -624,6 +627,20 @@ textarea:focus-visible {
 }
 .sb-spacer {
   flex: 1;
+}
+/* A long run: the file list scrolls by itself, so the menu above and Settings below stay in place (the list used to
+   run under the Settings row). It keeps room for about three files before the whole sidebar scrolls instead. */
+#sbProgress:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 170px;
+}
+#sbProgress .sb-list-files {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .sb-status {
   display: flex;
@@ -2780,6 +2797,11 @@ textarea:focus-visible {
 }
 #composeView:not(:has(.dropzone.is-empty)) .page-head {
   grid-template-columns: minmax(0, 1fr) auto auto;
+  /* A long queue scrolls under the title, the file count and Clear completed / Clear queue, which stay in view. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-canvas);
 }
 .queue-container {
   padding-top: 0;
@@ -4785,7 +4807,7 @@ button.wiz-row:hover {
 }
 @media (max-height: 780px) {
   .stage-art {
-    height: 262px;
+    height: 276px;
     margin-bottom: 8px;
   }
   .stage-art .wispy-stage {
@@ -4798,7 +4820,7 @@ button.wiz-row:hover {
     top: 138px;
   }
   .sub-3 {
-    top: 180px;
+    top: 194px; /* far enough under the middle card that its line stays readable */
   }
   .sub-tx {
     font-size: calc(17px * var(--text-scale));

@@ -708,10 +708,12 @@ function modelFamilies(category) {
     models
       .filter((m) => SPEECH_DIAL[m.id] && (SPEECH_DIAL[m.id].family || 'speech') === name)
       .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  // Cohere (CrispASR) and Sync (Faster-Whisper-XXL) download Windows builds only: elsewhere they are not offered.
+  const windows = /Win/i.test(navigator.platform);
   const families = [
     { group: 'speech', rows: family('speech') },
-    { group: 'cohere', rows: family('cohere') },
-    { group: 'sync', rows: family('sync') },
+    { group: 'cohere', rows: windows ? family('cohere') : [] },
+    { group: 'sync', rows: windows ? family('sync') : [] },
   ].filter((f) => f.rows.length);
   return families;
 }

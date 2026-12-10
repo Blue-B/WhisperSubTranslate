@@ -321,7 +321,7 @@ function _tourResize() {
 function startTour(at = 0) {
   if (_tour) return true;
   if (_isSheetOpen()) return false;
-  if (currentView() === 'settings' && !requestHideSettingsView()) return false;
+  if (currentView() === 'settings' && !requestHideSettingsView(() => startTour(at))) return false;
   setView('workspace');
   if (!isProcessing && !translationSessionActive) setWorkspaceMode('compose');
   closeLanguageMenu();

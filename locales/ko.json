@@ -616,5 +616,9 @@
   "tourBackTitle": "자막 만들러 가기",
   "tourBackText": "모델을 받았으면 왼쪽의 새 자막 만들기를 눌러 돌아가요.",
   "tourClosed": "튜토리얼을 닫았어요",
-  "tourContinue": "이어 보기"
+  "tourContinue": "이어 보기",
+  "unsavedSettingsTitle": "저장하지 않은 설정",
+  "unsavedSettingsBody": "API와 번역 설정에 저장하지 않은 내용이 있어요. 버리고 닫을까요?",
+  "unsavedSettingsDiscard": "버리고 닫기",
+  "runNeedsFiles": "파일을 넣으면 시작할 수 있어요"
 }

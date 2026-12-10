@@ -80,7 +80,9 @@ function setView(view) {
   if (!container) return;
   if (currentView() === 'settings' && view !== 'settings' && typeof requestHideSettingsView === 'function') {
     // Leaving Settings for another page (e.g. its Model Manager link) goes there once Settings has closed.
-    if (requestHideSettingsView() && view !== currentView()) setView(view);
+    requestHideSettingsView(() => {
+      if (view !== currentView()) setView(view);
+    });
     return;
   }
   if (view === 'workspace') {
@@ -123,7 +125,7 @@ function initNavigation() {
     el.addEventListener('click', () => {
       const go = () => setView(el.dataset.openView);
       if (currentView() === 'settings') {
-        if (requestHideSettingsView()) go();
+        requestHideSettingsView(go);
       } else go();
     });
   });
@@ -933,6 +935,8 @@ function renderSidebarLists() {
       return li;
     })
   );
+  // The file being worked on stays in view as the run moves down a long list.
+  list.querySelector('.sb-file.active')?.scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1682,7 +1686,7 @@ async function openEnginePicker(kind, anchor) {
     label: d.pickManageModels,
     onPick: () => {
       _modelsTab = tab;
-      if (currentView() === 'settings' && !requestHideSettingsView()) return;
+      if (currentView() === 'settings') return requestHideSettingsView(() => setView('models'));
       setView('models');
     },
   });

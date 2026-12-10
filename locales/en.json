@@ -616,5 +616,9 @@
   "tourBackTitle": "Back to subtitles",
   "tourBackText": "With the models downloaded, click New subtitles on the left to go back.",
   "tourClosed": "Tour closed",
-  "tourContinue": "Continue"
+  "tourContinue": "Continue",
+  "unsavedSettingsTitle": "Unsaved settings",
+  "unsavedSettingsBody": "Your API and translation settings have unsaved changes. Discard them and close?",
+  "unsavedSettingsDiscard": "Discard",
+  "runNeedsFiles": "Add a file to start"
 }

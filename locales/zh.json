@@ -616,5 +616,9 @@
   "tourBackTitle": "返回生成字幕",
   "tourBackText": "获取模型后，点击左侧的“新建字幕”返回。",
   "tourClosed": "已关闭导览",
-  "tourContinue": "继续"
+  "tourContinue": "继续",
+  "unsavedSettingsTitle": "设置未保存",
+  "unsavedSettingsBody": "API 和翻译设置有未保存的更改。要放弃并关闭吗？",
+  "unsavedSettingsDiscard": "放弃并关闭",
+  "runNeedsFiles": "添加文件后即可开始"
 }

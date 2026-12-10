@@ -51,6 +51,13 @@ Update with a new interface, local translation with Hy-MT3, local translation co
 
 ### Fixed
 
+- **Long queues:** the sidebar's file list scrolls by itself (it used to run under the Settings row) and keeps the file being worked on in view; on the main page the title, file count and Clear completed / Clear queue stay at the top while the list scrolls.
+- **Small windows:** the third subtitle card of the empty-page picture is no longer hidden behind the second at 1040x680.
+- **Job log:** Korean, Japanese and Chinese in the log use the app's fonts instead of the system's old fallback (GulimChe).
+- **Create subtitles:** with no file added, the line under the disabled button says to add a file.
+- **Settings:** closing with unsaved API settings asks in the app's own dialog instead of the system one.
+- **Diagnostics report:** a report without an error no longer prints empty Error / Reason lines.
+- **macOS and Linux:** Cohere Transcribe 2 and the Sync engine are no longer offered, since their engines download as Windows builds only.
 - **Startup:** the graphics-card checks (`nvidia-smi` and the Vulkan probe) run without blocking the app. A virus scanner holding the probe no longer freezes the window.
 - **Local translation start:** a translation model is hash-checked once and remembered (size, time and pinned hash), instead of being read through before the first translation of every session.
 - **Activity log:** sync-engine, Cohere, speaker-mark and model-check lines are shown in the interface language.

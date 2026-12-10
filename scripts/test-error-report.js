@@ -127,6 +127,15 @@ function run() {
   assert.ok(text.includes('App version: 2.6.0') && text.includes('GPU: NVIDIA GeForce RTX 2060, 6 GB VRAM'));
   assert.ok(text.includes('Error code: 1') && text.includes('<path>'));
   assert.ok(Buffer.byteLength(JSON.stringify(payload)) < 32 * 1024, 'fits the server limit');
+  // Diagnostics only (no error, no log): no empty fields and no blank lines.
+  const diag = buildErrorReport({
+    version: '2.6.0',
+    engine: { speech: 'tiny' },
+    error: '',
+    friendly: '',
+    lines: [],
+  }).text;
+  assert.ok(!/\n\n|Error:|Reason shown|Error code:|log lines/.test(diag), diag);
 
   const url = githubIssueUrl('Blue-B/WhisperSubTranslate', 'Error: x', text);
   assert.ok(url.startsWith('https://github.com/Blue-B/WhisperSubTranslate/issues/new?title='));

@@ -664,18 +664,23 @@ async function run() {
     const prompt = document.getElementById('translationPrompt');
     prompt.value = 'UNSAVED_E2E_VALUE';
     prompt.dispatchEvent(new Event('input', { bubbles: true }));
-    const originalConfirm = window.confirm;
-    let confirmCalls = 0;
-    window.confirm = () => {
-      confirmCalls++;
-      return false;
+    // The app's own dialog asks (not the system one): Cancel keeps Settings open, Discard closes it.
+    const sheetUp = async () => {
+      for (let i = 0; i < 50 && document.getElementById('confirmSheet').hidden; i++)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      return !document.getElementById('confirmSheet').hidden;
     };
     const refused = requestHideSettingsView();
+    let confirmCalls = (await sheetUp()) ? 1 : 0;
+    document.getElementById('confirmCancel').click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     const stayedOpen = isSettingsViewOpen();
-    window.confirm = () => true;
-    const discarded = requestHideSettingsView();
+    requestHideSettingsView();
+    await sheetUp();
+    document.getElementById('confirmOk').click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const discarded = true;
     const closed = !isSettingsViewOpen();
-    window.confirm = originalConfirm;
     return { refused, stayedOpen, discarded, closed, confirmCalls };
   });
   if (settingsGuard.refused || !settingsGuard.stayedOpen || !settingsGuard.discarded || !settingsGuard.closed) {
@@ -698,10 +703,8 @@ async function run() {
     await new Promise((resolve) => setTimeout(resolve, 400));
     const active = isSettingsViewOpen();
     const value = prompt.value;
-    const originalConfirm = window.confirm;
-    window.confirm = () => true;
+    _settingsApiDirty = false;
     requestHideSettingsView();
-    window.confirm = originalConfirm;
     return { active, value };
   });
   if (!saveRace.active || saveRace.value !== 'EDIT_DURING_SAVE') {

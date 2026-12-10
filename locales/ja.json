@@ -616,5 +616,9 @@
   "tourBackTitle": "字幕作成に戻る",
   "tourBackText": "モデルを取得したら、左の「新しい字幕」を押して戻ります。",
   "tourClosed": "ツアーを閉じました",
-  "tourContinue": "続きを見る"
+  "tourContinue": "続きを見る",
+  "unsavedSettingsTitle": "未保存の設定",
+  "unsavedSettingsBody": "API と翻訳の設定に保存していない変更があります。破棄して閉じますか？",
+  "unsavedSettingsDiscard": "破棄して閉じる",
+  "runNeedsFiles": "ファイルを追加すると開始できます"
 }
