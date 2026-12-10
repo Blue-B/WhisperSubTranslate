@@ -486,12 +486,15 @@ function extractionCommand(archivePath, destDir) {
   if (/\.(tar\.gz|tgz)$/.test(archivePath))
     return { note: 'Extracting tar.gz...', tool: 'tar', args: ['-xzf', archivePath, '-C', destDir], options: {} };
   if (process.platform === 'win32') {
+    // tar.exe reads its arguments in the system code page: only names relative to a working folder (passed on as
+    // Unicode), so a checkout under a non-ASCII folder still extracts.
     const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+    const cwd = path.dirname(archivePath);
     return {
       note: 'Extracting...',
       tool: tar,
-      args: ['-xf', archivePath, '-C', destDir],
-      options: { windowsHide: true },
+      args: ['-xf', path.basename(archivePath), '-C', path.relative(cwd, destDir) || '.'],
+      options: { windowsHide: true, cwd },
     };
   }
   return { tool: 'unzip', args: ['-o', archivePath, '-d', destDir], options: {} };

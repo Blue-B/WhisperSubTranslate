@@ -329,11 +329,20 @@ async function downloadWholeZip(paths, release, controller, downloaded) {
   setStatus({ state: 'extracting' });
   fs.rmSync(paths.partial, { recursive: true, force: true });
   fs.mkdirSync(paths.partial);
-  await promisify(execFile)(tarPath(), ['-xf', paths.zip, '-C', paths.partial], {
-    windowsHide: true,
-    maxBuffer: 4 * 1024 * 1024,
-    signal: controller.signal,
-  });
+  // tar.exe reads its arguments in the system code page, so a folder name outside it (Korean on an English Windows)
+  // turns into '?'. It gets one ASCII name instead, inside a working folder that Node passes on as Unicode.
+  const inside = path.join(paths.partial, 'update.zip');
+  fs.renameSync(paths.zip, inside);
+  try {
+    await promisify(execFile)(tarPath(), ['-xf', 'update.zip'], {
+      cwd: paths.partial,
+      windowsHide: true,
+      maxBuffer: 4 * 1024 * 1024,
+      signal: controller.signal,
+    });
+  } finally {
+    fs.renameSync(inside, paths.zip);
+  }
 }
 
 // A transcription, translation or model download pauses the update download until the app is idle again.
