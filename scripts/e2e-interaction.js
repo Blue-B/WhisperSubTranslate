@@ -321,8 +321,10 @@ async function run() {
     const door = await w.evaluate(() => ({
       nextHidden: document.getElementById('tourNext').hidden,
       clickable: document.getElementById('tourHole').classList.contains('is-door'),
+      tap: !document.getElementById('tourTap').hasAttribute('hidden'),
     }));
-    if (!door.nextHidden || !door.clickable) fail(`The first card is not a door step: ${JSON.stringify(door)}`);
+    if (!door.nextHidden || !door.clickable || !door.tap)
+      fail(`The first card is not a door step: ${JSON.stringify(door)}`);
     await w.keyboard.press('ArrowRight');
     const second = await state();
     if (second.count !== `2/${total}` || second.wispy || !second.prev || !second.inside)
@@ -352,6 +354,17 @@ async function run() {
     }));
     if (skipped.open || skipped.done !== '1' || !skipped.layer)
       fail(`Esc did not skip and save the tour: ${JSON.stringify(skipped)}`);
+    // Skip can be pressed by mistake: a toast offers to go on from the same step.
+    const resumed = await w.evaluate(() => {
+      const button = document.querySelector('.toast-notification button');
+      const offered = !!button;
+      button?.click();
+      const result = { offered, open: isTourOpen(), step: document.getElementById('tourCard').dataset.step };
+      endTour();
+      return result;
+    });
+    if (!resumed.offered || !resumed.open || resumed.step !== 'speech')
+      fail(`Skip did not offer to continue from the same step: ${JSON.stringify(resumed)}`);
     // Settings > General > Show the tour again: the first job's path, through the Models page and back, to the end.
     const again = await w.evaluate(async () => {
       showSettingsView('general');

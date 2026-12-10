@@ -220,6 +220,10 @@ jobs:
           Pop-Location
           if ($sevenZipExit -ne 0) { throw "7za failed with exit code $sevenZipExit" }
           Write-Host "Created $zip ($((Get-Item $zip).Length) bytes)"
+          # The partial update's file list (<zip>.files.json) and the raw exe (<zip base>.exe.bin): the app
+          # downloads only the files and exe blocks that changed. Every zip entry is checked against the folder.
+          node scripts/update-manifest.js dist2/win-unpacked $zip
+          if ($LASTEXITCODE -ne 0) { throw "update-manifest failed" }
 
       # Verify shared CUDA runtime and both backends in the release archive.
       - name: Verify packaged zip layout
@@ -348,6 +352,8 @@ jobs:
           path: |
             dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip
             dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.sha256
+            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.zip.files.json
+            dist2/WhisperSubTranslate-${{ github.ref_name }}-win-x64.exe.bin
             dist2/WhisperSubTranslate-cuda-pack-*.zip
             dist2/WhisperSubTranslate-cuda-pack-*.zip.sha256
             RELEASE_BODY.md
@@ -378,7 +384,9 @@ jobs:
           $zip = "release-files/dist2/WhisperSubTranslate-$env:TAG_NAME-win-x64.zip"
           $checksum = "$zip.sha256"
           $body = "release-files/RELEASE_BODY.md"
-          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path $body)) {
+          $fileList = "$zip.files.json"
+          $rawExe = $zip -replace '\.zip$', '.exe.bin'
+          if (-not (Test-Path $zip) -or -not (Test-Path $checksum) -or -not (Test-Path $body) -or -not (Test-Path $fileList) -or -not (Test-Path $rawExe)) {
             Write-Error "Release files are missing; aborting publication"
             Get-ChildItem -Recurse release-files | Select-Object FullName
             exit 1
@@ -398,7 +406,7 @@ jobs:
               exit 1
             }
           }
-          gh release create $env:TAG_NAME $zip $checksum @packFiles `
+          gh release create $env:TAG_NAME $zip $checksum $fileList $rawExe @packFiles `
             --verify-tag `
             --title "WhisperSubTranslate $env:TAG_NAME" `
             --notes-file $body

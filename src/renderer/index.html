@@ -297,6 +297,12 @@
     <div class="tour" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
       <div class="tour-catch"></div>
       <div class="tour-hole" id="tourHole"></div>
+      <!-- On a step the user must press, a pointer taps the highlighted control. -->
+      <svg class="tour-tap" id="tourTap" viewBox="0 0 24 24" aria-hidden="true" hidden>
+        <path
+          d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"
+        />
+      </svg>
       <div class="tour-card" id="tourCard" tabindex="-1">
         <div class="tour-card-head">
           <div class="wispy wispy-xs" id="tourWispy" data-pose="waving" aria-hidden="true"></div>

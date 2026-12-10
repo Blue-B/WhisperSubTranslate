@@ -614,5 +614,7 @@
   "tourMtTabTitle": "查看翻译模型",
   "tourMtTabText": "翻译模型在另一个标签页。请点击上方的“翻译”标签。",
   "tourBackTitle": "返回生成字幕",
-  "tourBackText": "获取模型后，点击左侧的“新建字幕”返回。"
+  "tourBackText": "获取模型后，点击左侧的“新建字幕”返回。",
+  "tourClosed": "已关闭导览",
+  "tourContinue": "继续"
 }

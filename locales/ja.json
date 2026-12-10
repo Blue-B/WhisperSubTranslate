@@ -614,5 +614,7 @@
   "tourMtTabTitle": "翻訳モデルを見る",
   "tourMtTabText": "翻訳モデルは別のタブにあります。上の「翻訳」タブを押してください。",
   "tourBackTitle": "字幕作成に戻る",
-  "tourBackText": "モデルを取得したら、左の「新しい字幕」を押して戻ります。"
+  "tourBackText": "モデルを取得したら、左の「新しい字幕」を押して戻ります。",
+  "tourClosed": "ツアーを閉じました",
+  "tourContinue": "続きを見る"
 }

@@ -614,5 +614,7 @@
   "tourMtTabTitle": "Translation models",
   "tourMtTabText": "Translation models are on the other tab. Click Translation above.",
   "tourBackTitle": "Back to subtitles",
-  "tourBackText": "With the models downloaded, click New subtitles on the left to go back."
+  "tourBackText": "With the models downloaded, click New subtitles on the left to go back.",
+  "tourClosed": "Tour closed",
+  "tourContinue": "Continue"
 }

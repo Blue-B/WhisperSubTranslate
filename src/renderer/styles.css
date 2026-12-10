@@ -5272,22 +5272,68 @@ button.wiz-row:hover {
     left 0.3s var(--ease),
     top 0.3s var(--ease);
 }
-/* A control the user is asked to press: a ring that slowly grows out from it and fades. */
+/* A control the user is asked to press: a pointer moves onto it and taps, and a ring grows out from it on each tap. */
 .tour-hole.is-door {
-  animation: tour-door 1.6s var(--ease) infinite;
+  animation: tour-door 1.8s var(--ease) infinite;
 }
 @keyframes tour-door {
-  0% {
+  0%,
+  42% {
     box-shadow:
       0 0 0 2px var(--accent),
-      0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent),
+      0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent),
       0 0 0 200vmax var(--scrim);
   }
   100% {
     box-shadow:
       0 0 0 2px var(--accent),
-      0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent),
+      0 0 0 18px color-mix(in srgb, var(--accent) 0%, transparent),
       0 0 0 200vmax var(--scrim);
+  }
+}
+.tour-tap {
+  position: fixed;
+  width: 26px;
+  height: 26px;
+  margin: -3px 0 0 -3px; /* the tip of the arrow sits on the point */
+  fill: #fff;
+  stroke: #18181b;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+  transform-origin: 3px 3px;
+  animation: tour-tap 1.8s var(--ease) infinite;
+}
+.tour.is-gliding .tour-tap {
+  transition:
+    left 0.3s var(--ease),
+    top 0.3s var(--ease);
+}
+@keyframes tour-tap {
+  0% {
+    opacity: 0;
+    transform: translate(26px, 20px);
+  }
+  15% {
+    opacity: 1;
+  }
+  34% {
+    transform: translate(0, 0) scale(1);
+  }
+  42% {
+    transform: translate(0, 0) scale(0.82);
+  }
+  52% {
+    transform: translate(0, 0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5295,7 +5341,8 @@ button.wiz-row:hover {
   .tour.is-gliding .tour-card {
     transition: none;
   }
-  .tour-hole.is-door {
+  .tour-hole.is-door,
+  .tour-tap {
     animation: none;
   }
 }

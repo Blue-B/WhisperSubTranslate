@@ -226,8 +226,15 @@ function _renderTour() {
   const bottom = Math.min(window.innerHeight - 3, rect.top + rect.height + TOUR_PAD);
   const hole = { left, top, width: right - left, height: bottom - top };
   const holeEl = _tourSetHole(hole);
-  // The first step points at the Models item in the sidebar: pressing it there goes on, like Next.
+  // A step the user presses: the highlighted control itself goes on (like Next), and a pointer taps it so the card's
+  // only button (Skip) is not taken for the way on.
   holeEl.classList.toggle('is-door', !!step.door);
+  const tap = document.getElementById('tourTap');
+  tap.toggleAttribute('hidden', !step.door); // an <svg> has no .hidden property
+  if (step.door) {
+    tap.style.left = `${Math.round(rect.left + Math.min(rect.width * 0.6, rect.width - 8))}px`;
+    tap.style.top = `${Math.round(rect.top + rect.height * 0.55)}px`;
+  }
   const { title, text } = _tourText(step);
   document.getElementById('tourTitle').textContent = title;
   document.getElementById('tourText').textContent = text;
@@ -290,7 +297,7 @@ function _tourKeydown(event) {
   event.stopPropagation();
   if (event.key === 'Escape') {
     event.preventDefault();
-    endTour();
+    endTour({ skipped: true });
   } else if (event.key === 'ArrowRight' || (event.key === 'Enter' && TOUR_STEPS[_tour.index].door)) {
     event.preventDefault();
     _tourMove(1);
@@ -310,7 +317,8 @@ function _tourResize() {
   if (_tour) _renderTour();
 }
 
-function startTour() {
+// at: the step to open on (the "Continue" of the toast after Skip).
+function startTour(at = 0) {
   if (_tour) return true;
   if (_isSheetOpen()) return false;
   if (currentView() === 'settings' && !requestHideSettingsView()) return false;
@@ -320,7 +328,7 @@ function startTour() {
   closeRunMoreMenu();
   hideReportCoach();
   hideTourOffer();
-  _tour = { index: 0, previousFocus: document.activeElement };
+  _tour = { index: at, previousFocus: document.activeElement };
   const layer = document.getElementById('tourLayer');
   layer.hidden = false;
   document.addEventListener('keydown', _tourKeydown, true);
@@ -330,9 +338,11 @@ function startTour() {
   return true;
 }
 
-function endTour() {
+// skipped: closed with Skip or Esc before the end. A toast offers to go on from the same step, since Skip can be
+// pressed by mistake when the next step waits for a click elsewhere.
+function endTour({ skipped = false } = {}) {
   if (!_tour) return;
-  const { previousFocus } = _tour;
+  const { previousFocus, index } = _tour;
   clearTimeout(_tour.wait);
   document.getElementById('tourLayer').classList.remove('is-gliding');
   _tour = null;
@@ -346,6 +356,10 @@ function endTour() {
     /* shown again next time */
   }
   if (previousFocus?.isConnected) previousFocus.focus();
+  if (skipped) {
+    const d = I18N[currentUiLang] || I18N.ko;
+    showToast(d.tourClosed, { label: d.tourContinue, onClick: () => startTour(index) });
+  }
 }
 
 // After the first-run setup: the tour starts by itself once.
@@ -375,7 +389,7 @@ function initTour() {
     if (_tour && TOUR_STEPS[_tour.index].door) _tourMove(1);
   });
   document.getElementById('tourPrev').addEventListener('click', () => _tourMove(-1));
-  document.getElementById('tourSkip').addEventListener('click', () => endTour());
+  document.getElementById('tourSkip').addEventListener('click', () => endTour({ skipped: true }));
   document.getElementById('startTourBtn')?.addEventListener('click', () => startTour());
   document.getElementById('tourOfferStart')?.addEventListener('click', () => startTour());
   document.getElementById('tourOfferClose')?.addEventListener('click', () => hideTourOffer());
