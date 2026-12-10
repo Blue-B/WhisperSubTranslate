@@ -479,19 +479,18 @@ async function ensureVulkanBundle() {
   }
 }
 
-// PowerShell single-quoted literal: a quote inside is written twice.
-const psLiteral = (value) => `'${value.replace(/'/g, "''")}'`;
-
-// The extraction command for an archive: tar for .tar.gz/.tgz, Expand-Archive on Windows, unzip elsewhere.
+// The extraction command for an archive: tar for .tar.gz/.tgz, Windows' own tar.exe (bsdtar, reads zip) on Windows,
+// unzip elsewhere. Not Expand-Archive: on GitHub's Windows runners Windows PowerShell can load PowerShell 7's Archive
+// module, which fails to extract yet exits 0 (the v2.6.0 release build broke that way).
 function extractionCommand(archivePath, destDir) {
   if (/\.(tar\.gz|tgz)$/.test(archivePath))
     return { note: 'Extracting tar.gz...', tool: 'tar', args: ['-xzf', archivePath, '-C', destDir], options: {} };
   if (process.platform === 'win32') {
-    const expand = `Expand-Archive -LiteralPath ${psLiteral(archivePath)} -DestinationPath ${psLiteral(destDir)} -Force`;
+    const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
     return {
       note: 'Extracting...',
-      tool: 'powershell',
-      args: ['-NoProfile', '-Command', expand],
+      tool: tar,
+      args: ['-xf', archivePath, '-C', destDir],
       options: { windowsHide: true },
     };
   }
@@ -501,6 +500,7 @@ function extractionCommand(archivePath, destDir) {
 function extractZip(archive, targetDir) {
   const { note, tool, args, options } = extractionCommand(archive, targetDir);
   if (note) console.log(`  ${note}`);
+  fs.mkdirSync(targetDir, { recursive: true }); // tar -C needs the folder to exist
   const run = spawnSync(tool, args, { stdio: 'inherit', ...options });
   const failure =
     run.error || (run.status !== 0 && new Error(`Command failed: ${[tool, ...args].join(' ')}`, { cause: run }));
