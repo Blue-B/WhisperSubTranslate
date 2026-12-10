@@ -5,9 +5,10 @@
 module.exports = {
   ko: {
     removedFromQueue: (name) => `대기열에서 제거됨: ${name}`,
-    pendingFilesRemoved: (n) => `대기 중인 ${n}개 파일이 삭제되었습니다.`,
-    completedFilesRemoved: (n) => `완료된 ${n}개 항목을 큐에서 제거했어요.`,
-    unsupportedFormat: (name) => `지원되지 않는 파일 형식: ${name}`,
+    pendingFilesRemoved: (n) => `대기 중인 파일 ${n}개를 뺐어요`,
+    completedFilesRemoved: (n) => `완료된 항목 ${n}개를 대기열에서 뺐어요`,
+    unsupportedFormat: (name) => `지원하지 않는 파일 형식이에요: ${name}`,
+    unsupportedCount: (n) => `지원하지 않는 형식이라 ${n}개 파일은 넣지 않았어요`,
     processingFile: (idx, total, name) => `[${idx}/${total}] 처리 중: ${name}`,
     extractionComplete: (idx, total, name) => `[${idx}/${total}] 자막 추출 완료: ${name}`,
     fileProcessed: (name) => `파일 처리 완료: ${name}`,
@@ -17,18 +18,17 @@ module.exports = {
     batchSummaryCounts: (done, failed, skipped) =>
       [`완료 ${done}개`, failed && `실패 ${failed}개`, skipped && `건너뜀 ${skipped}개`].filter(Boolean).join(', '),
     translationTranslatingProgress: (current, total) => `번역 중... ${current}/${total}`,
-    filesAddedToQueue: (count) => `${count}개 파일이 대기열에 추가되었습니다.`,
+    filesAddedToQueue: (count) => `파일 ${count}개를 대기열에 넣었어요`,
     fileSelectError: (msg) => `파일 선택 중 오류 발생: ${msg}`,
-    alreadyInQueue: (name) => `이미 대기열에 있는 파일입니다: ${name}`,
-    cannotExtractPath: (name) => `파일 경로를 추출할 수 없습니다: ${name}`,
+    alreadyInQueue: (name) => `이미 대기열에 있는 파일이에요: ${name}`,
+    cannotExtractPath: (name) => `파일 위치를 알 수 없어 넣지 못했어요: ${name}`,
     processingStart: (count) => `${count}개 파일 순차 처리 시작`,
     processingInfo: (model, lang, device) => `모델: ${model} | 언어: ${lang} | 장치: ${device}`,
     translationStarting2: (info) => `번역 시작 (${info})...`,
     translationDone: (names) => `번역 완료: ${names}`,
     autoProcessError: (msg) => `자동 처리 중 오류: ${msg}`,
-    modelStatusText: (count) => `${count}개 모델 사용 가능 | 없는 모델은 자동으로 받아요`,
     gpuIncompatibleHtml: (name, cc) =>
-      `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12는 Compute 5.0 이상 필요합니다. GPU 모드를 사용할 수 없어 CPU 모드로 자동 전환됩니다.`,
+      `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12는 Compute 5.0 이상이 필요해요. GPU를 쓸 수 없어서 CPU로 실행해요`,
     gpuDetectedHtml: (name, backend) =>
       backend === 'cpu'
         ? '<strong>현재 장치: GPU 가속을 쓸 수 없어 CPU로 실행</strong><br>CPU: GPU가 없거나 메모리 부족 시 안정적'
@@ -39,8 +39,8 @@ module.exports = {
     chipAccelPreparing: (backend) => `NVIDIA 가속 준비 중, ${backend === 'vulkan' ? 'Vulkan으로' : 'CPU로'} 작동 중`,
     packFailReason: (reason) =>
       ((r) => r[reason === 'app-drive' || reason === 'disk-space' ? 'disk' : reason] || r.failed)({
-        network: '내려받을 곳에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.',
-        'not-found': '내려받을 곳에서 가속 파일을 찾지 못했어요. 아직 공개되지 않았을 수 있어요.',
+        network: '받을 곳에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.',
+        'not-found': '받을 곳에서 가속 파일을 찾지 못했어요. 아직 공개되지 않았을 수 있어요.',
         disk: '디스크 공간이 부족해요.',
         readonly: '앱 폴더에 쓸 수 없어요.',
         failed: '설치 중에 문제가 생겼어요.',
@@ -70,18 +70,17 @@ module.exports = {
     modelEta: (min) => (min < 1 ? '1분 미만 남음' : `${min}분 남음`),
     chipLanguages: (n) => `${n}개 언어`,
     chipGpuDownloading: (p) => `GPU 가속 받는 중 ${p}%`,
-    modelNeedsDownload: (name, size) =>
-      `${name}, 처음 한 번만 내려받으면 돼요 (${size}). 다운로드하고 바로 시작할까요?`,
-    modelDownloadDeclined: (name) => `${name} 다운로드를 취소해서 작업을 시작하지 않았어요`,
-    dlDone: (name) => `다운로드 완료: ${name}`,
-    dlSpeechModel: (percent, size) => `음성 인식 모델 내려받는 중 ${percent}%${size ? `, ${size}` : ''}`,
-    dlTranslationModel: (percent, size) => `번역 모델 내려받는 중 ${percent}%${size ? `, ${size}` : ''}`,
+    modelNeedsDownload: (name, size) => `${name}, 처음 한 번만 받으면 돼요 (${size}). 받고 바로 시작할까요?`,
+    modelDownloadDeclined: (name) => `${name} 받기를 취소해서 작업을 시작하지 않았어요`,
+    dlDone: (name) => `다 받았어요: ${name}`,
+    dlSpeechModel: (percent, size) => `음성 인식 모델 받는 중 ${percent}%${size ? `, ${size}` : ''}`,
+    dlTranslationModel: (percent, size) => `번역 모델 받는 중 ${percent}%${size ? `, ${size}` : ''}`,
     filesCount: (n) => `파일 ${n}개`,
-    frTotal: (size) => `총 ${size}, 다음 단계에서 한 번에 내려받아요`,
+    frTotal: (size) => `총 ${size}, 다음 단계에서 한 번에 받아요`,
     gpuSbNoSpace: (gb) => `${gb}GB 공간 필요`,
-    updateMessage: (version) => `v${version} 업데이트가 있습니다`,
-    updateDownloading: (version, percent) => `v${version} 업데이트 내려받는 중… ${percent}%`,
-    updatePaused: (version) => `v${version} 내려받기를 작업이 끝날 때까지 멈췄어요`,
+    updateMessage: (version) => `v${version} 업데이트가 있어요`,
+    updateDownloading: (version, percent) => `v${version} 업데이트 받는 중… ${percent}%`,
+    updatePaused: (version) => `v${version} 받기를 작업이 끝날 때까지 멈췄어요`,
     updateReady: (version) => `v${version} 업데이트가 준비됐어요`,
     updateNoSpace: (version, gb) =>
       `v${version}을 자동으로 받을 디스크 공간이 부족해요 (앱 폴더가 있는 드라이브에 ${gb}GB 필요)`,
@@ -93,11 +92,11 @@ module.exports = {
           : reason === 'app-drive'
             ? `앱이 있는 드라이브에 NVIDIA GPU 가속(CUDA)을 둘 공간이 부족해요 (${gb}GB 필요). 공간을 확보하거나 앱 폴더를 여유 있는 드라이브로 옮기세요. 그동안은 Vulkan/CPU로 실행돼요`
             : state === 'downloading'
-              ? `NVIDIA GPU 가속(CUDA, 970 MB)을 내려받는 중… ${percent}%, 그동안은 Vulkan/CPU로 실행돼요`
+              ? `NVIDIA GPU 가속(CUDA, 970 MB)을 받는 중… ${percent}%, 그동안은 Vulkan/CPU로 실행돼요`
               : state === 'disk-space'
                 ? `NVIDIA GPU 가속(CUDA)을 받을 디스크 공간이 부족해요 (${gb}GB 필요). Vulkan/CPU로 실행돼요`
                 : state === 'paused'
-                  ? `NVIDIA GPU 가속(CUDA) 내려받기를 작업이 끝날 때까지 멈췄어요. 작업이 끝나면 이어서 받아요`
+                  ? `NVIDIA GPU 가속(CUDA) 받기를 작업이 끝날 때까지 멈췄어요. 작업이 끝나면 이어서 받아요`
                   : state === 'failed'
                     ? `NVIDIA GPU 가속(CUDA)을 설치하지 못했어요. Vulkan/CPU로 계속 실행돼요. 다시 시도를 눌러 보세요`
                     : state === 'extracting'
@@ -113,6 +112,7 @@ module.exports = {
     pendingFilesRemoved: (n) => `${n} pending file(s) removed.`,
     completedFilesRemoved: (n) => `${n} completed item(s) removed from the queue.`,
     unsupportedFormat: (name) => `Unsupported file format: ${name}`,
+    unsupportedCount: (n) => `Skipped ${n} unsupported file${n === 1 ? '' : 's'}`,
     processingFile: (idx, total, name) => `[${idx}/${total}] Processing: ${name}`,
     extractionComplete: (idx, total, name) => `[${idx}/${total}] Extraction complete: ${name}`,
     fileProcessed: (name) => `File processed: ${name}`,
@@ -131,8 +131,6 @@ module.exports = {
     translationStarting2: (info) => `Starting translation (${info})...`,
     translationDone: (names) => `Translation complete: ${names}`,
     autoProcessError: (msg) => `Auto-process error: ${msg}`,
-    modelStatusText: (count) =>
-      `${count} ${count === 1 ? 'model' : 'models'} available | Missing models will be downloaded automatically`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 requires Compute 5.0+. GPU mode unavailable. CPU mode will be used automatically.`,
     gpuDetectedHtml: (name, backend) =>
@@ -187,7 +185,7 @@ module.exports = {
     dlSpeechModel: (percent, size) => `Downloading speech model ${percent}%${size ? `, ${size}` : ''}`,
     dlTranslationModel: (percent, size) => `Downloading translation model ${percent}%${size ? `, ${size}` : ''}`,
     filesCount: (n) => (n === 1 ? '1 file' : `${n} files`),
-    frTotal: (size) => `Total ${size}, Downloaded together in the next step`,
+    frTotal: (size) => `Total ${size}, downloaded together in the next step`,
     gpuSbNoSpace: (gb) => `needs ${gb} GB`,
     updateMessage: (version) => `v${version} is available`,
     updateDownloading: (version, percent) => `Downloading v${version}… ${percent}%`,
@@ -223,6 +221,7 @@ module.exports = {
     pendingFilesRemoved: (n) => `待機中の${n}件のファイルを削除しました。`,
     completedFilesRemoved: (n) => `完了した${n}件をキューから削除しました。`,
     unsupportedFormat: (name) => `未対応のファイル形式: ${name}`,
+    unsupportedCount: (n) => `対応していない形式のため、${n} 個のファイルは追加しませんでした`,
     processingFile: (idx, total, name) => `[${idx}/${total}] 処理中: ${name}`,
     extractionComplete: (idx, total, name) => `[${idx}/${total}] 抽出完了: ${name}`,
     fileProcessed: (name) => `ファイル処理完了: ${name}`,
@@ -241,7 +240,6 @@ module.exports = {
     translationStarting2: (info) => `翻訳開始 (${info})...`,
     translationDone: (names) => `翻訳完了: ${names}`,
     autoProcessError: (msg) => `自動処理中のエラー: ${msg}`,
-    modelStatusText: (count) => `${count}件のモデルが利用可能 | 不足分は自動でダウンロードされます`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12にはCompute 5.0以上が必要です。GPUモードは使用できません。CPUモードに自動切替されます。`,
     gpuDetectedHtml: (name, backend) =>
@@ -328,6 +326,7 @@ module.exports = {
     pendingFilesRemoved: (n) => `已删除${n}个等待中的文件。`,
     completedFilesRemoved: (n) => `已从队列中删除${n}个已完成项。`,
     unsupportedFormat: (name) => `不支持的文件格式: ${name}`,
+    unsupportedCount: (n) => `有 ${n} 个文件格式不支持，未添加`,
     processingFile: (idx, total, name) => `[${idx}/${total}] 处理中: ${name}`,
     extractionComplete: (idx, total, name) => `[${idx}/${total}] 提取完成: ${name}`,
     fileProcessed: (name) => `文件处理完成: ${name}`,
@@ -346,7 +345,6 @@ module.exports = {
     translationStarting2: (info) => `开始翻译 (${info})...`,
     translationDone: (names) => `翻译完成: ${names}`,
     autoProcessError: (msg) => `自动处理错误: ${msg}`,
-    modelStatusText: (count) => `可用模型 ${count} 个 | 缺失模型将自动下载`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 需要 Compute 5.0 以上。GPU 模式不可用，将自动使用 CPU 模式。`,
     gpuDetectedHtml: (name, backend) =>
@@ -431,6 +429,7 @@ module.exports = {
     pendingFilesRemoved: (n) => `Usunięto ${n} oczekujących plików.`,
     completedFilesRemoved: (n) => `Usunięto ${n} ukończonych elementów z kolejki.`,
     unsupportedFormat: (name) => `Nieobsługiwany format pliku: ${name}`,
+    unsupportedCount: (n) => `Pominięto pliki w nieobsługiwanym formacie: ${n}`,
     processingFile: (idx, total, name) => `[${idx}/${total}] Przetwarzanie: ${name}`,
     extractionComplete: (idx, total, name) => `[${idx}/${total}] Ekstrakcja zakończona: ${name}`,
     fileProcessed: (name) => `Plik przetworzony: ${name}`,
@@ -449,7 +448,6 @@ module.exports = {
     translationStarting2: (info) => `Rozpoczynanie tłumaczenia (${info})...`,
     translationDone: (names) => `Tłumaczenie zakończone: ${names}`,
     autoProcessError: (msg) => `Błąd automatycznego przetwarzania: ${msg}`,
-    modelStatusText: (count) => `${count} modeli dostępnych | Brakujące modele zostaną pobrane automatycznie`,
     gpuIncompatibleHtml: (name, cc) =>
       `<strong style="color:#e74c3c;">⚠ ${name} (Compute ${cc})</strong><br>CUDA 12 wymaga Compute 5.0+. Tryb GPU niedostępny. Automatyczne przełączenie na CPU.`,
     gpuDetectedHtml: (name, backend) =>
@@ -505,7 +503,7 @@ module.exports = {
     dlSpeechModel: (percent, size) => `Pobieranie modelu mowy ${percent}%${size ? `, ${size}` : ''}`,
     dlTranslationModel: (percent, size) => `Pobieranie modelu tłumaczenia ${percent}%${size ? `, ${size}` : ''}`,
     filesCount: (n) => (n === 1 ? '1 plik' : `${n} plików`),
-    frTotal: (size) => `Razem ${size}, Wszystko pobierze się w następnym kroku`,
+    frTotal: (size) => `Razem ${size}, wszystko pobierze się w następnym kroku`,
     gpuSbNoSpace: (gb) => `potrzeba ${gb} GB`,
     updateMessage: (version) => `v${version} jest dostępna`,
     updateDownloading: (version, percent) => `Pobieranie v${version}… ${percent}%`,

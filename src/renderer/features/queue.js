@@ -300,7 +300,7 @@ let _addBatchActive = false;
 function addToQueue(filePath) {
   // deduplicate files (중복 파일 체크)
   if (fileQueue.some((file) => file.path === filePath)) {
-    addOutput(`${I18N[currentUiLang].alreadyInQueue(filePath.split(/[\\/]/).pop())}\n`);
+    notice(I18N[currentUiLang].alreadyInQueue(filePath.split(/[\\/]/).pop()));
     return;
   }
 
@@ -418,7 +418,7 @@ function clearQueue() {
 function clearCompletedFromQueue() {
   const completed = fileQueue.filter((file) => file.status === 'completed');
   if (completed.length === 0) {
-    addOutput(`${I18N[currentUiLang].noCompletedToClear}\n`);
+    notice(I18N[currentUiLang].noCompletedToClear);
     return;
   }
 

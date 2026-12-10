@@ -1306,19 +1306,12 @@ async function run() {
     await w.selectOption('#localProcessingSelect', 'sequential');
     const local = await w.evaluate(() => ({
       noteHidden: document.getElementById('localProcessingNote').hidden,
-      statusInGroup: !!document.getElementById('localModelGroup').contains(document.getElementById('localModelStatus')),
       engineRowEmpty: document.getElementById('translationStatus').textContent.trim() === '',
       // Local translation: the "Model in use" row says which model runs here, so no engine card under it.
       cardHidden: document.getElementById('engineCardSection').hidden,
       modelRow: document.getElementById('settingsLocalModel').textContent.trim(),
     }));
-    if (
-      !local.noteHidden ||
-      !local.statusInGroup ||
-      !local.engineRowEmpty ||
-      !local.cardHidden ||
-      !local.modelRow.startsWith('Hy-MT3')
-    )
+    if (!local.noteHidden || !local.engineRowEmpty || !local.cardHidden || !local.modelRow.startsWith('Hy-MT3'))
       fail(`Local translation settings wrong: ${JSON.stringify(local)}`);
     await w.selectOption('#localProcessingSelect', 'auto');
     if (await w.locator('#localProcessingNote').isHidden()) fail('The parallel note must show in automatic mode');

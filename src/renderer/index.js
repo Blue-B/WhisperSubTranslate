@@ -200,12 +200,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (extractedPath && extractedPath !== 'undefined' && extractedPath.trim()) {
           paths.push(extractedPath);
         } else {
-          addOutput(`${I18N[currentUiLang].cannotExtractPath(file.name)}\n`);
+          notice(I18N[currentUiLang].cannotExtractPath(file.name));
         }
       });
 
       if (rejectedCount > 0) {
-        addOutput(`${I18N[currentUiLang].unsupportedFormat(rejectedCount + ' file(s)')}\n`);
+        notice(I18N[currentUiLang].unsupportedCount(rejectedCount));
       }
 
       if (paths.length > 0) {
@@ -390,11 +390,11 @@ function renderUpdateBanner() {
   };
   message.textContent = (texts[info.state] || (() => t.updateMessage(version)))();
   if (downloadBtn) {
-    downloadBtn.textContent = info.state === 'ready' ? t.updateRestart : t.updateDownload;
+    downloadBtn.textContent = info.state === 'ready' ? t.updateRestart : t.updateDownloadBtn;
     // 내려받는 동안에는 릴리스 페이지 버튼을 숨긴다.
     downloadBtn.style.display = ['downloading', 'extracting', 'paused'].includes(info.state) ? 'none' : '';
   }
-  if (laterBtn) laterBtn.textContent = t.updateLater;
+  if (laterBtn) laterBtn.textContent = t.updateLaterBtn;
 }
 
 function showUpdateBanner(updateInfo) {

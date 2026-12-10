@@ -124,7 +124,7 @@ const _LOG_CATS = [
   { id: 'translate', icon: '⇄', re: /(번역|translat|翻訳|翻译|tłumacz)/i },
   { id: 'process', icon: '▶', re: /(처리 중|processing|処理中|处理中|przetwarz)/i },
   { id: 'add', icon: '+', re: /(추가됨|added|追加|已添加|已添加到|dodan|already in queue|이미 대기열)/i },
-  { id: 'info', icon: '·', re: /.*/ },
+  { id: 'info', icon: '', re: /.*/ },
 ];
 // whisper 전사 출력 줄 감지: " [00:00:15.320 --> 00:00:19.460]   text" 형태.
 const _TRANSCRIPT_LINE_RE = /\[\d{1,2}:\d{2}:\d{2}[.,]\d{3}\s*-->/;
@@ -133,7 +133,7 @@ const _ZERO_COUNT_RE =
 function _classifyLog(line) {
   // 전사 줄은 상태 메시지가 아니라 자막 "내용"이다. 내용에 error/errors/fail 같은
   // 단어가 들어있어도(예: TypeScript errors 강의) 에러 줄로 오분류하면 안 되므로
-  // 키워드 매칭을 건너뛰고 info(·)로 처리한다.
+  // 키워드 매칭을 건너뛰고 info로 처리한다.
   if (_TRANSCRIPT_LINE_RE.test(line)) return _LOG_CATS[_LOG_CATS.length - 1];
   // 따옴표 안은 인용한 자막 원문이다("원문 그대로 둡니다 (3/9 "停止…")"). 그 안의 낱말로 분류하지 않는다.
   // A zero count is not an event: 'failed: 0', '실패: 0개', '중지: 0개', '停止: 0件', 'Błędy: 0' and so on.
@@ -235,6 +235,13 @@ function _initLogPinning(output) {
       if (_logPinned) output.scrollTop = output.scrollHeight;
     }).observe(output);
   }
+}
+
+// A notice the user must see: it goes to the activity log, and as a toast when the log is not on screen (the
+// compose view, or the log folded shut).
+function notice(message) {
+  addOutput(`${message}\n`);
+  if (!document.getElementById('output')?.getClientRects().length) showToast(message);
 }
 
 function addOutput(text) {
@@ -576,10 +583,10 @@ const LOG_FROM_ENGLISH = [
   },
   {
     re: /^Starting extraction with whisper\.cpp \((CPU|Vulkan|CUDA)(?: mode|, flash-attn)?\)\.\.\.$/,
-    ko: '자막 추출을 시작해요 (whisper.cpp · $1)',
-    ja: '字幕の抽出を開始します (whisper.cpp · $1)',
-    zh: '开始提取字幕（whisper.cpp · $1）',
-    pl: 'Rozpoczynam wyodrębnianie napisów (whisper.cpp · $1)',
+    ko: '자막 추출을 시작해요 (whisper.cpp, $1)',
+    ja: '字幕の抽出を開始します (whisper.cpp, $1)',
+    zh: '开始提取字幕（whisper.cpp，$1）',
+    pl: 'Rozpoczynam wyodrębnianie napisów (whisper.cpp, $1)',
   },
   {
     re: /^Auto device: using (\S+)$/,

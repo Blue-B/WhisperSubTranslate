@@ -37,13 +37,13 @@ Attach the full `errors.log` file. Without this, we usually cannot diagnose the 
 
 **Where to find it:**
 
-| OS      | Path                                                                |
-| ------- | ------------------------------------------------------------------- |
-| Windows | `%APPDATA%\whispersubtranslate\logs\errors.log`                     |
-| macOS   | `~/Library/Application Support/whispersubtranslate/logs/errors.log` |
-| Linux   | `~/.config/whispersubtranslate/logs/errors.log`                     |
+| OS      | Path                                                   |
+| ------- | ------------------------------------------------------ |
+| Windows | `%APPDATA%\Ariora\logs\errors.log`                     |
+| macOS   | `~/Library/Application Support/Ariora/logs/errors.log` |
+| Linux   | `~/.config/Ariora/logs/errors.log`                     |
 
-Tip: paste `%APPDATA%\whispersubtranslate\logs` into the Windows Explorer address bar.
+Tip: paste `%APPDATA%\Ariora\logs` into the Windows Explorer address bar.
 
 <details>
 <summary>Or paste recent log lines here (click to expand)</summary>

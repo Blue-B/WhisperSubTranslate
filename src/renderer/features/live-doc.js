@@ -242,7 +242,7 @@ function _skeletonRows(count) {
     li.setAttribute('aria-hidden', 'true');
     const idx = document.createElement('span');
     idx.className = 'cue-idx';
-    idx.textContent = '···';
+    idx.textContent = '…';
     const time = document.createElement('span');
     time.className = 'cue-time is-skeleton';
     const body = document.createElement('div');

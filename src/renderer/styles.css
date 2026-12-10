@@ -1126,8 +1126,6 @@ textarea:focus-visible {
   font-size: calc(13px * var(--text-scale));
   color: var(--text-2);
   line-height: 1.45;
-}
-.helper {
   margin: 6px 2px 4px;
   white-space: pre-line;
 }
@@ -1506,7 +1504,12 @@ textarea:focus-visible {
   gap: 8px;
 }
 .run-meta .mono:not(:empty)::after {
-  content: '·';
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 0.85em;
+  background: var(--border);
+  vertical-align: -1px;
   margin-left: 8px;
 }
 .run-actions {
@@ -1766,8 +1769,6 @@ textarea:focus-visible {
 .history-list {
   margin: 0 auto;
   padding: 0 32px;
-}
-.history-list {
   display: flex;
   flex-direction: column;
 }
@@ -1864,15 +1865,6 @@ textarea:focus-visible {
   border: 1px solid var(--separator);
   border-radius: var(--r-lg);
   overflow: hidden;
-}
-.model-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px 116px 112px 150px;
-  gap: 16px;
-  align-items: center;
-  padding: 12px 16px;
-  border-top: 1px solid var(--separator);
-  position: relative;
 }
 .model-row:first-child {
   border-top: 0;
@@ -2007,15 +1999,6 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.model-row-progress .thin-progress {
-  flex: 1;
-}
-@media (max-width: 1100px) {
-  .model-row {
-    grid-template-columns: minmax(0, 1fr) 104px 64px 92px auto;
-    gap: 12px;
-  }
 }
 
 /* ---- Settings ---- */
@@ -2456,6 +2439,10 @@ textarea:focus-visible {
 .api-status.success {
   background: var(--success-tint);
   color: var(--success-text);
+}
+.api-status.warning {
+  background: var(--warning-tint);
+  color: var(--warning-text);
 }
 .custom-provider-list {
   display: flex;
@@ -3342,7 +3329,12 @@ textarea:focus-visible {
   gap: 0;
 }
 .run-meta .mono:not(:empty)::after {
-  content: '·';
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 0.85em;
+  background: var(--border);
+  vertical-align: -1px;
   margin: 0 8px;
 }
 #progressText:not(.is-download) {
@@ -3607,7 +3599,12 @@ select.form-input {
 
 /* The download text follows the language pair; keep them apart like the other header parts. */
 .run-pair:not(:empty) + .run-step.is-download::before {
-  content: '·';
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 0.85em;
+  background: var(--border);
+  vertical-align: -1px;
   margin: 0 8px;
 }
 
@@ -5667,4 +5664,8 @@ html[data-text-size='xlarge'] .nav-settings .kbd {
 .row.is-off .switch {
   filter: grayscale(1);
   opacity: 0.45;
+}
+/* "Recommended" in front of the inspector's speech model: the PC's pick, not the user's. */
+.insp-value .pick-badge {
+  margin: 0 6px 0 0;
 }

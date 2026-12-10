@@ -84,35 +84,6 @@ function updateProgress(progress, text) {
     }
   }
 
-  // Step stepper update
-  const stepExtract = document.getElementById('stepExtract');
-  const stepTranslate = document.getElementById('stepTranslate');
-  const stepDone = document.getElementById('stepDone');
-  const stepLine1 = document.getElementById('stepLine1');
-  const stepLine2 = document.getElementById('stepLine2');
-  if (stepExtract && stepTranslate && stepDone) {
-    // Detect translation phase across all UI languages
-    const d_step = I18N[currentUiLang] || I18N.ko;
-    const translatingLabel = (d_step.progressTranslating || '').toLowerCase();
-    const isTranslating =
-      text &&
-      ((translatingLabel && text.toLowerCase().includes(translatingLabel.replace('...', '').trim().toLowerCase())) ||
-        text.includes('번역') ||
-        text.includes('翻訳') ||
-        text.includes('翻译') ||
-        text.toLowerCase().includes('translat') ||
-        text.toLowerCase().includes('tłumacze'));
-    const isDone = lastProgress >= 100;
-    stepExtract.className =
-      'progress-step ' + (isDone ? 'done' : isTranslating ? 'done' : lastProgress > 0 ? 'active' : '');
-    stepTranslate.className = 'progress-step ' + (isDone ? 'done' : isTranslating ? 'active' : '');
-    stepDone.className = 'progress-step ' + (isDone ? 'done' : '');
-    if (stepLine1)
-      stepLine1.className =
-        'progress-step-line ' + (isTranslating || isDone ? 'done' : lastProgress > 0 ? 'active' : '');
-    if (stepLine2) stepLine2.className = 'progress-step-line ' + (isDone ? 'done' : '');
-  }
-
   if (text && text.trim()) {
     progressText.textContent = `${pctStr}  ${text}`;
   } else {
@@ -278,7 +249,7 @@ if (window?.electronAPI) {
           // 현재 세그먼트 텍스트 미리보기 (있으면)
           if (data?.currentText) {
             const preview = String(data.currentText).replace(/\s+/g, ' ').trim().slice(0, 80);
-            if (preview) msg += `  · “${preview}${data.currentText.length > 80 ? '…' : ''}”`;
+            if (preview) msg += `  “${preview}${data.currentText.length > 80 ? '…' : ''}”`;
           }
         } else {
           msg = I18N[currentUiLang].translationTranslating;

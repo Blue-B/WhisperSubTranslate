@@ -624,7 +624,8 @@ function testSyncBlackwellCpu() {
     const text = JSON.parse(
       fs.readFileSync(path.join(__dirname, `../locales/${lang}.json`), 'utf8')
     ).deviceSyncBlackwellNote;
-    assert.ok(text && text.includes('RTX 50') && text.includes('large-v3-turbo'), lang);
+    // The note names no graphics-card model (the check decides which cards it applies to) and points at Turbo.
+    assert.ok(text && !/RTX/.test(text) && text.includes('Large v3 Turbo'), lang);
   }
 }
 

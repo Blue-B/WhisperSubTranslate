@@ -180,7 +180,7 @@ function runLogLocalizationTests() {
   for (const [from, to] of [
     ['Converting audio to WAV format...', '오디오를 WAV로 바꾸는 중…'],
     ['Extraction stage finished (success: 1, failed: 0)', '자막 추출 단계 완료 (성공: 1, 실패: 0)'],
-    ['Starting extraction with whisper.cpp (CPU mode)...', '자막 추출을 시작해요 (whisper.cpp · CPU)'],
+    ['Starting extraction with whisper.cpp (CPU mode)...', '자막 추출을 시작해요 (whisper.cpp, CPU)'],
     ['Auto device: using CPU', '처리 장치 자동 선택: CPU'],
   ]) {
     assert.strictEqual(context.localizeLog(`${from}\n`), `${to}\n`, from);

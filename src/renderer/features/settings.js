@@ -1,6 +1,5 @@
 /* eslint-disable no-unused-vars -- classic renderer globals are shared across feature scripts */
-// 모델 이름 현지화 — select 드롭다운 욵은 한 줄이라 길면 잘린다. 여긴 이름+용량+추천마크만 짧게.
-// 긴 설명은 MODEL_DESC_I18N으로 분리해 select 아래 줄에서 풀로 보여준다.
+// 모델 이름 현지화: 저장용 select의 옵션 글자. 이름과 용량만 짧게 쓴다.
 
 // 장치/번역 메서드 옵션 현지화
 const DEVICE_OPTIONS_I18N = (lang) => ({
@@ -422,12 +421,10 @@ function applyI18n(lang) {
     const key = el.getAttribute('data-i18n-placeholder');
     if (key && d[key] != null) el.placeholder = d[key];
   });
-  setText('titleText', d.titleText);
   setText('dropTitle', d.dropTitle);
   setText('dropHint1', d.dropHint1);
   setText('selectFileLabel', d.selectFileBtn);
   // dropHint2는 이제 포멧 chip 행이고 도는 textContent로 덮어쓰면 안됨 — 스킵
-  setText('clearQueueBtn', d.clearQueueBtn);
   setText('openFolderLabel', d.openFolderBtn);
   setText('labelModel', d.labelModel);
   setText('labelLanguage', d.labelLanguage);
@@ -470,7 +467,6 @@ function applyI18n(lang) {
   }
 
   // 설정 모달 i18n
-  setText('settingsModalTitle', d.settingsModalTitle);
   setText('soundSectionTitle', d.soundSectionTitle);
   setText('soundEnabledLabel', d.soundEnabled);
   setText('soundVolumeLabelModal', d.soundVolume);
@@ -505,31 +501,19 @@ function applyI18n(lang) {
     btn.title = d.comboSelectTitle || '';
   });
   setText('customProvidersHint', d.customProvidersHint);
-  // placeholders & help
-  const deeplInput = document.getElementById('deeplApiKey');
-  if (deeplInput) deeplInput.placeholder = d.deeplPlaceholder;
+  // help (the placeholders come from data-i18n-placeholder)
   const deeplHelp = document.getElementById('deeplHelp');
   if (deeplHelp) setSafeHtml(deeplHelp, d.deeplHelpHtml);
-  const openaiInput = document.getElementById('openaiApiKey');
-  if (openaiInput) openaiInput.placeholder = d.openaiPlaceholder;
   const openaiHelp = document.getElementById('openaiHelp');
   if (openaiHelp) setSafeHtml(openaiHelp, d.openaiHelpHtml);
-  const geminiInput = document.getElementById('geminiApiKey');
-  if (geminiInput) geminiInput.placeholder = d.geminiPlaceholder;
   const geminiHelp = document.getElementById('geminiHelp');
   if (geminiHelp) setSafeHtml(geminiHelp, d.geminiHelpHtml);
-  const claudeInput = document.getElementById('claudeApiKey');
-  if (claudeInput) claudeInput.placeholder = d.claudePlaceholder;
   const claudeHelp = document.getElementById('claudeHelp');
   if (claudeHelp) setSafeHtml(claudeHelp, d.claudeHelpHtml);
   // 이미 그려진 커스텀 공급자 카드의 라벨도 새 언어로 다시 그린다.
   if (document.getElementById('customProviderList')?.children.length) {
     renderCustomProviders(readCustomProvidersFromUI());
   }
-  // 토글 버튼 툴팁
-  document.querySelectorAll('.toggle-password').forEach((btn) => {
-    btn.title = d.togglePasswordShow || 'Show password';
-  });
 
   // 동적 셀렉트/상태 갱신
   rebuildLanguageSelectOptions(currentUiLang);
@@ -632,8 +616,6 @@ function updateSyncModelUI() {
 // updateModelSelect를 현지화 지원하도록 보강
 function updateModelSelect() {
   const modelSelect = document.getElementById('modelSelect');
-  const modelStatus = document.getElementById('modelStatus');
-
   // 현재 선택된 모델 저장 (언어 변경 시 유지)
   const previousValue = modelSelect.value;
 
@@ -691,28 +673,7 @@ function updateModelSelect() {
     modelSelect.value = 'medium';
   }
 
-  // Update status message (localized) (상태 메시지 업데이트, 현지화)
-  const availableCount = Object.keys(availableModels).filter((k) => availableModels[k]).length;
-  const countEl = document.getElementById('modelInstalledCount');
-  if (countEl) countEl.textContent = String(availableCount);
-  if (modelStatus) {
-    const base = I18N[currentUiLang].modelStatusText(availableCount);
-    const manageLabel = I18N[currentUiLang].modelManageHint || 'Pre-download in Model Manager';
-    setSafeHtml(modelStatus, `${base} <a href="#" id="openModelsLink" class="inline-link">${manageLabel} →</a>`);
-    const openLink = document.getElementById('openModelsLink');
-    if (openLink)
-      openLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (typeof setView === 'function') setView('models');
-      });
-  }
-
-  // 모델 요구사항 표시 초기화 및 이벤트 리스너
-  updateModelRequirements(modelSelect.value);
-  modelSelect.onchange = (e) => {
-    updateModelRequirements(e.target.value);
-    updateSyncModelUI();
-  };
+  modelSelect.onchange = () => updateSyncModelUI();
 
   // 모델 목록을 다시 만들면 선택이 바뀥 수 있으므로 싱크 모델 UI 재적용
   updateSyncModelUI();
@@ -788,68 +749,6 @@ async function refreshSettingsModelRows() {
       /* shown as not downloaded */
     }
     localState.textContent = state(installed);
-  }
-}
-
-// 모델별 시스템 요구사항 표시
-function updateModelRequirements(modelId) {
-  const requirementsEl = document.getElementById('modelRequirements');
-  if (!requirementsEl) return;
-
-  // whisper.cpp uses GGML quantization - requires much less VRAM than PyTorch (~10GB)
-  // Source: https://github.com/ggerganov/whisper.cpp
-  // Tested: large-v3 works on 6GB VRAM GPU
-  const requirements = {
-    tiny: { vram: '~1GB', ram: '~1GB', speed: 'extreme' },
-    base: { vram: '~1GB', ram: '~1GB', speed: 'veryFast' },
-    small: { vram: '~1GB', ram: '~2GB', speed: 'fast' },
-    medium: { vram: '~2GB', ram: '~3GB', speed: 'medium' },
-    'large-v3': { vram: '~4GB', ram: '~5GB', speed: 'slow' },
-    'large-v3-turbo': { vram: '~2GB', ram: '~3GB', speed: 'fast' },
-    'large-v2-sync': { vram: '~4.5GB', ram: '~5GB', speed: 'verySlow' },
-    'large-v2-sync-lite': { vram: '~3GB', ram: '~4GB', speed: 'slow' },
-    'cohere-2': { vram: '~3GB', ram: '~2GB', speed: 'fast' },
-    'cohere-2-nano': { vram: '~1GB', ram: '~1GB', speed: 'veryFast' },
-  };
-
-  const req = requirements[modelId];
-  if (!req) {
-    requirementsEl.textContent = '';
-    return;
-  }
-
-  const speedLabel = ((I18N[currentUiLang] || I18N.en).modelSpeed || {})[req.speed] || req.speed;
-  const texts = {
-    ko: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 속도: ${speedLabel}`,
-    en: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Speed: ${speedLabel}`,
-    ja: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${speedLabel}`,
-    zh: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / 速度: ${speedLabel}`,
-    pl: `GPU: ${req.vram} VRAM / CPU: ${req.ram} RAM / Prędkość: ${speedLabel}`,
-  };
-
-  const reqText = texts[currentUiLang] || texts.en;
-  // 모델 상세 설명(select 드롭다운 잘림 피해 이리로 옮긴 것). select 아래에 풀로 표시.
-  const descMap = I18N[currentUiLang].modelSelectDescs || {};
-  const descText = descMap[modelId] || '';
-  const descHtml = descText ? `<span class="model-req-desc">${descText}</span><br>` : '';
-
-  const isInstalled = !!(typeof availableModels !== 'undefined' && availableModels && availableModels[modelId]);
-  if (isInstalled) {
-    setSafeHtml(requirementsEl, `${descHtml}${reqText}`);
-    requirementsEl.classList.remove('need-download');
-  } else {
-    const warn = {
-      ko: '설치 필요 — 시작 시 자동 다운로드되거나, 모델 관리에서 미리 받을 수 있습니다.',
-      en: 'Not installed — will auto-download on start, or fetch ahead in Model Manager.',
-      ja: '未インストール — 開始時に自動ダウンロード、またはモデル管理で事前取得できます。',
-      zh: '未安装 — 启动时自动下载，或在模型管理中预先下载。',
-      pl: 'Nie zainstalowano — pobierze się automatycznie lub możesz pobrać wcześniej w Menedżerze modeli.',
-    };
-    setSafeHtml(
-      requirementsEl,
-      `${descHtml}${reqText}<br><span class="need-download-msg">${warn[currentUiLang] || warn.en}</span>`
-    );
-    requirementsEl.classList.add('need-download');
   }
 }
 
@@ -1036,10 +935,6 @@ async function loadSavedSettings() {
         const optionExists = Array.from(modelSelect.options).some((opt) => opt.value === keys.selectedModel);
         if (optionExists) {
           modelSelect.value = keys.selectedModel;
-          // 모델 요구사항 표시 업데이트
-          if (typeof updateModelRequirements === 'function') {
-            updateModelRequirements(keys.selectedModel);
-          }
         }
       }
     }
@@ -1175,7 +1070,7 @@ function initSettingsView() {
         localStorage.removeItem(HISTORY_KEY);
       } catch (_e) {}
       try {
-        localStorage.removeItem('wst_history');
+        localStorage.removeItem(HISTORY_LEGACY_KEY);
       } catch (_e) {}
       // IPC로 LevelDB 디스크 공간 안전 회수 — 실패 시 캐시를 유지해
       // 화면만 비어 보이고 재시작 시 기록이 부활하는 상태를 방지한다
@@ -1471,9 +1366,9 @@ function showSettingsLoadError(error, loadToken, _modal, retryLoad) {
 function requestHideSettingsView() {
   if (_settingsApiDirty) {
     const prompts = {
-      ko: '저장하지 않은 API 및 공급자 설정이 있습니다. 변경사항을 버리고 닫을까요?',
+      ko: '저장하지 않은 API와 공급자 설정이 있어요. 바꾼 내용을 버리고 닫을까요?',
       en: 'You have unsaved API and provider settings. Discard them and close?',
-      ja: '保存していないAPI・プロバイダー設定があります。変更を破棄して閉じますか？',
+      ja: '保存していない API とプロバイダーの設定があります。変更を破棄して閉じますか？',
       zh: 'API 和服务商设置尚未保存。要放弃更改并关闭吗？',
       pl: 'Masz niezapisane ustawienia API i dostawców. Odrzucić zmiany i zamknąć?',
     };

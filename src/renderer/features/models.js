@@ -1,5 +1,4 @@
 // ── Local Hy-MT Model UI ─────────────────────────────────────────────────────
-let _localDownloading = false;
 let _localModelList = null; // 캐시
 
 function getSelectedLocalModelId() {
@@ -37,29 +36,6 @@ async function rebuildLocalModelSelect() {
   });
 }
 
-function renderLocalModelRequirements(modelId) {
-  const el = document.getElementById('localModelRequirements');
-  if (!el) return;
-  const meta = (_localModelList || []).find((m) => m.id === modelId);
-  if (!meta) {
-    el.textContent = '';
-    return;
-  }
-  const d = I18N[currentUiLang] || I18N.ko;
-  const r = meta.requirements || {};
-  const label = d.localReqLabel || 'Recommended';
-  const speedKey = r.speed && r.speed.includes('빠') ? 'fast' : r.speed && r.speed.includes('느') ? 'slow' : 'normal';
-  const speedMap = {
-    ko: { fast: '빠름', slow: '느림 (고품질)', normal: '보통' },
-    en: { fast: 'Fast', slow: 'Slow (high quality)', normal: 'Normal' },
-    ja: { fast: '高速', slow: '低速（高品質）', normal: '通常' },
-    zh: { fast: '快速', slow: '较慢（高品质）', normal: '普通' },
-    pl: { fast: 'Szybko', slow: 'Wolno (wysoka jakość)', normal: 'Normalnie' },
-  };
-  const speed = (speedMap[currentUiLang] || speedMap.en)[speedKey];
-  setSafeHtml(el, `<span>${label}: VRAM ${r.vram} / RAM ${r.ram}, ${speed}</span>`);
-}
-
 // The localized warning shown before a download when this PC is short for the model, '' otherwise. Same verdict as
 // the Models page (usable video memory first, then RAM).
 async function localModelFitWarning(modelId) {
@@ -85,74 +61,15 @@ async function localModelFitWarning(modelId) {
       fill(d.localModelFitLowVram, fit.vramGB ?? 0, fit.needVramGB),
     fit?.ramGB < fit?.needRamGB * 0.9 && fill(d.localModelFitLowRam, fit.ramGB, fit.needRamGB),
   ].filter(Boolean);
-  return [d[verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort'] + '.', ...detail].join('\n\n');
+  return [d[verdict === 'slow' ? 'modelFitSlow' : 'modelFitShort'], ...detail].join('\n\n');
 }
 
+// Keeps the stored local-model choice (a hidden select) in step and shows its group only for local translation.
 async function updateLocalModelStatus() {
-  const statusEl = document.getElementById('localModelStatus');
-  if (!statusEl) return;
-
   await rebuildLocalModelSelect();
-  const modelId = getSelectedLocalModelId();
-  renderLocalModelRequirements(modelId);
-
-  // Local 모델 서브-셀렉트 표시 (translation === 'local'일 때만)
   const grp = document.getElementById('localModelGroup');
   const trSel = document.getElementById('translationSelect');
   if (grp) grp.style.display = trSel?.value === 'local' ? 'block' : 'none';
-
-  // Translation method가 local이 아니면 상태 바를 덮어쓰지 않음 (Gemini/DeepL 등 선택 시 Hy-MT가 잘못 리턴하는 버그 방지)
-  if (trSel?.value !== 'local') return;
-
-  const info = await window.electronAPI.localModelStatus(modelId);
-  const d = I18N[currentUiLang] || I18N.ko;
-  const sizeText = info.sizeMB ? ` (${(info.sizeMB / 1024).toFixed(1)} GB)` : '';
-
-  if (info.installed) {
-    setSafeHtml(
-      statusEl,
-      `<span class="status-ok">${d.localModelInstalledHtml || '&#10003; Hy-MT model installed'}${sizeText}</span>`
-    );
-  } else if (_localDownloading) {
-    setSafeHtml(
-      statusEl,
-      `<div class="dl-inline"><span>${d.localModelDownloadingHtml || 'Downloading Hy-MT...'} <span id="localDlPercent" class="mono">0%</span></span>
-      <div class="thin-progress"><div id="localDlBar"></div></div></div>`
-    );
-  } else {
-    setSafeHtml(
-      statusEl,
-      `<span class="status-warn">${d.localModelMissingHtml || 'Hy-MT model not installed — auto-downloads on start'}${sizeText}</span>`
-    );
-  }
-}
-
-// 자동 다운로드 진행률 리스너 (main에서 local-model-progress 이벤트 수신)
-if (window.electronAPI?.onLocalModelProgress) {
-  window.electronAPI.onLocalModelProgress(({ percent }) => {
-    _localDownloading = percent < 100;
-    // local 번역이 선택되지 않은 상태에서는 상태 바를 건드리지 않음
-    const trSel = document.getElementById('translationSelect');
-    if (trSel?.value !== 'local') return;
-    const statusEl = document.getElementById('localModelStatus');
-    if (!statusEl) return;
-    let bar = document.getElementById('localDlBar');
-    let pct = document.getElementById('localDlPercent');
-    if (!bar || !pct) {
-      setSafeHtml(
-        statusEl,
-        `<div class="dl-inline"><span>${I18N[currentUiLang].localModelDownloadingHtml || 'Downloading Hy-MT...'} <span id="localDlPercent" class="mono">${percent}%</span></span>
-        <div class="thin-progress"><div id="localDlBar" style="width:${percent}%"></div></div></div>`
-      );
-    } else {
-      bar.style.width = percent + '%';
-      pct.textContent = percent + '%';
-    }
-    if (percent >= 100) {
-      _localDownloading = false;
-      setTimeout(updateLocalModelStatus, 500);
-    }
-  });
 }
 
 // ============================================================
@@ -873,7 +790,7 @@ function _requirementText(D, m) {
 // fastest to most accurate. The level it points at shows its fit (and why), what it needs, how good and fast it is,
 // and Get / Delete. The level in use or installed is where it starts.
 // opts: picks - a Map of dial positions, startId - where a dial starts, pickedId / recommendedId - marks under the
-// levels, action(m) - the button in place of Get / Delete (first-run chooser).
+// levels, selectable - the first-run chooser (no Get / Delete).
 function _modelFamilyHtml(D, group, rows, installedSet, fits, inUse, opts = {}) {
   const picks = opts.picks || _familyPick;
   const speech = rows[0].category !== 'translation';
@@ -1231,8 +1148,9 @@ function _paintModels({ installedSet, hw, fits, hyMt2Sizes }) {
       const m = models.find((x) => x.id === btn.getAttribute('data-model-id'));
       if (!m) return;
       const D4 = I18N[currentUiLang] || I18N.ko;
-      if (!(await uiConfirm(m.name, `${m.name} — ${D4.confirmDeleteModel || 'Delete this model?'}`, D4.modelDeleteBtn)))
-        return;
+      // Lite and Precise share their files: deleting one removes both, so the question says so.
+      const question = m.syncEngine ? `${D4.confirmDeleteModel}\n${D4.confirmDeleteSync}` : D4.confirmDeleteModel;
+      if (!(await uiConfirm(_modelDisplayName(D4, m), question, D4.modelDeleteBtn))) return;
       try {
         btn.disabled = true;
         btn.textContent = D4.btnDeleting || 'Deleting…';

@@ -352,6 +352,14 @@ function updateInspectorSummary() {
     if (el) el.textContent = text;
   };
   set('engineValueSpeech', _speechSummary());
+  // After "download later" the model shown is this PC's recommendation, not the user's choice: say so.
+  const speechKey = document.getElementById('modelSelect')?.value || '';
+  if (localStorage.getItem('speechNotChosen') === '1' && !availableModels?.[speechKey]) {
+    const badge = document.createElement('span');
+    badge.className = 'pick-badge';
+    badge.textContent = (I18N[currentUiLang] || I18N.ko).modelRecommendedMark;
+    document.getElementById('engineValueSpeech')?.prepend(badge);
+  }
   set('engineValueTranslation', _translationSummary());
   const trValue = document.getElementById('engineValueTranslation');
   if (trValue) trValue.title = _selectedText('translationSelect');

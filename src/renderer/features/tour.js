@@ -120,12 +120,13 @@ function _tourOnScreen(step) {
   return (step.view || 'workspace') === currentView() && (!step.tab || step.tab === _modelsTab);
 }
 
-// A step on another view or tab than the one shown counts as there; it is drawn after the switch.
+// A step on another view or tab than the one shown counts as there; it is drawn after the switch. So does a
+// Models-page step whose card is not drawn yet (the page reads the hardware first): the tour waits for it.
 function _tourVisibleSteps() {
   return TOUR_STEPS.map((step, index) => ({
     step,
     index,
-    rect: _tourOnScreen(step) ? step.target() : {},
+    rect: step.view || !_tourOnScreen(step) ? {} : step.target(),
   })).filter((s) => s.rect);
 }
 
