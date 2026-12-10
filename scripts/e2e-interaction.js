@@ -1022,7 +1022,8 @@ async function run() {
             throw new Error(`Stale list tooltip in ${lang}`);
           if (method === 'local') {
             const note = document.getElementById('targetLangNote').textContent;
-            if (note !== I18N[lang].targetLangNote) throw new Error(`Stale target guidance in ${lang}`);
+            // No generic note comes back with a language change (only an engine's unsupported-language note).
+            if (note !== '') throw new Error(`Stale target guidance in ${lang}: ${note}`);
           }
         },
         { lang, method }

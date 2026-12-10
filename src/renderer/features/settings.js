@@ -375,7 +375,8 @@ function applyI18n(lang) {
   const tnote = document.getElementById('targetLangNote');
   if (tnote) {
     const method = document.getElementById('translationSelect')?.value;
-    tnote.textContent = tnote.dataset.methodOverride ? d.engineSupportNote?.[method] || '' : d.targetLangNote;
+    // Only an engine's unsupported-language note; translation off already shows as the greyed list.
+    tnote.textContent = tnote.dataset.methodOverride ? d.engineSupportNote?.[method] || '' : '';
   }
 
   // 설정 모달 i18n

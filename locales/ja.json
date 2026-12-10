@@ -195,7 +195,6 @@
   "toastOpenFolder": "フォルダを開く",
   "downloadingModel": "モデルをダウンロード中",
   "labelTargetLanguage": "翻訳先の言語",
-  "targetLangNote": "翻訳を使用する場合のみ適用されます",
   "labelDeeplKey": "DeepL API キー（任意）",
   "labelOpenaiKey": "OpenAI API キー（任意）",
   "testConnBtn": "接続テスト",

@@ -195,7 +195,6 @@
   "toastOpenFolder": "폴더 열기",
   "downloadingModel": "모델 받는 중",
   "labelTargetLanguage": "번역할 언어",
-  "targetLangNote": "번역을 켰을 때만 쓰여요",
   "labelDeeplKey": "DeepL API 키 (선택사항)",
   "labelOpenaiKey": "OpenAI API 키 (선택사항)",
   "testConnBtn": "연결 테스트",

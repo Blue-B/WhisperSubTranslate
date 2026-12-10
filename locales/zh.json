@@ -195,7 +195,6 @@
   "toastOpenFolder": "打开文件夹",
   "downloadingModel": "正在下载模型",
   "labelTargetLanguage": "翻译成",
-  "targetLangNote": "仅在启用翻译时生效",
   "labelDeeplKey": "DeepL API 密钥（可选）",
   "labelOpenaiKey": "OpenAI API 密钥（可选）",
   "testConnBtn": "测试连接",

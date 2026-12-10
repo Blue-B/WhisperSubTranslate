@@ -195,7 +195,6 @@
   "toastOpenFolder": "Open folder",
   "downloadingModel": "Downloading model",
   "labelTargetLanguage": "Translate into",
-  "targetLangNote": "Applied only when translation is enabled",
   "labelDeeplKey": "DeepL API Key (optional)",
   "labelOpenaiKey": "OpenAI API Key (optional)",
   "testConnBtn": "Test Connection",
