@@ -914,11 +914,11 @@ async function main() {
 
       if (!asset) {
         console.log('  [INFO] No pre-built Linux binary found. Attempting to build from source...');
-        const withCuda = hasCudaToolkit();
-        if (await buildWhisperFromSource(withCuda)) return;
-        if (withCuda) {
-          console.log('  [INFO] CUDA build failed; trying CPU-only build...');
-          if (await buildWhisperFromSource(false)) return;
+        // With the CUDA toolkit a CUDA build first, then (or otherwise) a CPU-only build.
+        const builds = hasCudaToolkit() ? [true, false] : [false];
+        for (const [attempt, withCuda] of builds.entries()) {
+          if (attempt > 0) console.log('  [INFO] CUDA build failed; trying CPU-only build...');
+          if (await buildWhisperFromSource(withCuda)) return;
         }
         console.log('  [ERROR] Auto-build failed. Please build manually:');
         console.log('    git clone https://github.com/ggml-org/whisper.cpp');
