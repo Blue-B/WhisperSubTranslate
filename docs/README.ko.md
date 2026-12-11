@@ -10,7 +10,7 @@
 
 ## 미리보기
 
-[![실제 앱 실행 30초 데모](../assets/demo/demo-30s.ko.gif)](../assets/demo/demo-30s.ko.mp4)
+[![실제 앱 실행 30초 데모](../assets/demo/demo-30s.ko.webp)](../assets/demo/demo-30s.ko.mp4)
 
 <details>
 <summary>정적 앱 스크린샷</summary>
@@ -236,4 +236,4 @@ Cueaxis를 함께 만들어주는 모든 분께 감사합니다.
 
 ## 라이선스
 
-GPL-3.0. 외부 API와 서비스(DeepL, OpenAI, Gemini 등)는 각자의 약관을 따릅니다.
+Copyright (C) 2024-2026 Blue-B. GNU GPL v3.0 이상으로 배포합니다([LICENSE](../LICENSE)). 외부 API와 서비스(DeepL, OpenAI, Gemini 등)는 각자의 약관을 따릅니다.
