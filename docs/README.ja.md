@@ -223,4 +223,4 @@ Cueaxis をより良くしてくれるすべての方に感謝します。
 
 ## ライセンス
 
-GPL-3.0。外部 API とサービス(DeepL, OpenAI, Gemini など)は各自の規約に従います。
+Copyright (C) 2024-2026 Blue-B. GNU GPL v3.0 以降で配布しています([LICENSE](../LICENSE))。外部 API とサービス(DeepL, OpenAI, Gemini など)は各自の規約に従います。

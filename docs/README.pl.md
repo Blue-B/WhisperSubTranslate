@@ -225,4 +225,4 @@ Pełna lista dołączanych/pobieranych komponentów i ich licencji: [THIRD_PARTY
 
 ## Licencja
 
-GPL-3.0. Zewnętrzne API i usługi (DeepL, OpenAI, Gemini itd.) wymagają zgodności z ich własnymi warunkami.
+Copyright (C) 2024-2026 Blue-B. Licencja GNU GPL w wersji 3.0 lub nowszej ([LICENSE](../LICENSE)). Zewnętrzne API i usługi (DeepL, OpenAI, Gemini itd.) wymagają zgodności z ich własnymi warunkami.

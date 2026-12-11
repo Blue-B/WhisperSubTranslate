@@ -223,4 +223,4 @@ Cueaxis 没有安装程序：要删除应用，删除解压出来的文件夹即
 
 ## 许可证
 
-GPL-3.0。外部 API 与服务(DeepL、OpenAI、Gemini 等)需遵守各自条款。
+Copyright (C) 2024-2026 Blue-B。以 GNU GPL v3.0 或更高版本发布([LICENSE](../LICENSE))。外部 API 与服务(DeepL、OpenAI、Gemini 等)需遵守各自条款。
