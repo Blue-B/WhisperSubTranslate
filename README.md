@@ -10,7 +10,7 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 ## Preview
 
-[![30-second real app demo](assets/demo/demo-30s.gif)](assets/demo/demo-30s.mp4)
+[![30-second real app demo](assets/demo/demo-30s.webp)](assets/demo/demo-30s.mp4)
 
 <details>
 <summary>Static app screenshot</summary>
@@ -238,4 +238,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full list of bundle
 
 ## License
 
-GPL-3.0. External APIs and services (DeepL, OpenAI, Gemini, etc.) require compliance with their own terms.
+Copyright (C) 2024-2026 Blue-B. Licensed under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)). External APIs and services (DeepL, OpenAI, Gemini, etc.) require compliance with their own terms.
