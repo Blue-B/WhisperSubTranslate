@@ -1,6 +1,7 @@
 # Third-Party Notices
 
-Cueaxis (formerly WhisperSubTranslate) is GPL-3.0 licensed, but it bundles, downloads, or links to
+Cueaxis (formerly WhisperSubTranslate), Copyright (C) 2024-2026 Blue-B, is licensed under the
+GNU General Public License v3.0 or later (see LICENSE), but it bundles, downloads, or links to
 several third-party components with their own licenses. This document lists
 them for attribution. Each component remains the property of its respective
 copyright holder; their licenses apply to their own code and models, not to
