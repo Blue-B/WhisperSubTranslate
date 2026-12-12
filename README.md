@@ -4,7 +4,9 @@
 
 English | [한국어](./docs/README.ko.md) | [日本語](./docs/README.ja.md) | [中文](./docs/README.zh.md) | [Polski](./docs/README.pl.md)
 
-Turn video or audio into multilingual subtitles, locally. Generate an SRT with whisper.cpp, then translate it offline with Hy-MT3 or with an online engine.
+Turn video or audio into SRT subtitles on your computer. Transcribe with Whisper, or choose Cohere Transcribe 2 on Windows. Keep the original subtitles, translate them offline with Hy-MT3, or use an online translator.
+
+[Getting started](#getting-started) | [Download size and disk space](#download-size-and-disk-space) | [Speech recognition models](#speech-recognition-models) | [Translation engines](#translation-engines) | [Changelog](docs/CHANGELOG.md)
 
 > This app creates new subtitles from your video's audio (speech to text). It does not extract embedded subtitle tracks or read on-screen text (no OCR).
 
@@ -25,8 +27,10 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 ## Features
 
 - Local speech recognition for video and audio; no account or media upload.
+- Video and audio: MP4, MKV, WebM, MP3, M4A, FLAC, WAV and more. You can also translate an existing SRT.
 - Offline Hy-MT3 translation after model download, or online engines with your own keys where required.
 - Missed-speech recovery on Windows, including quiet speech and speech over music.
+- In **Settings → Transcription** on Windows x64, you can mark speaker changes with `-`. This experimental option downloads 276 MB on first use and does not label speakers by name.
 - Natural cue splitting; Korean, Japanese and Chinese cues omit the final period (ellipses, `?` and `!` stay).
 - Automatic model downloads, queue, live progress and local job history.
 - Sync repair models for timing drift; automatic updates and optional anonymous usage statistics.
@@ -35,40 +39,65 @@ Turn video or audio into multilingual subtitles, locally. Generate an SRT with w
 
 ### Users
 
-**[Download the latest Windows x64 ZIP · about 0.26 GB](https://github.com/Blue-B/Cueaxis/releases/latest)**
+**[Download the latest Windows x64 ZIP (about 0.26 GB)](https://github.com/Blue-B/Cueaxis/releases/latest)**
 
-On the release page, choose `Cueaxis-v<version>-win-x64.zip` under Assets, not GitHub's “Source code” archives. No Python or separate CUDA Toolkit installation is needed for this Windows package. On a PC with an NVIDIA graphics card the app downloads the NVIDIA GPU acceleration pack (about 0.97 GB) once in the background on its first start, checks every file, and keeps it in the user data folder, so app updates do not download it again. Until it is installed, and without an NVIDIA card, transcription and local translation use Vulkan or the CPU. Linux users should follow the source setup below.
+Choose `Cueaxis-v<version>-win-x64.zip` under Assets, not a source archive. Extract the whole ZIP to a new folder and run `Cueaxis.exe` there. You don't need Python or the CUDA Toolkit. On NVIDIA PCs the app downloads and verifies a GPU pack once in the background. Linux users can run from source.
 
-1. Extract the **entire ZIP into a new folder**, then run `Cueaxis.exe` inside it. Do not run the EXE from inside the ZIP or move it away from its bundled files.
-2. On first start, a short setup asks for the app language, checks this PC and picks a speech model and an offline translation model that fit it (with a graphics card, usually `large-v3-turbo` and Hy-MT3 1.8B Q4). Select a row to pick another model (`tiny`/`base` download less, with lower accuracy) or choose an online translator instead. Keep the internet connected until the downloads finish. Models download once; this is separate from transcription time. A model you skip downloads when a job first needs it.
-3. For a first check, add a short video (about 10–30 seconds) with clear speech: drop it on the window or use **Choose files**. Under **Spoken language**, pick the language heard in the video or leave **Detect automatically**; under **Translate into**, pick the subtitle languages. The **Engine** rows show the speech model, the translation and the device (Auto by default); click one to change it in Settings. For the original subtitles only, set **Settings → Translation → Translation** to **No translation**.
-4. Click **Create subtitles**. The subtitle lines appear on screen while the job runs.
-5. When the job completes, the **Output** card lists the `.srt` files and **Show in folder** opens their folder. By default they are saved beside the source video; existing files are saved under a new name. Check a few lines and their timing in your video player. After the required models are downloaded, local extraction and local translation work offline without an API key. You can also add an existing SRT to translate it.
+1. Setup recommends a speech model and an offline translator for your PC. You can change either one. **Download later** leaves translation off until you choose a translator. When a job needs a missing model, the app asks before downloading it.
+2. Drop a video or audio file into the window or click **Choose files**. Set **Transcription language** to the language you hear, or leave it on **Auto**.
+3. Under **Engine** on the right, click **Speech** or **Translation** to choose a model. If you only see installed models, switch from **Installed** to **All**. Use **Models** to download or delete files.
+4. For the original subtitles only, choose **Engine → Translation → No translation**. Otherwise, choose a translator and select one or more languages under **Translate into**.
+5. Click **Create subtitles**. When the job finishes, use **Show in folder** under **Output** to find the `.srt` files.
+
+Already have an SRT? Add it and choose a translator and target language. No speech model is needed. With translation off, SRT inputs are skipped.
 
 #### Output names
 
-Without translation: `video.srt`. With translation: the first target gets `video.srt`, the transcript gets `video.<source-lang>.srt`, and other targets get `video.<lang>.srt`. If the source language is unknown or also selected as a target, the transcript keeps `video.srt` and all translations use language suffixes. Translating an existing SRT creates `name.<lang>.srt` without replacing the input. Existing outputs get a new name unless overwrite is enabled. Audio inputs follow the same rules.
+Video and audio follow the same naming rules. Without translation you get `video.srt`. With translation, the first checked language in the list gets `video.srt`. For example, translating English into Korean and Japanese gives you `video.srt` (Korean), `video.ja.srt` (Japanese) and `video.en.srt` (original). If the source language is unknown or also a target, the original keeps `video.srt` and every translation gets a language suffix. Translating an existing `movie.en.srt` into Korean creates `movie.ko.srt`.
+
+With translation on, **Also save the original subtitles** is checked by default. If you uncheck it, Cueaxis removes the transcript it created only after all translations succeed. It never deletes an SRT you added.
+
+By default, files go next to the input and get a new name if one already exists. In **Settings → Output and downloads**, you can change the folder, skip existing files or overwrite them.
 
 #### Download size and disk space
 
-Approximate decimal download sizes from the pinned model manifests. The ZIP sizes below are measured on the 2.6.0 build. Models download separately; allow extra disk space for the unpacked app and temporary files.
+Only download the models you want. For an original SRT, you need one speech model. For offline translation, add one Hy-MT3 model. These are approximate download sizes in decimal units, not memory requirements. Leave room for the extracted app and temporary files.
 
-| Download                   |             Size |
-| -------------------------- | ---------------: |
-| Windows x64 ZIP (2.6.0)    |          0.26 GB |
-| NVIDIA GPU pack (once)     |          0.97 GB |
-| `large-v3-turbo` (default) |          1.62 GB |
-| `tiny` / `base`            | 77.7 MB / 148 MB |
-| Hy-MT3 1.8B Q4 (default)   |          1.35 GB |
-| Hy-MT3 1.8B Q8             |          1.91 GB |
-| Hy-MT3 7B Q4               |          4.62 GB |
-| Hy-MT3 7B Q6               |          6.16 GB |
-| Hy-MT3 7B Q8               |          8.73 GB |
-| Hy-MT3 30B-A3B IQ2         |         13.08 GB |
-| Hy-MT3 30B-A3B Q4          |         19.50 GB |
-| Hy-MT3 30B-A3B Q8          |         32.79 GB |
+| App and optional files      |    Size |
+| --------------------------- | ------: |
+| Windows x64 ZIP (2.6.0)     | 0.26 GB |
+| NVIDIA GPU pack (once)      | 0.97 GB |
+| Speaker marks (Windows x64) |  276 MB |
 
-Sync downloads are listed under [Speech recognition models](#speech-recognition-models). Models use the user data folder; see [Portable data layout](#portable-data-layout).
+Use Auto to try GPU acceleration first. Whisper and local translation can use Vulkan or CPU while the NVIDIA pack is downloading.
+
+| Speech recognition                                     |    Size |
+| ------------------------------------------------------ | ------: |
+| Whisper tiny                                           | 77.7 MB |
+| Whisper base                                           |  148 MB |
+| Whisper small                                          |  488 MB |
+| Whisper medium                                         | 1.53 GB |
+| Whisper large-v3-turbo                                 | 1.62 GB |
+| Whisper large-v3                                       | 3.10 GB |
+| Cohere Transcribe 2 Nano                               |  339 MB |
+| Cohere Transcribe 2                                    | 1.52 GB |
+| CrispASR (shared by both Cohere models)                |   38 MB |
+| Faster-Whisper-XXL + Whisper large-v2 (Precise / Lite) | 4.51 GB |
+
+**Windows only:** Cohere Transcribe 2 / Nano (CrispASR), Sync-focused (Faster-Whisper-XXL).
+
+| Offline translation |     Size |
+| ------------------- | -------: |
+| Hy-MT3 1.8B Q4      |  1.35 GB |
+| Hy-MT3 1.8B Q8      |  1.91 GB |
+| Hy-MT3 7B Q4        |  4.62 GB |
+| Hy-MT3 7B Q6        |  6.16 GB |
+| Hy-MT3 7B Q8        |  8.73 GB |
+| Hy-MT3 30B-A3B IQ2  | 13.08 GB |
+| Hy-MT3 30B-A3B Q4   | 19.50 GB |
+| Hy-MT3 30B-A3B Q8   | 32.79 GB |
+
+[Speech recognition models](#speech-recognition-models) | [Translation engines](#translation-engines) | [Portable data layout](#portable-data-layout)
 
 ### Developers
 
@@ -79,7 +108,7 @@ npm start
 
 - Node.js >= 22.12.0 (see `engines` in `package.json`); use the committed lockfile
 - Dependency installation also provisions whisper.cpp (CUDA and Vulkan builds on Windows); allow several GB of disk space
-- FFmpeg is included via npm; the selected GGML model downloads on first use
+- FFmpeg is included via npm. Speech models download on demand.
 
 Application code is organized under `src/main/` (Electron main process and services), `src/preload/` (renderer bridge), `src/renderer/` (UI), and `src/shared/` (shared IPC channels).
 
@@ -87,7 +116,7 @@ Application code is organized under `src/main/` (Electron main process and servi
 
 ```bash
 sudo apt install cmake build-essential git ffmpeg   # Ubuntu/Debian
-npm ci   # whisper.cpp is built from source
+npm ci
 npm start
 ```
 
@@ -103,9 +132,46 @@ npm run build-win -- --publish never   # artifacts are emitted to dist2/
 
 Build on Windows for normal Windows dependency installation. When cross-building from Linux, npm may omit Windows-only optional packages. The build workspace must include the lockfile-pinned `@node-llama-cpp/win-x64`, `win-x64-cuda`, `win-x64-cuda-ext`, and `win-x64-vulkan` packages, including their JS/JSON metadata and native binaries. A successful build alone does not verify that local translation can load its backend on Windows.
 
+## Speech recognition models
+
+### Whisper (whisper.cpp)
+
+Whisper runs in whisper.cpp (CUDA, Vulkan or CPU depending on the build and hardware). Setup recommends `large-v3-turbo` if at least 2 GB of dedicated VRAM remains after reserving 1 GB for the desktop. Otherwise it suggests `small`, or `base` if RAM is under 8 GB.
+
+| Model                  | Download | Recommended VRAM | Speed   | Notes                                        |
+| ---------------------- | -------- | ---------------- | ------- | -------------------------------------------- |
+| Whisper tiny           | 77.7 MB  | 1 GB             | Fastest | Basic                                        |
+| Whisper base           | 148 MB   | 1 GB             | Fast    | Good                                         |
+| Whisper small          | 488 MB   | 1 GB             | Medium  | Better                                       |
+| Whisper medium         | 1.53 GB  | 2 GB             | Medium  | Great                                        |
+| Whisper large-v3-turbo | 1.62 GB  | 2 GB             | Fast    | Best all-round                               |
+| Whisper large-v3       | 3.10 GB  | 4 GB             | Slow    | Slower than large-v3-turbo but more accurate |
+
+### Cohere Transcribe 2 (Windows only)
+
+Both models recognize [14 languages](#language-support). Both sizes share the CrispASR engine (38 MB once). Auto tries Vulkan, then CPU. The setting to suppress repeated or invented lines is disabled for Cohere.
+
+| Model                    | Download | Recommended VRAM | Speed     | Notes                    |
+| ------------------------ | -------- | ---------------- | --------- | ------------------------ |
+| Cohere Transcribe 2 Nano | 339 MB   | 1 GB             | Very fast | For PCs with less memory |
+| Cohere Transcribe 2      | 1.52 GB  | 3 GB             | Fast      | Try for quiet dialogue   |
+
+### Sync-focused / Faster-Whisper-XXL (Windows only)
+
+Sync uses Faster-Whisper-XXL to transcribe the recording again when subtitles drift. Precise and Lite share the same engine (1.42 GB) and Whisper large-v2 model (3.09 GB). Lite uses less GPU memory. On CPU both use int8.
+
+| Model                      | Download | Recommended VRAM | Speed | Notes                            |
+| -------------------------- | -------- | ---------------- | ----- | -------------------------------- |
+| Whisper large-v2 (Precise) | 4.51 GB  | 4.5 GB           | Slow  | First download, including engine |
+| Whisper large-v2 (Lite)    | shared   | 3 GB             | Slow  | Shares files with Precise        |
+
+Sync uses CUDA or CPU, not Vulkan. Without compatible CUDA hardware, including on RTX 50 series cards, Sync runs on CPU. For GPU transcription on RTX 50, use Whisper `large-v3-turbo`.
+
+Sizes and memory requirements are approximate. Actual RAM/VRAM use depends on the backend, model and settings; download size is not runtime memory usage.
+
 ## Translation engines
 
-Download a Tencent Hy-MT3 model once to translate subtitles offline, or use free/paid online engines (API keys required where applicable).
+Hy-MT3 translates subtitles on your PC and can use nearby lines for context. Setup recommends a model based on your graphics memory, from 1.8B Q4 to 30B-A3B Q8. If you used Hy-MT2, Cueaxis maps your selection to Hy-MT3 and downloads the new model on first use. Online alternatives are listed below.
 
 Notes list recommended VRAM / RAM. Download size is not runtime memory use.
 
@@ -128,7 +194,7 @@ Notes list recommended VRAM / RAM. Download size is not runtime memory use.
 
 Local Hy-MT translation needs no API key or network connection after the model download, and has no per-use cost. Subtitle text stays on your machine when using this engine.
 
-Before a local model downloads, the app compares its recommended VRAM and RAM with this PC (on NVIDIA cards the graphics memory nvidia-smi reports, otherwise what node-llama-cpp reports for Vulkan or Metal, and the PC's RAM) and warns if the model is likely to run much slower or not load. You can still continue. Hy-MT downloads use pinned model revisions and are checked against exact file sizes and SHA-256 digests before installation. Existing models are also hash-checked before loading, with successful checks cached for unchanged files during the app session. A download that fails the check never replaces an installed model; an installed model that fails the check before loading is removed and downloaded again on next use.
+Before downloading, Cueaxis warns if the model may not fit your PC. It checks the file size and SHA-256 before installation. For unchanged files it can reuse the verification result across restarts. A failed download does not replace an installed model. If an installed model fails its hash check, Cueaxis removes it and downloads it again on next use.
 
 Local translation selects CUDA, Vulkan, Metal or CPU according to availability, separately from speech recognition. Other GPU workloads can slow it down. A timed-out, partly offloaded model can fall back to CPU until restart.
 
@@ -136,7 +202,7 @@ Local translation selects CUDA, Vulkan, Metal or CPU according to availability, 
 
 ### Translation quality (offline engine)
 
-The local engine is Tencent's Hy-MT3 (1.8B default; 7B and 30B-A3B optional). Tencent's [Hy-MT3 report](https://arxiv.org/abs/2611.27673) gives its results on standard machine translation benchmarks; those measure the model itself, not WhisperSubTranslate.
+The local engine is Tencent's Hy-MT3 (1.8B default; 7B and 30B-A3B optional). Tencent's [Hy-MT3 report](https://arxiv.org/abs/2611.27673) gives its results on standard machine translation benchmarks; those measure the model itself, not Cueaxis.
 
 ![Tencent Hy-MT3 official benchmark figures](assets/hy-mt3-benchmark.png)
 
@@ -144,32 +210,14 @@ Source: [Tencent’s official Hy-MT3 report, Tables 2 and 3](https://arxiv.org/h
 
 MyMemory has daily limits; for longer jobs, consider another engine.
 
-## Speech recognition models
-
-Models download on demand into `models/speech/`. NVIDIA GPUs use CUDA, other Vulkan-capable GPUs (AMD, Intel) use Vulkan, and CPU is the fallback. Pick a size that fits your GPU.
-
-| Model                    | Size    | VRAM   | Speed   | Notes                                        |
-| ------------------------ | ------- | ------ | ------- | -------------------------------------------- |
-| tiny                     | 77.7 MB | ~1GB   | Fastest | Basic                                        |
-| base                     | 148 MB  | ~1GB   | Fast    | Good                                         |
-| small                    | 488 MB  | ~1GB   | Medium  | Better                                       |
-| medium                   | 1.53 GB | ~2GB   | Medium  | Great                                        |
-| large-v3                 | 3.10 GB | ~4GB   | Slow    | Slower than large-v3-turbo but more accurate |
-| large-v3-turbo (default) | ~1.62GB | ~2GB   | Fast    | Best all-round                               |
-| large-v2 Sync            | 4.51 GB | ~4.5GB | Slow    | Separate engine; fixes subtitle sync         |
-| large-v2 Sync Lite       | shared  | ~3GB   | Slow    | Same file as Sync, int8, lower VRAM          |
-
-Sync and Sync Lite share one model download and use a separate Faster-Whisper engine: about 1.42 GB for the engine archive plus 3.09 GB for the model (about 4.51 GB total). Use these models when normal recognition drifts out of sync.
-
-The Sync engine does not yet support RTX 50 series GPUs: Sync models run on CPU on these cards. Use `large-v3-turbo` for GPU recognition.
-
-Sizes and memory requirements are approximate. Actual RAM/VRAM use depends on the backend, model and settings; download size is not runtime memory usage.
-
 ## Language support
 
 - UI: Korean, English, Japanese, Chinese, Polish
 - 15 target languages for translation: ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
-- Audio recognition: 100+ languages via whisper.cpp
+- Whisper: automatic detection or 14 manual choices, including Ukrainian (`uk`). The manual list is not the limit of automatic detection.
+- Cohere Transcribe 2 and Nano support 14 spoken languages: Korean, English, Japanese, Chinese, Vietnamese, Arabic, French, German, Spanish, Portuguese, Italian, Dutch, Greek, Polish
+
+For Greek, Dutch or Vietnamese, leave **Transcription language** on **Auto**. For languages outside this list, use Whisper.
 
 ## Data storage
 
@@ -179,12 +227,14 @@ Settings, model files, logs and history are stored locally. Online translation s
 
 **Error reports (2.6.0).** After a failed job you can press **Report a problem**. The app shows the exact text first: app version, OS, CPU, GPU/VRAM and RAM, the engine, model and device, the error code and reason, and the last 200 log lines with file names, folder paths and subtitle text replaced by `<file>`, `<path>` and `<text>`. Nothing is sent unless you press **Send to the developer** (one report at a time, at most 10 per day); you can also copy the text or open a prefilled GitHub issue. Each report is sent with the random install ID, the same ID as the daily usage check, so a report can be matched to that install's usage rows. The server keeps a report for 30 days; for rate limiting it keeps only a salted hash of the network address (never the address itself), for two days. Settings > About > Copy diagnostics uses the same redaction.
 
-| Data                | Location                                                                                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings & API keys | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                                      |
-| Job history         | `%APPDATA%\Cueaxis\history.json` (up to 200 entries)                                                                                                                                                  |
-| Error logs          | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                                   |
-| Models              | `%APPDATA%\Cueaxis\models\speech` (user data folder; non-ASCII Windows accounts use the folder's 8.3 short path, or a per-user `C:\Users\Public\Cueaxis-<SID>\models\speech` limited to that account) |
+| Data                | Location                                                                    |
+| ------------------- | --------------------------------------------------------------------------- |
+| Settings & API keys | `%APPDATA%\Cueaxis\translation-config-safe.json`                            |
+| Job history         | `%APPDATA%\Cueaxis\history.json` (up to 200 entries)                        |
+| Error logs          | `%APPDATA%\Cueaxis\logs\errors.log`                                         |
+| Speech models       | `%APPDATA%\Cueaxis\models\speech` (`whisper`, `cohere`, `sync`, `speakers`) |
+
+Some Whisper and speaker files may use a separate path on Windows accounts with non-ASCII names: `C:\Users\Public\Cueaxis-<SID>\models\speech`
 
 Local translation models are stored in `%APPDATA%\Cueaxis\models\translation`. The paths above are Windows defaults; portable mode redirects the user data folder.
 
@@ -194,11 +244,11 @@ API keys use OS-level safe storage where available (see the Linux keyring warnin
 
 ### Portable data layout
 
-By default models, caches, and settings live under `%APPDATA%` (system SSD). To keep everything on a USB stick / external drive, create a `portable-data/` folder next to the executable (or set the `WHISPER_PORTABLE_DATA` environment variable to a folder path) — the app then redirects its `userData` there.
+By default Windows keeps settings, history and models in `%APPDATA%\Cueaxis`. To keep them with the app, create `portable-data/` next to `Cueaxis.exe` before starting it. The `WHISPER_PORTABLE_DATA` environment variable takes precedence if set.
 
 ### Uninstall and cleanup
 
-Cueaxis has no installer: to remove the app, delete the folder you unzipped. Models, settings, history and logs are not in that folder; they are in the app data folder, `%APPDATA%\Cueaxis` by default, or the `portable-data` folder next to `Cueaxis.exe` when that folder exists. **Settings → About → App data location** shows the real path, how much space it uses and an **Open folder** button. Deleting the app folder leaves the models there; to remove everything, delete the app data folder too. On a Windows account with non-ASCII letters in its name, the speech models can be in a separate folder (see the table above); the same row names it.
+Check **Settings → About → App data location** before removing Cueaxis. **If you use `portable-data/`, back it up first. Deleting the app folder also deletes everything inside it.** Close Cueaxis and delete the unzipped folder. Data stored elsewhere stays on disk. To remove that too, check the paths shown in the app, including any separate speech model folder.
 
 ## Contributing
 
@@ -231,6 +281,7 @@ If this project saves you time, supporting it directly helps with bug fixes, mod
 - whisper.cpp by Georgi Gerganov: [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)
 - Hy-MT3 by Tencent: [Tencent-Hunyuan/Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3); Hy-MT3 7B Q4/Q6 quantisation by [Xylolabs](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF)
 - FFmpeg: [ffmpeg.org](https://ffmpeg.org/)
+- Cohere Transcribe 2 / Nano: [CrispASR](https://github.com/CrispStrobe/CrispASR), [GGUF 2B](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF), [GGUF Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF)
 - Faster-Whisper-XXL: [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win)
 - Silero VAD, `deepl-node`, `node-llama-cpp`, `axios`, and other npm dependencies
 

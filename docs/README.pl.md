@@ -4,7 +4,9 @@
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | [中文](./README.zh.md) | Polski
 
-Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomocą whisper.cpp, a potem przetłumacz go offline modelem Hy-MT3 lub silnikiem online.
+Twórz napisy SRT z filmów i nagrań na swoim komputerze. Do rozpoznawania mowy służy Whisper, a w Windows możesz też wybrać Cohere Transcribe 2. Zapisz napisy w oryginale albo przetłumacz je offline za pomocą Hy-MT3 lub przez usługę online.
+
+[Pierwsze kroki](#pierwsze-kroki) | [Rozmiary pobierania](#rozmiary-pobierania) | [Modele rozpoznawania mowy](#modele-rozpoznawania-mowy) | [Silniki tłumaczeń](#silniki-tłumaczeń) | [Historia zmian](CHANGELOG.md)
 
 > Aplikacja tworzy nowe napisy z dźwięku wideo (mowa na tekst). Nie wyciąga osadzonych ścieżek napisów ani nie czyta tekstu z ekranu (bez OCR).
 
@@ -20,8 +22,10 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 ## Funkcje
 
 - Lokalne rozpoznawanie mowy z wideo i audio, bez konta i wysyłania mediów.
+- Obsługiwane są m.in. filmy MP4, MKV i WebM oraz nagrania MP3, M4A, FLAC i WAV. Możesz też tłumaczyć gotowe pliki SRT.
 - Tłumaczenie offline z Hy-MT3 po pobraniu modelu lub silniki online z własnymi kluczami, jeśli są wymagane.
 - Odzyskiwanie pominiętej mowy w Windows, także cichej lub na tle muzyki.
+- W Windows x64 w sekcji **Ustawienia → Transkrypcja** możesz włączyć oznaczanie zmiany mówcy znakiem `-` bez podawania imion. Ta eksperymentalna funkcja przy pierwszym użyciu pobiera ok. 276 MB.
 - Naturalny podział napisów; koreański, japoński i chiński bez końcowej kropki (wielokropki, `?` i `!` pozostają).
 - Automatyczne pobieranie modeli, kolejka, postęp na żywo i lokalna historia.
 - Modele naprawy synchronizacji, automatyczne aktualizacje i opcjonalne anonimowe statystyki.
@@ -30,32 +34,65 @@ Twórz wielojęzyczne napisy z wideo lub audio lokalnie. Wygeneruj SRT za pomoc�
 
 ### Użytkownicy
 
-Pobierz najnowsze archiwum przenośne z [Releases](https://github.com/Blue-B/Cueaxis/releases), rozpakuj je i uruchom `Cueaxis.exe`. Po pobraniu wybranego modelu rozpoznawania mowy wyodrębnianie napisów działa w pełni offline. Tłumaczenie jest opcjonalne. Na komputerze z kartą NVIDIA aplikacja przy pierwszym uruchomieniu pobiera w tle jednorazowo pakiet przyspieszenia GPU NVIDIA (ok. 0,97 GB), sprawdza każdy plik i przechowuje go w folderze danych użytkownika, więc aktualizacje aplikacji nie pobierają go ponownie. Do czasu instalacji, a także bez karty NVIDIA, używane są Vulkan lub CPU.
+**[Pobierz najnowszy ZIP dla Windows x64 (ok. 0,26 GB)](https://github.com/Blue-B/Cueaxis/releases/latest)**
+
+W sekcji Assets wybierz `Cueaxis-v<wersja>-win-x64.zip`, a nie archiwum z kodem źródłowym. Rozpakuj całość do nowego folderu i uruchom z niego `Cueaxis.exe`. Nie musisz instalować Pythona ani CUDA Toolkit. Na komputerach z kartą NVIDIA aplikacja jednorazowo pobiera w tle pakiet przyspieszenia GPU i sprawdza pliki. W systemie Linux uruchom program ze źródeł według instrukcji poniżej.
+
+1. Przy pierwszym uruchomieniu aplikacja proponuje modele rozpoznawania mowy i tłumaczenia offline dopasowane do komputera. Możesz je zmienić. Po wybraniu **Pobierz później** tłumaczenie pozostaje wyłączone do czasu wyboru tłumacza. Aplikacja zapyta o zgodę przed pobraniem brakującego modelu.
+2. Przeciągnij plik wideo lub audio do okna albo kliknij **Wybierz pliki**. W polu **Język transkrypcji** pozostaw **Automatycznie** lub wybierz język nagrania.
+3. W sekcji **Silnik** po prawej kliknij **Rozpoznawanie mowy** lub **Tłumaczenie**, aby zmienić model. Jeśli widzisz tylko zainstalowane modele, przełącz **Zainstalowane** na **Wszystkie**. Do pobierania i usuwania modeli służy strona **Modele**.
+4. Aby zapisać tylko oryginał, wybierz **Silnik → Tłumaczenie → Bez tłumaczenia**. W przeciwnym razie wybierz tłumacza i co najmniej jeden język w polu **Tłumacz na**.
+5. Kliknij **Utwórz napisy**. Po zakończeniu w sekcji **Wynik** kliknij **Pokaż w folderze**, aby znaleźć pliki `.srt`.
+
+Jeśli masz już plik SRT, dodaj go i wybierz tłumacza oraz język docelowy. Model rozpoznawania mowy nie jest potrzebny. Przy wyłączonym tłumaczeniu pliki SRT są pomijane.
 
 #### Nazwy plików wynikowych
 
-Bez tłumaczenia: `video.srt`. Z tłumaczeniem: pierwszy język docelowy to `video.srt`, transkrypcja to `video.<język-źródłowy>.srt`, a pozostałe tłumaczenia to `video.<język>.srt`. Jeśli język źródłowy jest nieznany lub jest też językiem docelowym, transkrypcja pozostaje w `video.srt`, a wszystkie tłumaczenia dostają kod języka. Tłumaczenie istniejącego SRT tworzy `name.<język>.srt` bez zmiany wejścia. Istniejące wyniki dostają nową nazwę, chyba że włączono nadpisywanie. Audio podlega tym samym regułom.
+Te same reguły dotyczą filmów i nagrań audio. Bez tłumaczenia powstaje `video.srt`. Przy tłumaczeniu nazwę `video.srt` dostaje pierwszy zaznaczony język na liście. Na przykład przy tłumaczeniu z angielskiego na polski i turecki plik polski to `video.srt`, turecki to `video.tr.srt`, a oryginał to `video.en.srt`. Jeśli język źródłowy jest nieznany lub jest też językiem docelowym, oryginał zachowuje nazwę `video.srt`, a każde tłumaczenie dostaje kod języka. Tłumaczenie istniejącego pliku `movie.en.srt` na polski tworzy `movie.pl.srt`.
+
+Domyślnie opcja **Zapisz też napisy oryginalne** jest włączona. Jeśli ją wyłączysz, aplikacja usunie utworzoną transkrypcję dopiero po udanym tłumaczeniu na wszystkie języki. Nie usuwa plików SRT dodanych przez użytkownika.
+
+Domyślnie napisy trafiają do folderu pliku wejściowego, a w razie konfliktu nazw powstaje plik o nowej nazwie. W sekcji **Ustawienia → Wyjście i pobieranie** możesz zmienić folder, pomijać istniejące pliki lub je nadpisywać.
 
 #### Rozmiary pobierania
 
-Przybliżone rozmiary dziesiętne z przypiętych manifestów modeli. Rozmiary ZIP zmierzono na kompilacji 2.6.0. Modele pobiera się osobno; zostaw też miejsce na rozpakowaną aplikację i pliki tymczasowe.
+Nie musisz pobierać wszystkich modeli. Do napisów w oryginale wystarczy jeden model rozpoznawania mowy. Do tłumaczenia offline dobierz jeden model Hy-MT3. Tabele podają przybliżone rozmiary pobieranych plików w jednostkach dziesiętnych, nie zużycie pamięci. Zostaw też miejsce na rozpakowaną aplikację i pliki tymczasowe.
 
-| Pobieranie                      |          Rozmiar |
-| ------------------------------- | ---------------: |
-| Windows x64 ZIP (2.6.0)         |          0.26 GB |
-| Pakiet GPU NVIDIA (jednorazowo) |          0.97 GB |
-| `large-v3-turbo` (domyślny)     |          1.62 GB |
-| `tiny` / `base`                 | 77.7 MB / 148 MB |
-| Hy-MT3 1.8B Q4 (domyślny)       |          1.35 GB |
-| Hy-MT3 1.8B Q8                  |          1.91 GB |
-| Hy-MT3 7B Q4                    |          4.62 GB |
-| Hy-MT3 7B Q6                    |          6.16 GB |
-| Hy-MT3 7B Q8                    |          8.73 GB |
-| Hy-MT3 30B-A3B IQ2              |         13.08 GB |
-| Hy-MT3 30B-A3B Q4               |         19.50 GB |
-| Hy-MT3 30B-A3B Q8               |         32.79 GB |
+| Aplikacja i dodatki             | Rozmiar |
+| ------------------------------- | ------: |
+| Windows x64 ZIP (2.6.0)         | 0.26 GB |
+| Pakiet GPU NVIDIA (jednorazowo) | 0.97 GB |
+| Zmiany mówcy (Windows x64)      |  276 MB |
 
-Dodatkowe pliki Sync: [Modele rozpoznawania mowy](#modele-rozpoznawania-mowy). Miejsce zapisu: [Przenośny układ danych](#przenośny-układ-danych).
+W trybie automatycznym aplikacja najpierw próbuje użyć GPU. W trakcie pobierania pakietu NVIDIA Whisper i tłumaczenie lokalne mogą korzystać z Vulkan lub CPU.
+
+| Rozpoznawanie mowy                                       | Rozmiar |
+| -------------------------------------------------------- | ------: |
+| Whisper tiny                                             | 77.7 MB |
+| Whisper base                                             |  148 MB |
+| Whisper small                                            |  488 MB |
+| Whisper medium                                           | 1.53 GB |
+| Whisper large-v3-turbo                                   | 1.62 GB |
+| Whisper large-v3                                         | 3.10 GB |
+| Cohere Transcribe 2 Nano                                 |  339 MB |
+| Cohere Transcribe 2                                      | 1.52 GB |
+| CrispASR (wspólny dla obu modeli Cohere)                 |   38 MB |
+| Faster-Whisper-XXL + Whisper large-v2 (Dokładny / Lekki) | 4.51 GB |
+
+**tylko Windows:** Cohere Transcribe 2 / Nano (CrispASR), Pod synchronizację (Faster-Whisper-XXL).
+
+| Tłumaczenie offline |  Rozmiar |
+| ------------------- | -------: |
+| Hy-MT3 1.8B Q4      |  1.35 GB |
+| Hy-MT3 1.8B Q8      |  1.91 GB |
+| Hy-MT3 7B Q4        |  4.62 GB |
+| Hy-MT3 7B Q6        |  6.16 GB |
+| Hy-MT3 7B Q8        |  8.73 GB |
+| Hy-MT3 30B-A3B IQ2  | 13.08 GB |
+| Hy-MT3 30B-A3B Q4   | 19.50 GB |
+| Hy-MT3 30B-A3B Q8   | 32.79 GB |
+
+[Modele rozpoznawania mowy](#modele-rozpoznawania-mowy) | [Silniki tłumaczeń](#silniki-tłumaczeń) | [Przenośny układ danych](#przenośny-układ-danych)
 
 ### Programiści
 
@@ -66,7 +103,7 @@ npm start
 
 - Node.js >= 22.12.0 (zobacz `engines` w `package.json`); używaj pliku blokady z repozytorium
 - Instalacja zależności przygotowuje też whisper.cpp (wersje CUDA i Vulkan w Windows); zapewnij kilka GB wolnego miejsca
-- FFmpeg jest dołączony przez npm; wybrany model GGML pobiera się przy pierwszym użyciu
+- FFmpeg jest instalowany przez npm. Modele rozpoznawania mowy są pobierane w razie potrzeby.
 
 Kod aplikacji znajduje się w `src/main/` (główny proces Electron i usługi), `src/preload/` (most do renderera), `src/renderer/` (interfejs) oraz `src/shared/` (współdzielone kanały IPC).
 
@@ -74,7 +111,7 @@ Kod aplikacji znajduje się w `src/main/` (główny proces Electron i usługi), 
 
 ```bash
 sudo apt install cmake build-essential git ffmpeg   # Ubuntu/Debian
-npm ci   # whisper.cpp budowany ze źródeł
+npm ci
 npm start
 ```
 
@@ -90,9 +127,46 @@ npm run build-win -- --publish never   # wynik trafia do dist2/
 
 Buduj w Windows, aby zależności Windows zostały zainstalowane normalnie. Przy budowaniu krzyżowym z Linuxa npm może pominąć opcjonalne pakiety tylko dla Windows. Obszar roboczy musi zawierać przypięte w pliku blokady pakiety `@node-llama-cpp/win-x64`, `win-x64-cuda`, `win-x64-cuda-ext` i `win-x64-vulkan`, w tym ich metadane JS/JSON oraz natywne pliki binarne. Sam udany build nie potwierdza, że lokalne tłumaczenie załaduje backend w Windows.
 
+## Modele rozpoznawania mowy
+
+### Whisper (whisper.cpp)
+
+Whisper działa przez whisper.cpp na CUDA, Vulkan lub CPU, zależnie od sprzętu i wersji programu. Jeśli po odjęciu 1 GB na pulpit zostaje co najmniej 2 GB dedykowanej pamięci graficznej, aplikacja proponuje `large-v3-turbo`. W przeciwnym razie proponuje `small`, a przy mniej niż 8 GB RAM wybiera `base`.
+
+| Model                  | Pobieranie | Zalecana VRAM | Szybkość   | Uwagi                                            |
+| ---------------------- | ---------- | ------------- | ---------- | ------------------------------------------------ |
+| Whisper tiny           | 77.7 MB    | 1 GB          | Najszybszy | Podstawowy                                       |
+| Whisper base           | 148 MB     | 1 GB          | Szybki     | Dobry                                            |
+| Whisper small          | 488 MB     | 1 GB          | Średni     | Lepszy                                           |
+| Whisper medium         | 1.53 GB    | 2 GB          | Średni     | Bardzo dobry                                     |
+| Whisper large-v3-turbo | 1.62 GB    | 2 GB          | Szybki     | Najlepszy ogólnie                                |
+| Whisper large-v3       | 3.10 GB    | 4 GB          | Wolny      | Wolniejszy niż large-v3-turbo, ale dokładniejszy |
+
+### Cohere Transcribe 2 (tylko Windows)
+
+Oba modele rozpoznają [14 języków](#obsługa-języków). Oba modele korzystają z tego samego silnika CrispASR (38 MB, pobierany raz). W trybie automatycznym aplikacja próbuje użyć Vulkan, a w razie niepowodzenia przechodzi na CPU. Dla Cohere opcja tłumienia powtórzeń i zmyślonych napisów jest nieaktywna.
+
+| Model                    | Pobieranie | Zalecana VRAM | Szybkość      | Uwagi                             |
+| ------------------------ | ---------- | ------------- | ------------- | --------------------------------- |
+| Cohere Transcribe 2 Nano | 339 MB     | 1 GB          | Bardzo szybki | Do komputerów z mniejszą pamięcią |
+| Cohere Transcribe 2      | 1.52 GB    | 3 GB          | Szybki        | Do cichych dialogów               |
+
+### Pod synchronizację / Faster-Whisper-XXL (tylko Windows)
+
+Jeśli napisy rozmijają się z dźwiękiem, powtórz transkrypcję w trybie synchronizacji. Warianty Dokładny i Lekki korzystają z tego samego silnika Faster-Whisper-XXL (1.42 GB) i modelu Whisper large-v2 (3.09 GB). Wariant Lekki zużywa mniej pamięci graficznej. Na CPU oba używają int8.
+
+| Model                       | Pobieranie | Zalecana VRAM | Szybkość | Uwagi                              |
+| --------------------------- | ---------- | ------------- | -------- | ---------------------------------- |
+| Whisper large-v2 (Dokładny) | 4.51 GB    | 4.5 GB        | Wolny    | Pierwsze pobranie z silnikiem      |
+| Whisper large-v2 (Lekki)    | wspólny    | 3 GB          | Wolny    | Te same pliki co w trybie Dokładny |
+
+Tryb synchronizacji obsługuje tylko CUDA i CPU. Bez CUDA oraz na kartach z serii RTX 50 korzysta z CPU. Aby użyć GPU na RTX 50, wybierz Whisper `large-v3-turbo`.
+
+Rozmiary i wymagania pamięci są przybliżone. Rzeczywiste użycie RAM/VRAM zależy od backendu, modelu i ustawień; rozmiar pobieranego pliku nie oznacza zużycia pamięci podczas pracy.
+
 ## Silniki tłumaczeń
 
-Pobierz raz model Tencent Hy-MT3, aby tłumaczyć napisy offline, albo użyj darmowych/płatnych silników online, z kluczami API tam, gdzie są wymagane.
+Hy-MT3 tłumaczy na komputerze i może uwzględniać sąsiednie wiersze napisów. Przy pierwszym uruchomieniu aplikacja proponuje model od 1.8B Q4 do 30B-A3B Q8 zależnie od pamięci graficznej. Jeśli wcześniej używany był Hy-MT2, Cueaxis przeniesie ustawienie na Hy-MT3 i pobierze nowy model przy pierwszym użyciu. W tabeli są też usługi online.
 
 VRAM / RAM w uwagach to wartości zalecane. Rozmiar pobierania nie oznacza zużycia pamięci podczas pracy.
 
@@ -115,7 +189,7 @@ VRAM / RAM w uwagach to wartości zalecane. Rozmiar pobierania nie oznacza zuży
 
 Lokalne tłumaczenie Hy-MT po pobraniu modelu nie wymaga klucza API ani połączenia z siecią i nie ma opłat za użycie. Przy tym silniku tekst napisów nie opuszcza komputera.
 
-Przed pobraniem modelu lokalnego aplikacja porównuje zalecaną VRAM i RAM modelu z tym komputerem (na kartach NVIDIA pamięć graficzną podaną przez nvidia-smi, w pozostałych przypadkach odczytaną przez node-llama-cpp dla Vulkan lub Metal, oraz RAM komputera) i ostrzega, jeśli model prawdopodobnie będzie działał dużo wolniej albo się nie wczyta. Można mimo to kontynuować. Modele Hy-MT są pobierane z przypiętych rewizji, a przed instalacją sprawdzane są dokładne rozmiary plików i skróty SHA-256. Istniejące modele także są sprawdzane przed załadowaniem. Wyniki udanych kontroli niezmienionych plików są zapisywane w pamięci podręcznej na czas sesji aplikacji. Pobrany plik, który nie przejdzie kontroli, nigdy nie zastępuje zainstalowanego modelu; zainstalowany model, który nie przejdzie kontroli przed załadowaniem, jest usuwany i pobierany ponownie przy następnym użyciu.
+Przed pobraniem aplikacja ostrzega, jeśli może zabraknąć pamięci. Przed instalacją sprawdza rozmiar pliku i sumę SHA-256. Wynik weryfikacji niezmienionego pliku może wykorzystać także po ponownym uruchomieniu. Nieudane pobranie nie zastępuje zainstalowanego modelu. Jeśli suma kontrolna zainstalowanego modelu się nie zgadza, aplikacja usuwa plik i pobiera go ponownie przy następnym użyciu.
 
 Tłumaczenie lokalne wybiera dostępny CUDA, Vulkan, Metal lub CPU niezależnie od rozpoznawania mowy. Inne zadania na GPU mogą je spowolnić. Gdy model mieści się w GPU tylko częściowo i przekroczy limit czasu odpowiedzi, może przejść na CPU do ponownego uruchomienia.
 
@@ -123,7 +197,7 @@ Domyślny tryb **Tłumacz pojedynczo** również może korzystać z GPU. **Autom
 
 ### Jakość tłumaczenia (silnik offline)
 
-Silnikiem lokalnym jest Tencent Hy-MT3 (domyślnie 1.8B, opcjonalnie 7B i 30B-A3B). [Raport Hy-MT3](https://arxiv.org/abs/2611.27673) Tencent podaje wyniki na standardowych benchmarkach tłumaczenia maszynowego; mierzą one sam model, nie aplikację WhisperSubTranslate.
+Silnikiem lokalnym jest Tencent Hy-MT3 (domyślnie 1.8B, opcjonalnie 7B i 30B-A3B). [Raport Hy-MT3](https://arxiv.org/abs/2611.27673) Tencent podaje wyniki na standardowych benchmarkach tłumaczenia maszynowego; mierzą one sam model, nie aplikację Cueaxis.
 
 ![Oficjalne wyniki benchmarków Tencent Hy-MT3](../assets/hy-mt3-benchmark.pl.png)
 
@@ -131,32 +205,14 @@ Silnikiem lokalnym jest Tencent Hy-MT3 (domyślnie 1.8B, opcjonalnie 7B i 30B-A3
 
 MyMemory ma dzienne limity; przy dłuższych zadaniach rozważ inny silnik.
 
-## Modele rozpoznawania mowy
-
-Modele pobierają się na żądanie do `models/speech/`. Karty NVIDIA używają CUDA, inne karty ze wsparciem Vulkan (AMD, Intel) używają Vulkan, a CPU jest opcją zapasową. Wybierz rozmiar pasujący do GPU.
-
-| Model                     | Rozmiar | VRAM   | Szybkość   | Uwagi                                            |
-| ------------------------- | ------- | ------ | ---------- | ------------------------------------------------ |
-| tiny                      | 77.7 MB | ~1GB   | Najszybszy | Podstawowy                                       |
-| base                      | 148 MB  | ~1GB   | Szybki     | Dobry                                            |
-| small                     | 488 MB  | ~1GB   | Średni     | Lepszy                                           |
-| medium                    | 1.53 GB | ~2GB   | Średni     | Bardzo dobry                                     |
-| large-v3                  | 3.10 GB | ~4GB   | Wolny      | Wolniejszy niż large-v3-turbo, ale dokładniejszy |
-| large-v3-turbo (domyślny) | ~1,62GB | ~2GB   | Szybki     | Najlepszy ogólnie                                |
-| large-v2 Sync             | 4.51 GB | ~4,5GB | Wolny      | Osobny silnik, naprawa synchronizacji            |
-| large-v2 Sync Lite        | wspólny | ~3GB   | Wolny      | Ten sam plik co Sync, int8, niższy VRAM          |
-
-Sync i Sync Lite współdzielą plik modelu i używają osobnego silnika Faster-Whisper: archiwum silnika około 1.42 GB + model około 3.09 GB, łącznie około 4.51 GB do pobrania. Wybierz je, gdy zwykłe modele tracą synchronizację.
-
-Silnik Sync nie obsługuje jeszcze GPU z serii RTX 50; na tych kartach działa na CPU. Do rozpoznawania na GPU wybierz `large-v3-turbo`.
-
-Rozmiary i wymagania pamięci są przybliżone. Rzeczywiste użycie RAM/VRAM zależy od backendu, modelu i ustawień; rozmiar pobieranego pliku nie oznacza zużycia pamięci podczas pracy.
-
 ## Obsługa języków
 
 - Interfejs: koreański, angielski, japoński, chiński, polski
 - 15 języków docelowych tłumaczenia: ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
-- Rozpoznawanie mowy: ponad 100 języków przez whisper.cpp
+- Whisper wykrywa język automatycznie. Ręcznie można wybrać 14 języków, w tym ukraiński (`uk`). Automatyczne wykrywanie obejmuje też języki spoza listy.
+- Cohere Transcribe 2 i Nano obsługują 14 języków nagrania: koreański, angielski, japoński, chiński, wietnamski, arabski, francuski, niemiecki, hiszpański, portugalski, włoski, niderlandzki, grecki, polski
+
+Dla greckiego, niderlandzkiego i wietnamskiego pozostaw **Język transkrypcji** na **Automatycznie**. Do języków spoza tej listy użyj Whisper.
 
 ## Przechowywanie danych
 
@@ -166,12 +222,14 @@ Ustawienia, pliki modeli, logi i historia są zapisywane lokalnie. Tłumaczenie 
 
 **Zgłoszenia błędów (2.6.0).** Po nieudanym zadaniu możesz nacisnąć **Zgłoś problem**. Aplikacja najpierw pokazuje dokładny tekst: wersję aplikacji, system, procesor, GPU/VRAM i RAM, silnik, model i urządzenie, kod i powód błędu oraz ostatnie 200 linii dziennika, w których nazwy plików, ścieżki folderów i tekst napisów zastąpiono `<file>`, `<path>` i `<text>`. Nic nie jest wysyłane, dopóki nie naciśniesz **Wyślij deweloperowi** (jedno zgłoszenie naraz, najwyżej 10 dziennie); możesz też skopiować tekst lub otworzyć wypełnione zgłoszenie na GitHubie. Każde zgłoszenie jest wysyłane z losowym identyfikatorem instalacji, tym samym co w codziennych statystykach użycia, więc można je powiązać z danymi użycia tej instalacji. Serwer przechowuje zgłoszenie przez 30 dni, a do ograniczania liczby wysyłek tylko solony skrót adresu sieciowego (nigdy sam adres), przez dwa dni. Kopiowanie informacji diagnostycznych w Ustawienia > Informacje używa tego samego zasłaniania.
 
-| Dane                    | Lokalizacja                                                                                                                                                                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ustawienia i klucze API | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                                                                             |
-| Historia zadań          | `%APPDATA%\Cueaxis\history.json` (do 200 wpisów)                                                                                                                                                                             |
-| Logi błędów             | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                                                                          |
-| Modele                  | `%APPDATA%\Cueaxis\models\speech` (folder danych użytkownika; konta Windows z nie-ASCII znakami używają krótkiej ścieżki 8.3 tego folderu lub `C:\Users\Public\Cueaxis-<SID>\models\speech` dostępnego tylko dla tego konta) |
+| Dane                      | Lokalizacja                                                                 |
+| ------------------------- | --------------------------------------------------------------------------- |
+| Ustawienia i klucze API   | `%APPDATA%\Cueaxis\translation-config-safe.json`                            |
+| Historia zadań            | `%APPDATA%\Cueaxis\history.json` (do 200 wpisów)                            |
+| Logi błędów               | `%APPDATA%\Cueaxis\logs\errors.log`                                         |
+| Modele rozpoznawania mowy | `%APPDATA%\Cueaxis\models\speech` (`whisper`, `cohere`, `sync`, `speakers`) |
+
+Jeśli nazwa konta Windows zawiera znaki spoza ASCII, część plików Whisper i wykrywania zmian mówcy może znajdować się w osobnym folderze: `C:\Users\Public\Cueaxis-<SID>\models\speech`
 
 Modele tłumaczenia lokalnego znajdują się w `%APPDATA%\Cueaxis\models\translation`. Powyższe ścieżki to domyślne lokalizacje Windows; tryb przenośny zmienia folder danych użytkownika.
 
@@ -181,11 +239,11 @@ Klucze API korzystają z bezpiecznego magazynu systemu, gdy jest dostępny (zoba
 
 ### Przenośny układ danych
 
-Domyślnie modele, pamięć podręczna i ustawienia znajdują się w `%APPDATA%` (dysk systemowy). Aby trzymać wszystko na dysku USB / zewnętrznym, utwórz folder `portable-data/` obok pliku wykonywalnego (lub ustaw zmienną środowiskową `WHISPER_PORTABLE_DATA` na ścieżkę folderu). Aplikacja przekieruje tam swój `userData`.
+W Windows domyślny folder ustawień, historii i modeli to `%APPDATA%\Cueaxis`. Aby przechowywać je razem z aplikacją, przed uruchomieniem utwórz folder `portable-data/` obok `Cueaxis.exe`. Jeśli ustawiono zmienną środowiskową `WHISPER_PORTABLE_DATA`, jej wartość ma pierwszeństwo.
 
 ### Odinstalowanie i porządki
 
-Cueaxis nie ma instalatora: aby usunąć aplikację, usuń rozpakowany folder. Modele, ustawienia, historia i logi nie są w tym folderze, tylko w folderze danych aplikacji: domyślnie `%APPDATA%\Cueaxis`, a jeśli obok `Cueaxis.exe` istnieje folder `portable-data`, to w nim. **Ustawienia → Informacje → Lokalizacja danych aplikacji** pokazuje rzeczywistą ścieżkę, zajęte miejsce i przycisk **Otwórz folder**. Usunięcie folderu aplikacji nie usuwa modeli; aby usunąć wszystko, usuń też folder danych aplikacji. Na koncie Windows z nazwą zawierającą znaki spoza ASCII modele rozpoznawania mowy mogą być w osobnym folderze (zob. tabelę wyżej); ten sam wiersz go wskazuje.
+Najpierw sprawdź ścieżki w **Ustawienia → Informacje → Lokalizacja danych aplikacji**. **Jeśli używasz `portable-data/`, zrób kopię zapasową. Usunięcie folderu aplikacji usuwa też jego zawartość.** Zamknij Cueaxis i usuń rozpakowany folder. Dane zapisane poza nim pozostaną na dysku. Aby usunąć również je, sprawdź lokalizacje wskazane w aplikacji, w tym ewentualny osobny folder modeli mowy.
 
 ## Współtworzenie
 
@@ -218,6 +276,7 @@ Jeśli ten projekt oszczędza Ci czas, wsparcie pomaga w poprawkach błędów, n
 - whisper.cpp: Georgi Gerganov [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)
 - Hy-MT3: Tencent [Tencent-Hunyuan/Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3); kwantyzacja Hy-MT3 7B Q4/Q6: [Xylolabs](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF)
 - FFmpeg: [ffmpeg.org](https://ffmpeg.org/)
+- Cohere Transcribe 2 / Nano: [CrispASR](https://github.com/CrispStrobe/CrispASR), [GGUF 2B](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF), [GGUF Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF)
 - Faster-Whisper-XXL: [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win)
 - Silero VAD, `deepl-node`, `node-llama-cpp`, `axios` i inne zależności npm
 

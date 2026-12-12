@@ -4,7 +4,9 @@
 
 [English](../README.md) | [한국어](./README.ko.md) | [日本語](./README.ja.md) | 中文 | [Polski](./README.pl.md)
 
-在本机把视频或音频转换为多语言字幕。使用 whisper.cpp 生成 SRT，再用 Hy-MT3 离线翻译或使用在线引擎。
+在电脑上将视频或音频转写为 SRT 字幕。语音识别可用 Whisper，Windows 上还可选 Cohere Transcribe 2。你可以只保存原文，也可以用 Hy-MT3 离线翻译或使用在线翻译服务。
+
+[快速开始](#快速开始) | [下载大小](#下载大小) | [语音识别模型](#语音识别模型) | [翻译引擎](#翻译引擎) | [更新日志](CHANGELOG.md)
 
 > 本应用从视频音频生成新字幕(语音转文字)。不提取内嵌字幕轨道，也不读取画面文字(非 OCR)。
 
@@ -20,8 +22,10 @@
 ## 主要功能
 
 - 本地识别视频和音频中的语音，无需账号或上传媒体。
+- 支持 MP4、MKV、WebM 等视频和 MP3、M4A、FLAC、WAV 等音频，也可翻译已有的 SRT 字幕。
 - 下载模型后用 Hy-MT3 离线翻译，或按需使用自己的密钥调用在线引擎。
 - Windows 上可恢复漏识别的语音，包括轻声和音乐中的讲话。
+- 在 Windows x64 的 **设置 → 语音转写** 中，可以开启说话人切换标记。说话人变化时行首会加上 `-`，不显示姓名。此实验功能首次开启时需下载约 276 MB。
 - 自然拆分字幕；韩语、日语和中文字幕去掉末尾句号(保留省略号、`?` 和 `!`)。
 - 自动下载模型、任务队列、实时进度、本地历史。
 - 同步修复模型、自动更新、可选的匿名使用统计。
@@ -30,32 +34,65 @@
 
 ### 用户
 
-从 [Releases](https://github.com/Blue-B/Cueaxis/releases) 下载最新便携版，解压后运行 `Cueaxis.exe`。所选语音模型下载完成后，字幕提取可在本机完全离线运行。翻译为可选。在有 NVIDIA 显卡的电脑上，应用首次启动时会在后台一次性下载 NVIDIA GPU 加速包(约 0.97GB)，校验每个文件后保存在用户数据文件夹中，应用更新不会重复下载。安装完成前，或没有 NVIDIA 显卡时，使用 Vulkan 或 CPU 运行。
+**[下载最新版 Windows x64 ZIP（约 0.26 GB）](https://github.com/Blue-B/Cueaxis/releases/latest)**
+
+在发布页的 Assets 中选择 `Cueaxis-v<版本>-win-x64.zip`，不要下载源代码。将整个 ZIP 解压到新文件夹，运行其中的 `Cueaxis.exe`。无需另装 Python 或 CUDA Toolkit。配有 NVIDIA 显卡的电脑首次启动时会在后台下载并校验 GPU 加速包，之后无需重复下载。Linux 用户请按下方说明从源码运行。
+
+1. 首次启动时，应用会根据电脑配置推荐语音识别模型和离线翻译模型，你也可以更换模型。选择 **稍后下载** 后，翻译会保持关闭，直到你选择翻译引擎。任务需要尚未安装的模型时，应用会先询问是否下载。
+2. 拖入视频或音频，或点击 **选择文件**。将 **转写语言** 保持为 **自动**，或指定音频中的语言。
+3. 在右侧 **引擎** 中点击 **语音识别** 或 **翻译** 即可切换模型。如果列表只显示已安装的模型，请从 **已安装** 切换到 **全部**。在 **模型** 页面可以下载或删除模型。
+4. 只要原文字幕时，选择 **引擎 → 翻译 → 不翻译**。需要翻译时，先选翻译引擎，再在 **翻译成** 中选择一种或多种语言。
+5. 点击 **生成字幕**。完成后，在 **输出** 中点击 **在文件夹中显示** 查看 `.srt` 文件。
+
+已有 SRT 文件时，直接添加文件并选择翻译引擎和目标语言即可，不需要语音识别模型。关闭翻译时会跳过 SRT 文件。
 
 #### 输出文件名
 
-不翻译时输出 `video.srt`。翻译时第一个目标语言保存为 `video.srt`，原文保存为 `video.<原语言>.srt`，其余译文保存为 `video.<语言>.srt`。原语言未知或也是目标语言时，原文保留为 `video.srt`，所有译文加语言代码。翻译已有 SRT 会生成 `name.<语言>.srt`，不替换输入文件。除非启用覆盖，否则已有输出会另起名称。音频输入也使用相同规则。
+视频和音频使用相同的命名规则。不翻译时生成 `video.srt`。翻译时，列表中勾选的第一个语言对应 `video.srt`。例如，将英语音频翻译成中文和法语时，中文字幕为 `video.srt`，法语字幕为 `video.fr.srt`，英语原文为 `video.en.srt`。如果原文语言未知或也在目标语言中，原文仍为 `video.srt`，所有译文都加语言代码。将已有的 `movie.en.srt` 翻译成中文会生成 `movie.zh.srt`。
+
+翻译时默认勾选 **同时保存原文字幕**。如果取消勾选，只有在所有语言都翻译成功后，应用才会删除本次生成的原文字幕。手动添加的 SRT 文件不会被删除。
+
+默认保存在原文件所在的文件夹中，遇到同名文件时会另存为新文件。可在 **设置 → 输出与下载** 中更改保存位置，或选择跳过、覆盖已有文件。
 
 #### 下载大小
 
-以下是固定模型清单中的近似下载大小(十进制单位)。ZIP 大小为 2.6.0 构建的实测值。模型单独下载；还需为解压后的应用和临时文件预留空间。
+不必下载所有模型。生成原文字幕只需一个语音识别模型，离线翻译再选一个 Hy-MT3 模型即可。下表为下载大小的估算值（十进制），不是运行时的内存占用。还需为解压后的应用和临时文件预留空间。
 
-| 下载项                        |             大小 |
-| ----------------------------- | ---------------: |
-| Windows x64 ZIP (2.6.0)       |          0.26 GB |
-| NVIDIA GPU 加速包(仅下载一次) |          0.97 GB |
-| `large-v3-turbo` (默认)       |          1.62 GB |
-| `tiny` / `base`               | 77.7 MB / 148 MB |
-| Hy-MT3 1.8B Q4 (默认)         |          1.35 GB |
-| Hy-MT3 1.8B Q8                |          1.91 GB |
-| Hy-MT3 7B Q4                  |          4.62 GB |
-| Hy-MT3 7B Q6                  |          6.16 GB |
-| Hy-MT3 7B Q8                  |          8.73 GB |
-| Hy-MT3 30B-A3B IQ2            |         13.08 GB |
-| Hy-MT3 30B-A3B Q4             |         19.50 GB |
-| Hy-MT3 30B-A3B Q8             |         32.79 GB |
+| 应用和可选组件                |    大小 |
+| ----------------------------- | ------: |
+| Windows x64 ZIP (2.6.0)       | 0.26 GB |
+| NVIDIA GPU 加速包(仅下载一次) | 0.97 GB |
+| 说话人切换标记 (Windows x64)  |  276 MB |
 
-同步模型下载见[语音识别模型](#语音识别模型)，保存位置见[便携数据布局](#便携数据布局)。
+将设备设为自动时，应用会先尝试 GPU 加速。下载 NVIDIA 加速包期间，Whisper 和本地翻译仍可使用 Vulkan 或 CPU。
+
+| 语音识别                                            |    大小 |
+| --------------------------------------------------- | ------: |
+| Whisper tiny                                        | 77.7 MB |
+| Whisper base                                        |  148 MB |
+| Whisper small                                       |  488 MB |
+| Whisper medium                                      | 1.53 GB |
+| Whisper large-v3-turbo                              | 1.62 GB |
+| Whisper large-v3                                    | 3.10 GB |
+| Cohere Transcribe 2 Nano                            |  339 MB |
+| Cohere Transcribe 2                                 | 1.52 GB |
+| CrispASR (两个 Cohere 模型共用)                     |   38 MB |
+| Faster-Whisper-XXL + Whisper large-v2 (精确 / 轻量) | 4.51 GB |
+
+**仅限 Windows:** Cohere Transcribe 2 / Nano (CrispASR), 同步专用 (Faster-Whisper-XXL).
+
+| 离线翻译           |     大小 |
+| ------------------ | -------: |
+| Hy-MT3 1.8B Q4     |  1.35 GB |
+| Hy-MT3 1.8B Q8     |  1.91 GB |
+| Hy-MT3 7B Q4       |  4.62 GB |
+| Hy-MT3 7B Q6       |  6.16 GB |
+| Hy-MT3 7B Q8       |  8.73 GB |
+| Hy-MT3 30B-A3B IQ2 | 13.08 GB |
+| Hy-MT3 30B-A3B Q4  | 19.50 GB |
+| Hy-MT3 30B-A3B Q8  | 32.79 GB |
+
+[语音识别模型](#语音识别模型) | [翻译引擎](#翻译引擎) | [便携数据布局](#便携数据布局)
 
 ### 开发者
 
@@ -66,7 +103,7 @@ npm start
 
 - Node.js 22.12.0 或更高版本 (参见 `package.json` 中的 `engines`)，使用仓库中的锁文件
 - 安装依赖时也会准备 whisper.cpp (Windows 为 CUDA 和 Vulkan 版本)，请预留数 GB 以上的磁盘空间
-- FFmpeg 通过 npm 自带；所选 GGML 模型在首次使用时下载
+- FFmpeg 随 npm 依赖安装，语音识别模型按需下载。
 
 应用代码位于 `src/main/` (Electron 主进程和服务)、`src/preload/` (渲染器桥接)、`src/renderer/` (UI)和 `src/shared/` (共享 IPC 通道)。
 
@@ -74,7 +111,7 @@ npm start
 
 ```bash
 sudo apt install cmake build-essential git ffmpeg   # Ubuntu/Debian
-npm ci   # whisper.cpp 从源码构建
+npm ci
 npm start
 ```
 
@@ -90,9 +127,46 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 请在 Windows 上构建，以正常安装 Windows 依赖项。从 Linux 交叉构建时，npm 可能省略仅限 Windows 的可选包。构建工作区必须包含锁文件固定版本的 `@node-llama-cpp/win-x64`、`win-x64-cuda`、`win-x64-cuda-ext` 和 `win-x64-vulkan` 包，包括各自的 JS/JSON 元数据和原生二进制文件。仅构建成功并不能证明本地翻译后端能在 Windows 上加载。
 
+## 语音识别模型
+
+### Whisper (whisper.cpp)
+
+Whisper 通过 whisper.cpp 运行，根据构建版本和硬件使用 CUDA、Vulkan 或 CPU。首次设置时，扣除桌面预留的 1 GB 后，如果专用显存还剩至少 2 GB，应用会推荐 `large-v3-turbo`。否则推荐 `small`，若内存也不足 8 GB 则推荐 `base`。
+
+| 模型                   | 下载大小 | 建议显存 | 速度 | 备注                           |
+| ---------------------- | -------- | -------- | ---- | ------------------------------ |
+| Whisper tiny           | 77.7 MB  | 1 GB     | 最快 | 基础                           |
+| Whisper base           | 148 MB   | 1 GB     | 快   | 良好                           |
+| Whisper small          | 488 MB   | 1 GB     | 中等 | 更好                           |
+| Whisper medium         | 1.53 GB  | 2 GB     | 中等 | 优秀                           |
+| Whisper large-v3-turbo | 1.62 GB  | 2 GB     | 快   | 综合最均衡                     |
+| Whisper large-v3       | 3.10 GB  | 4 GB     | 慢   | 比 large-v3-turbo 慢，但更准确 |
+
+### Cohere Transcribe 2 (仅限 Windows)
+
+两个模型都支持[14 种语言](#语言支持)。两个模型共用 CrispASR 引擎（38 MB，只下载一次）。自动模式下先尝试 Vulkan，失败后改用 CPU。选择 Cohere 时，抑制重复或虚构字幕的选项会变灰。
+
+| 模型                     | 下载大小 | 建议显存 | 速度 | 备注               |
+| ------------------------ | -------- | -------- | ---- | ------------------ |
+| Cohere Transcribe 2 Nano | 339 MB   | 1 GB     | 很快 | 适合内存较小的电脑 |
+| Cohere Transcribe 2      | 1.52 GB  | 3 GB     | 快   | 适合轻声对白       |
+
+### 同步专用 / Faster-Whisper-XXL (仅限 Windows)
+
+字幕时间偏移时，可以用同步专用模型重新转写。精确和轻量模式共用 Faster-Whisper-XXL 引擎（1.42 GB）和 Whisper large-v2 模型（3.09 GB）。轻量模式占用的显存更少，在 CPU 上两者都使用 int8。
+
+| 模型                    | 下载大小 | 建议显存 | 速度 | 备注               |
+| ----------------------- | -------- | -------- | ---- | ------------------ |
+| Whisper large-v2 (精确) | 4.51 GB  | 4.5 GB   | 慢   | 首次下载含引擎     |
+| Whisper large-v2 (轻量) | 共用     | 3 GB     | 慢   | 与精确模式共用文件 |
+
+同步引擎仅支持 CUDA 和 CPU。无法使用 CUDA 的电脑和 RTX 50 系列显卡会使用 CPU。要在 RTX 50 系列上用 GPU 转写，请选 Whisper `large-v3-turbo`。
+
+大小和内存需求均为估计值。实际 RAM/显存占用取决于后端、模型及设置，下载大小不等于运行时内存占用。
+
 ## 翻译引擎
 
-下载一次 Tencent Hy-MT3 模型即可离线翻译字幕，也可使用免费/付费在线引擎(适用时需要 API 密钥)。
+Hy-MT3 在本机翻译，可参考相邻字幕的上下文。首次设置时，应用会根据显存推荐合适的模型，范围从 1.8B Q4 到 30B-A3B Q8。原来使用 Hy-MT2 的用户会自动迁移到对应的 Hy-MT3 设置，首次使用时下载新模型。下表也列出了在线翻译服务。
 
 备注中的显存和内存为建议值。下载大小不等于运行时内存用量。
 
@@ -115,7 +189,7 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 本地 Hy-MT 翻译在模型下载完成后无需 API 密钥或网络连接，也没有按次使用费用。使用此引擎时，字幕文本不会离开你的电脑。
 
-下载本地模型之前，应用会把模型推荐的显存和内存与这台电脑比较(NVIDIA 显卡使用 nvidia-smi 报告的显存，其他情况使用 node-llama-cpp 在 Vulkan 或 Metal 上读取的显存，以及电脑内存)，如果可能慢很多或无法加载，会给出警告。仍可继续下载。Hy-MT 模型从固定的模型修订版本下载，并在安装前核对准确的文件大小和 SHA-256 摘要。现有模型也会在加载前接受哈希校验；应用会在当前会话中缓存未更改文件的成功校验结果。校验失败的下载绝不会替换已安装的模型；加载前校验失败的已安装模型会被删除，并在下次使用时重新下载。
+如果电脑内存或显存可能不足，应用会在下载前提示。安装前会核对文件大小和 SHA-256。文件没有变化时，重启应用后仍可复用验证结果。下载失败不会替换已安装的模型。如果已安装的模型未通过哈希校验，应用会删除该文件，下次使用时重新下载。
 
 本地翻译独立于语音识别，按可用性选择 CUDA、Vulkan、Metal 或 CPU。其他 GPU 任务可能使其变慢。模型只有部分载入 GPU 且响应超时时，可能转用 CPU，直到重启应用。
 
@@ -131,32 +205,14 @@ npm run build-win -- --publish never   # 产物输出到 dist2/
 
 MyMemory 有每日限额，较长任务可考虑其他引擎。
 
-## 语音识别模型
-
-模型按需下载到 `models/speech/`。NVIDIA 使用 CUDA，其他支持 Vulkan 的 GPU (AMD、Intel) 使用 Vulkan，都不可用时回退到 CPU。请选择适合你 GPU 的大小。
-
-| 模型                  | 大小     | 显存    | 速度 | 备注                           |
-| --------------------- | -------- | ------- | ---- | ------------------------------ |
-| tiny                  | 77.7 MB  | 约1GB   | 最快 | 基础                           |
-| base                  | 148 MB   | 约1GB   | 快   | 良好                           |
-| small                 | 488 MB   | 约1GB   | 中等 | 更好                           |
-| medium                | 1.53 GB  | 约2GB   | 中等 | 优秀                           |
-| large-v3              | 3.10 GB  | 约4GB   | 慢   | 比 large-v3-turbo 慢，但更准确 |
-| large-v3-turbo (默认) | 约1.62GB | 约2GB   | 快   | 综合最均衡                     |
-| large-v2 同步         | 4.51 GB  | 约4.5GB | 慢   | 独立引擎，修复字幕同步         |
-| large-v2 同步轻量     | 共用     | 约3GB   | 慢   | 与同步同一文件，int8，低显存   |
-
-同步和同步轻量共用同一模型文件，并使用独立的 Faster-Whisper 引擎：引擎压缩包约 1.42 GB + 模型约 3.09 GB，下载合计约 4.51 GB。普通模型字幕错位时可选用。
-
-同步引擎暂不支持 RTX 50 系列 GPU，这些显卡上会使用 CPU。GPU 语音识别请使用 `large-v3-turbo`。
-
-大小和内存需求均为估计值。实际 RAM/显存占用取决于后端、模型及设置，下载大小不等于运行时内存占用。
-
 ## 语言支持
 
 - 界面: 韩语、英语、日语、中文、波兰语
 - 可翻译成的 15 种语言: ko, en, ja, zh, es, fr, de, it, pt, ru, hu, ar, pl, tr, fa
-- 语音识别: whisper.cpp 支持100多种语言
+- Whisper 可以自动检测语言。手动可选的 14 种语言包括乌克兰语（`uk`），自动检测还支持列表以外的语言。
+- Cohere Transcribe 2 和 Nano 支持的 14 种语音语言: 韩语、英语、日语、中文、越南语、阿拉伯语、法语、德语、西班牙语、葡萄牙语、意大利语、荷兰语、希腊语、波兰语
+
+识别希腊语、荷兰语或越南语时，请将 **转写语言** 设为 **自动**。识别这 14 种语言以外的语言请用 Whisper。
 
 ## 数据存储
 
@@ -166,12 +222,14 @@ MyMemory 有每日限额，较长任务可考虑其他引擎。
 
 **错误报告(2.6.0)。** 任务失败后可以点击 **报告问题**。应用会先原样显示将要分享的内容：应用版本、系统、CPU、GPU/显存、内存、所用的引擎、模型和设备、错误代码与原因，以及最近 200 行日志（文件名、文件夹路径和字幕文字已替换为 `<file>`、`<path>`、`<text>`）。只有点击 **发送给开发者** 才会发送（每次一份，每天最多 10 份）；也可以复制内容或打开已预填的 GitHub Issue。每份报告都会附带随机安装 ID，它与每日使用统计用的是同一个 ID，因此报告可以与该安装的使用记录关联。服务器会保留报告 30 天；为了限制发送次数，只保存网络地址的加盐哈希(而不是地址本身)，保存两天。设置 > 关于中的复制诊断信息使用同样的遮盖方式。
 
-| 数据            | 位置                                                                                                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置与 API 密钥 | `%APPDATA%\Cueaxis\translation-config-safe.json`                                                                                                                        |
-| 任务历史        | `%APPDATA%\Cueaxis\history.json` (最多200条)                                                                                                                            |
-| 错误日志        | `%APPDATA%\Cueaxis\logs\errors.log`                                                                                                                                     |
-| 模型            | `%APPDATA%\Cueaxis\models\speech` (用户数据文件夹; 非 ASCII 的 Windows 账户使用该文件夹的 8.3 短路径，或仅该账户可访问的 `C:\Users\Public\Cueaxis-<SID>\models\speech`) |
+| 数据            | 位置                                                                        |
+| --------------- | --------------------------------------------------------------------------- |
+| 设置与 API 密钥 | `%APPDATA%\Cueaxis\translation-config-safe.json`                            |
+| 任务历史        | `%APPDATA%\Cueaxis\history.json` (最多200条)                                |
+| 错误日志        | `%APPDATA%\Cueaxis\logs\errors.log`                                         |
+| 语音识别模型    | `%APPDATA%\Cueaxis\models\speech` (`whisper`, `cohere`, `sync`, `speakers`) |
+
+如果 Windows 用户名含有中文等非 ASCII 字符，部分 Whisper 和说话人切换检测文件可能保存在单独的目录中: `C:\Users\Public\Cueaxis-<SID>\models\speech`
 
 本地翻译模型保存在 `%APPDATA%\Cueaxis\models\translation`。以上是 Windows 默认路径，便携模式会更改用户数据文件夹。
 
@@ -181,11 +239,11 @@ API 密钥在可用时使用操作系统安全存储 (见上方 Linux 密钥环�
 
 ### 便携数据布局
 
-默认情况下，模型、缓存和设置位于 `%APPDATA%`(系统 SSD)。若想全部放在 U 盘/外置驱动器上，请在可执行文件旁创建 `portable-data/` 文件夹(或设置 `WHISPER_PORTABLE_DATA` 环境变量为文件夹路径)，应用就会把 `userData` 重定向到那里。
+Windows 默认将设置、历史记录和模型保存在 `%APPDATA%\Cueaxis`。要随应用一起携带这些数据，请在启动前在 `Cueaxis.exe` 旁创建 `portable-data/` 文件夹。若设置了环境变量 `WHISPER_PORTABLE_DATA`，其路径优先。
 
 ### 卸载与清理
 
-Cueaxis 没有安装程序：要删除应用，删除解压出来的文件夹即可。模型、设置、历史和日志不在那个文件夹里，而是在应用数据文件夹中。默认是 `%APPDATA%\Cueaxis`；如果 `Cueaxis.exe` 旁边有 `portable-data` 文件夹，则使用该文件夹。**设置 → 关于 → 应用数据位置**会显示实际路径、占用空间和**打开文件夹**按钮。删除应用文件夹后模型仍会保留；如需彻底删除，请把应用数据文件夹也删掉。用户名含非 ASCII 字符的 Windows 账户，语音识别模型可能位于单独的文件夹（见上表），同一行也会显示该位置。
+删除前请在 **设置 → 关于 → 应用数据位置** 查看保存路径。**如果使用 `portable-data/`，请先备份。删除应用文件夹也会删除其中的数据。** 退出 Cueaxis 后删除解压出来的文件夹即可卸载。保存在其他位置的数据会保留。如需一并清除，请核对应用显示的路径，包括可能单独存放的语音模型文件夹。
 
 ## 贡献
 
@@ -216,6 +274,7 @@ Cueaxis 没有安装程序：要删除应用，删除解压出来的文件夹即
 - whisper.cpp: Georgi Gerganov [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)
 - Hy-MT3: Tencent [Tencent-Hunyuan/Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3); Hy-MT3 7B Q4/Q6 量化: [Xylolabs](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF)
 - FFmpeg: [ffmpeg.org](https://ffmpeg.org/)
+- Cohere Transcribe 2 / Nano: [CrispASR](https://github.com/CrispStrobe/CrispASR), [GGUF 2B](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF), [GGUF Nano](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF)
 - Faster-Whisper-XXL: [Purfview/whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win)
 - Silero VAD、`deepl-node`、`node-llama-cpp`、`axios` 等 npm 依赖
 
